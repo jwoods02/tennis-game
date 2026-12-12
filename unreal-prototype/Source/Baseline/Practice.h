@@ -12,6 +12,7 @@ constexpr double AdjustmentWindow = .38;
 constexpr double PlantTime = .24;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
+constexpr double BallRadius = 3.35;
 
 enum class Phase { Free, Incoming, Outgoing, Result };
 enum class Event { None, Bounce, Net, Hit, Miss };

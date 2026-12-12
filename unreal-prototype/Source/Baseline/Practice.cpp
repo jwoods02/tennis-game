@@ -247,7 +247,7 @@ Event Practice::Strike()
         Speed=FMath::Clamp(.84*Drive*(.8+.2*Control)+.16*Rebound,Distance/1.10,Distance/MinimumFlight);
     }
     const FVector Tangent=FVector::UpVector^Normal;
-    const FVector IncomingSlip=FVector::VectorPlaneProject(B.V+(B.Spin^(-Normal*3.35)),Normal);
+    const FVector IncomingSlip=FVector::VectorPlaneProject(B.V+(B.Spin^(-Normal*BallRadius)),Normal);
     const FVector IncomingSpin=B.Spin;
     B=Ball::Launch(B.P,To,Speed,Rotation,B.Court);
     if (Rallying && Return!=Stroke::Loop)
@@ -318,7 +318,7 @@ Event Practice::Tick(FVector Stick)
         if (E==Event::Bounce)
         {
             Landing=B.Bounce;
-            const bool Good=Landing.X>0 && Landing.X<=Baseline+3.35 && FMath::Abs(Landing.Y)<=Sideline+3.35;
+            const bool Good=Landing.X>0 && Landing.X<=Baseline+BallRadius && FMath::Abs(Landing.Y)<=Sideline+BallRadius;
             if (Good) ++In;
             Landed=true;
             Finish(Good ? TEXT("In") : TEXT("Out"));

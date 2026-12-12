@@ -10,9 +10,13 @@ The ball mass, radius and drag are based on typical tennis balls and [Cross and 
 
 The return is assisted. Timing, balance, movement, contact height and incoming velocity affect the shot. The game estimates racket speed and solves for a launch angle toward the requested target in still air. It then applies incoming slip, residual spin and wind. It doesn't simulate a string bed or use a mesh collision to decide contact.
 
-### Ball visibility
+### Scale and visibility
 
-[BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) draws a shaded ball at the projected centre of the simulated ball. Its screen diameter stays fixed at a given window size so the far end of the court remains readable. The seam is a visual cue, not a spin indicator. A soft shadow beneath the ball spreads and fades with height. Neither image changes the 3.35 cm radius used for bounces, line calls or contact.
+The [ITF rules](https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf) specify a 23.77 m court, 8.23 m wide for singles and 10.97 m for doubles. The California court includes both sets of lines. The net is 91.4 cm high at centre and 107 cm at the posts. A standard Type 2 ball is 6.54–6.86 cm across. The game uses 6.70 cm.
+
+[BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) projects the same radius used for bounces, line calls and contact. The ball looks smaller at the far baseline. The white seam is a visual cue, not a spin indicator. The shadow uses the scale at court level and spreads and fades with height.
+
+The adult racket uses [Babolat's published 27-inch specifications](https://babolat.com/gb/pure-drive-gen11-unstrung/100-101552.html) as a size reference: 68.5 cm long, 645 cm² inside the frame, 16 mains and 19 crosses. The head is an ellipse. [Athlete.h](../unreal-prototype/Source/Baseline/Athlete.h) derives the distance from palm to string centre from the grip, frame and head dimensions, so the animation and rendered racket share the same contact point.
 
 ## Unreal rallies
 

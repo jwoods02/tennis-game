@@ -160,7 +160,7 @@ Pose::Pose(const Practice& G)
     const V BackAxis = V(-.75,.53*Wing,Slice ? .85 : .98-1.45*Drop).GetSafeNormal();
     const V HitAxis = V(.22,Wing,FMath::Clamp((G.Contact.Z-90)/90,-.7,.57)).GetSafeNormal();
     const V EndAxis = FMath::Lerp(V(.45,.66*Wing,.6),V(-.82,-.5*Wing,-.05),Power).GetSafeNormal();
-    const V Impact = G.Contact-HitAxis*50-Front*3.35;
+    const V Impact = G.Contact-HitAxis*Racquet::PalmToCenter-Front*BallRadius;
     const double Phase=FMath::Clamp(1+T/G.Duration,0.,1.);
     const double Through = Phase*Phase*(1.65-.65*Phase);
     V Hand = FMath::Lerp(Ready,Back,Takeback);
@@ -191,7 +191,7 @@ Pose::Pose(const Practice& G)
     Hands[1]=Hand;
     const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active)+Up*(.64*Prep);
     Face = V::VectorPlaneProject(NormalHint,Axis).GetSafeNormal();
-    Racket = Hands[1]+Axis*50;
+    Racket = Hands[1]+Axis*Racquet::PalmToCenter;
     Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
     Hands[0] = FMath::Lerp(Hands[0],Chest+V(22,-37,-26),Active*(Finish+Drive));
     Hands[0]=FMath::Lerp(Hand+UpperGrip,Hands[0],Release);
@@ -265,24 +265,25 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,b
     };
     if (!RacketOnly) Body();
     const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
-    M.Tube(Grip-D*7,Grip+D*14,1.76,Sock,12);
-    M.Tube(Grip+D*10,Grip+D*20,1.36,Frame);
+    using namespace Racquet;
+    M.Tube(Grip-D*ButtToPalm,Grip+D*14,1.76,Sock,12);
+    M.Tube(Grip+D*14,Grip+D*17,1.36,Frame);
     for (double S : {-1.,1.})
-        M.Tube(Grip+D*17,R-D*15+W*S*7,1.08,Frame);
-    auto Rim = [&](double A){ return R+D*(18*FMath::Cos(A))+W*(13.2*FMath::Sin(A)); };
+        M.Tube(Grip+D*17,R-D*14.5+W*S*7,BeamRadius,Frame);
+    auto Rim = [&](double A){ return R+D*((InnerLong+BeamRadius)*FMath::Cos(A))+W*((InnerShort+BeamRadius)*FMath::Sin(A)); };
     for (int i=0;i<40;++i)
-        M.Tube(Rim(PI*i/20),Rim(PI*(i+1)/20),1.12,i%20<4 ? Accent : Frame);
+        M.Tube(Rim(PI*i/20),Rim(PI*(i+1)/20),BeamRadius,i%20<4 ? Accent : Frame);
     for (int i=-9;i<=9;++i)
     {
-        const double Offset=i*.1, Length=FMath::Sqrt(1-Offset*Offset);
-        const V Center=R+D*18*Offset;
-        M.Tube(Center-W*13.2*Length,Center+W*13.2*Length,.086,Seam,4);
+        const double Offset=i*.1, Span=FMath::Sqrt(1-Offset*Offset);
+        const V Center=R+D*InnerLong*Offset;
+        M.Tube(Center-W*InnerShort*Span,Center+W*InnerShort*Span,.065,Seam,4);
     }
-    for (int i=-7;i<=7;++i)
+    for (int i=0;i<16;++i)
     {
-        const double Offset=i*.125, Length=FMath::Sqrt(1-Offset*Offset);
-        const V Center=R+W*13.2*Offset;
-        M.Tube(Center-D*18*Length,Center+D*18*Length,.086,Seam,4);
+        const double Offset=(i-7.5)/8.5, Span=FMath::Sqrt(1-Offset*Offset);
+        const V Center=R+W*InnerShort*Offset;
+        M.Tube(Center-D*InnerLong*Span,Center+D*InnerLong*Span,.065,Seam,4);
     }
     M.Apply(Mesh);
 }

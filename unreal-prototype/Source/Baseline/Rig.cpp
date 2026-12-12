@@ -40,6 +40,8 @@ void ABaselineGameMode::InitRig()
         BindPose[i]*=BindPose[Skeleton.GetParentIndex(i)];
     }
     UE_LOG(LogTemp,Display,TEXT("Rig loaded: %d bones"),BindPose.Num());
+    UE_LOG(LogTemp,Display,TEXT("Scale: mannequin reference bounds %.1f cm, ball %.2f cm, racket %.1f cm"),
+        Mesh->GetImportedBounds().GetBox().GetSize().Z,2*Tennis::BallRadius,Tennis::Racquet::Length);
 #endif
 }
 
@@ -63,7 +65,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             LocalRacket.Hands[1]=V::ZeroVector;
             LocalRacket.Axis=V::ForwardVector;
             LocalRacket.Face=V::UpVector;
-            LocalRacket.Racket=LocalRacket.Axis*50;
+            LocalRacket.Racket=LocalRacket.Axis*Tennis::Racquet::PalmToCenter;
             Tennis::DrawPlayer(Geometry,State,LocalRacket,true);
         }
     }

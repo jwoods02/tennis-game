@@ -75,7 +75,7 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawPractice(const ABaselineGameMode& Mode);
-    void DrawBall(FVector Position,float Scale);
+    void DrawBall(FVector Position);
     UPROPERTY() TObjectPtr<class UTexture2D> Felt;
     UPROPERTY() TObjectPtr<class UTexture2D> BallShadow;
     bool bSawStick = false;

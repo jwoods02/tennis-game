@@ -6,6 +6,12 @@ class UProceduralMeshComponent;
 
 namespace Tennis
 {
+namespace Racquet
+{
+constexpr double Length=68.5, ButtToPalm=5., BeamRadius=.88;
+constexpr double InnerLong=16., InnerShort=645./(PI*InnerLong);
+constexpr double PalmToCenter=Length-ButtToPalm-InnerLong-2*BeamRadius;
+}
 struct Pose
 {
     FVector Hip, Chest, Head, Hands[2], Knees[2], Elbows[2], Shoulders[2], Ankles[2];

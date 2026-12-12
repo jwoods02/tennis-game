@@ -125,7 +125,7 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     const Event E=Receiver.Tick(Stick);
     Sender.B=Opposite(Receiver.B);
     const bool Out=E==Event::Bounce && Receiver.B.Bounces==1 &&
-        (Receiver.B.Bounce.X>=0 || Receiver.B.Bounce.X < -Baseline-3.35 || FMath::Abs(Receiver.B.Bounce.Y)>Sideline+3.35);
+        (Receiver.B.Bounce.X>=0 || Receiver.B.Bounce.X < -Baseline-BallRadius || FMath::Abs(Receiver.B.Bounce.Y)>Sideline+BallRadius);
     if (Out || E==Event::Net || E==Event::Miss)
     {
         const bool Fault=Out || E==Event::Net;

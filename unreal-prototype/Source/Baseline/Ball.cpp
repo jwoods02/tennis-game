@@ -5,7 +5,7 @@ namespace Tennis
 namespace
 {
 // World distances are centimetres. Spin is angular velocity in rad/s.
-constexpr double Radius=3.35, Mass=.0577, Drag=.507, InertiaRatio=.63;
+constexpr double Radius=BallRadius, Mass=.0577, Drag=.507, InertiaRatio=.63;
 constexpr double AreaOverMass=PI*Radius*Radius/(2.e6*Mass);
 const FVector Up(0,0,1);
 

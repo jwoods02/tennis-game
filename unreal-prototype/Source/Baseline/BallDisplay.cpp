@@ -1,19 +1,21 @@
 #include "BaselineGameMode.h"
 #include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
+constexpr int Size=32;
+constexpr float TexelRadius=13.f;
 UTexture2D* BallTexture(bool Shadow)
 {
-    constexpr int Size=32;
     TArray64<uint8> Bytes;
     Bytes.Reserve(Size*Size*4);
     FRandomStream Noise(17);
     for (int Row=0;Row<Size;++Row)
     for (int Column=0;Column<Size;++Column)
     {
-        const float X=(Column+.5f-Size*.5f)/13.f;
-        const float Y=(Row+.5f-Size*.5f)/13.f;
+        const float X=(Column+.5f-Size*.5f)/TexelRadius;
+        const float Y=(Row+.5f-Size*.5f)/TexelRadius;
         const float R=FMath::Sqrt(X*X+Y*Y);
         FLinearColor Color(.001f,.006f,.018f);
         if (Shadow)
@@ -42,7 +44,7 @@ UTexture2D* BallTexture(bool Shadow)
 }
 }
 
-void AControllerCheckHUD::DrawBall(FVector Position,float Scale)
+void AControllerCheckHUD::DrawBall(FVector Position)
 {
     if (!Felt)
     {
@@ -50,13 +52,18 @@ void AControllerCheckHUD::DrawBall(FVector Position,float Scale)
         BallShadow=BallTexture(true);
     }
     const FVector Center=Project(Position);
-    const FVector Ground=Project(FVector(Position.X,Position.Y,0));
-    const float Height=FMath::Clamp(float(Position.Z-3.35)/215.f,0.f,1.f);
-    const float Diameter=FMath::Max(10.f,14.f*Scale);
-    const float Width=Diameter*(1.18f+.74f*Height);
-    const float Depth=Width*.42f;
-    const float Base=FMath::Max(float(Ground.Y),float(Center.Y)+Diameter*.34f);
-    DrawTexture(BallShadow,Ground.X-Width*.5f,Base-Depth*.5f,Width,Depth,0,0,1,1,
+    FVector Eye;
+    FRotator View;
+    PlayerOwner->GetPlayerViewPoint(Eye,View);
+    const FVector Radius=FRotationMatrix(View).GetUnitAxis(EAxis::Y)*Tennis::BallRadius;
+    const FVector Foot(Position.X,Position.Y,0);
+    const FVector Ground=Project(Foot);
+    const float Height=FMath::Clamp(float(Position.Z-Tennis::BallRadius)/215.f,0.f,1.f);
+    // The transparent border of the felt texture isn't part of the ball.
+    const float Diameter=FVector::Dist2D(Center,Project(Position+Radius))*Size/TexelRadius;
+    const float Width=FVector::Dist2D(Ground,Project(Foot+Radius))*Size/TexelRadius*(1.18f+.74f*Height);
+    const float Depth=Width*FMath::Abs((Eye-Foot).GetSafeNormal().Z);
+    DrawTexture(BallShadow,Ground.X-Width*.5f,Ground.Y-Depth*.5f,Width,Depth,0,0,1,1,
         FLinearColor(1,1,1,.68f-.41f*Height));
     DrawTexture(Felt,Center.X-Diameter*.5f,Center.Y-Diameter*.5f,Diameter,Diameter,0,0,1,1);
 }

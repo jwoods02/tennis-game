@@ -423,7 +423,7 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     const bool Review=FParse::Param(FCommandLine::Get(),TEXT("Technique"));
     const bool Incoming=G.State==Tennis::Phase::Incoming;
     if (Incoming || G.State==Tennis::Phase::Outgoing || (G.Landed && G.B.P.X<1820))
-        DrawBall(G.B.P,S);
+        DrawBall(G.B.P);
     if (Review) return;
     auto Caption=[&](const FString& Text,FLinearColor Color,float Left,float Top,float Size,bool Center=false)
     {
