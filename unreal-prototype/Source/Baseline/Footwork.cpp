@@ -6,7 +6,9 @@ void Practice::Move(FVector Stick)
 {
     const double Speed=Velocity.Size2D();
     const double Grip=State==Phase::Free ? Conditions::From(Settings).Traction : B.Court.Traction;
-    const double Brake=910*Grip;
+    const double CarryThrough=State==Phase::Outgoing && Stick.IsNearlyZero() ?
+        FMath::Abs(RunOut)*(1-FMath::SmoothStep(.12,.32,Swing-Duration)) : 0.;
+    const double Brake=910*Grip*(1-.66*CarryThrough);
     const bool Tracking=(Holding || Committed) && State==Phase::Incoming && Chase;
     FVector Desired=Stick*545;
     if (Holding || Grace>0 || Swing<Duration+.13) Desired=FVector::ZeroVector;
@@ -49,13 +51,16 @@ void Practice::Footwork()
         FMath::SmoothStep(.01,.21,Swing-Duration)*Settle : 0.;
     const bool MovingLoad=Holding && Chase && Speed>105 && Speed<310;
     const double Gather=MovingLoad ? FMath::SmoothStep(55.,115.,FVector::Dist2D(Setup,Player)) : 0;
+    const double Trail=State==Phase::Outgoing ? FMath::Abs(RunOut)*
+        FMath::SmoothStep(0.,.12,Swing-Duration)*(1-FMath::SmoothStep(.24,.48,Swing-Duration)) : 0.;
     auto Goal=[&](int Index,double Lead)
     {
         const double S=Index ? 1. : -1.;
         const double Stagger=FMath::Lerp(4.+Side*Load*13,Side>0 ? 21. : -28.,Settle);
         const double Width=FMath::Lerp(30+Load*3-Run*19+(Plant ? 4 : 0),Side>0 ? 27. : 20.,Settle)-Gather*12*StepIn;
         const double StepThrough=Index==int(Side>0) ? 36*Follow : 0;
-        const FVector Stance=FVector(-S*Stagger+StepThrough,S*Width,0)
+        const double Pass=S*RunOut<0 ? Trail : 0.;
+        const FVector Stance=FVector(-S*Stagger+StepThrough+Pass*16,S*(Width-Pass*32),0)
             .RotateAngleAxis(Heading,FVector::UpVector);
         return Player+Stance+Velocity*Lead;
     };

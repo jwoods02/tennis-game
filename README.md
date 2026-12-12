@@ -21,7 +21,20 @@ Run `./unreal-prototype/launch.command check` for the physics and movement check
 
 ## Compare strokes at court level
 
-To play the skeletal experiment with Unreal 5.9 installed, run `./unreal-prototype/launch.command rig`. Use RB or R to switch between the mannequin and the procedural player. This is an editor game session, not the packaged Mac app. It uses the local AnimGenOffline mannequin with a procedural skeleton solver, not motion capture or Motion Matching.
+The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app doesn't include the editor's AnimGenOffline mannequin. The skeleton solver is procedural, not motion capture or Motion Matching.
+
+`Saved/Timing/motion.html` compares the previous mannequin with the revised anticipation and recovery. To rebuild from `unreal-prototype`, first preserve the four original mannequin sheets from the `8a30ebb` rig review. The comparison needs those local files. Don't substitute a fresh capture of the revised player for the original.
+
+```sh
+mkdir -p Saved/Timing
+cp -n Saved/Rig/motion{1,3,5,7}.jpg Saved/Timing/
+swift Scripts/joints.swift Saved/Rig/Djokovic-*.jpg
+./launch.command timing
+uv run --with pillow Scripts/technique.py --timing
+open Saved/Timing/motion.html
+```
+
+Estimated joints are optional. Apple Vision tracks the largest visible pose in each reference frame. The orange point is its estimated pelvis, not a measurement of body weight. Missing or obscured joints can drop out. These estimates don't drive the Unreal player.
 
 To compare the same motion on both players, run these commands from the repo root:
 

@@ -107,15 +107,17 @@ Pose::Pose(const Practice& G)
     const double Power = G.Charge;
     const double Finish = Ease(0,.29,T), Recover = Ease(.29,.64,T);
     const double Active = ReadyToHit ? 0. : 1-Recover;
-    const double Prep = G.Load*(1-Ease(-G.Duration,0,T));
     const double Wing=G.Side;
+    const double Read=FMath::Max(0.,Wing*G.Anticipation);
+    const double Takeback=G.Load+(1-G.Load)*Read*.68;
+    const double Prep = Takeback*(1-Ease(-G.Duration,0,T));
     const double Low=FMath::Clamp((95-G.Contact.Z)/65,0.,1.)*FMath::Max(Prep,Active);
     const bool Slice=G.Return==Stroke::Slice;
     const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
     const double Running = G.Velocity.Size2D()/545;
     const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
-    const double Coil=Ease(0,.68,G.Load);
-    const double UnitTurn=FMath::Max(Coil,Ease(0,.32,G.Load)*.64);
+    const double Coil=FMath::Max(Ease(0,.68,G.Load),.62*Read);
+    const double UnitTurn=FMath::Max3(Coil,Ease(0,.32,G.Load)*.64,.83*Read);
     const double Transfer=Ease(-G.Duration,.09,T);
     const double Support=(1-Recover)*(1-Running)*G.StepIn;
     const V Shift=V(-8*Coil*(1-Transfer)+11*Power*Transfer,
@@ -124,7 +126,7 @@ Pose::Pose(const Practice& G)
     const double RunTurn = G.Velocity.Y*.085*Ease(300,510,G.Velocity.Size2D())*(1-Coil);
     Hips = RunTurn+Wing*((Wing<0 ? 65 : 45)*Coil*(1-Ease(-G.Duration,.04,T))
         - Active*(10*Drive+41*Finish)*(.3+.7*Power));
-    const double Unwind=Ease(-G.Duration*.87,Wing<0 ? .088 : .042,T);
+    const double Unwind=Ease(-G.Duration*.82,Wing<0 ? .124 : .067,T);
     Turn = RunTurn*.52+Wing*((Wing<0 ? 112 : 96)*UnitTurn*(1-Unwind)
         - Active*72*Finish*(.25+.75*Power));
     Look = Wing*(10*Prep-Active*16*Finish);
@@ -150,17 +152,19 @@ Pose::Pose(const Practice& G)
         Shoulders[i] = Chest+Yaw(Turn+90)*S*20;
     }
     const V Ready = Chest+V(36,7,-21);
-    const double Drop = Ease(-G.Duration,-.02,T);
-    const V Back = Chest+V(Wing>0 ? -61 : -34,Wing*38,Slice ? 7 : -3-25*Drop);
+    const double Slot=Read*(ReadyToHit ? 1-Ease(0,.32,G.ReleaseIn) : 1.);
+    const double Drop = FMath::Max(.58*Slot,Ease(-G.Duration,-.02,T));
+    const V Back = Chest+V((Wing>0 ? -61 : -46)+18*Slot,Wing*38,Slice ? 7 : -3-25*Drop);
     const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),V(12,-37*Wing,Slice ? -24 : 8),Power);
     const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
     const V BackAxis = V(-.75,.53*Wing,Slice ? .85 : .98-1.45*Drop).GetSafeNormal();
     const V HitAxis = V(.22,Wing,FMath::Clamp((G.Contact.Z-90)/90,-.7,.57)).GetSafeNormal();
     const V EndAxis = FMath::Lerp(V(.45,.66*Wing,.6),V(-.82,-.5*Wing,-.05),Power).GetSafeNormal();
     const V Impact = G.Contact-HitAxis*50-Front*3.35;
-    const double Through = FMath::Square(FMath::Clamp(1+T/G.Duration,0.,1.));
-    V Hand = FMath::Lerp(Ready,Back,G.Load);
-    V Direction = FMath::Lerp(ReadyAxis,BackAxis,G.Load);
+    const double Phase=FMath::Clamp(1+T/G.Duration,0.,1.);
+    const double Through = Phase*Phase*(1.65-.65*Phase);
+    V Hand = FMath::Lerp(Ready,Back,Takeback);
+    V Direction = FMath::Lerp(ReadyAxis,BackAxis,Takeback);
     if (!ReadyToHit)
     {
         Hand = FMath::Lerp(FMath::Lerp(Hand,Impact,Through),End,Finish);
@@ -176,7 +180,7 @@ Pose::Pose(const Practice& G)
     Direction+=V(-.35,0,-.46)*Lag;
     Axis = Direction.GetSafeNormal();
     const V UpperGrip=Axis*8;
-    const double Release=TwoHands ? 0. : Ease(0,.17,G.Load);
+    const double Release=TwoHands ? 0. : Ease(0,.17,Takeback);
     for (int i=0;i<3;++i)
     {
         Hand=Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(69.9);

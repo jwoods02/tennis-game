@@ -63,6 +63,7 @@ void Practice::Feed()
     const FVector From(1120,0,High ? 175 : 125);
     FVector To(-Depth,Offsets[Location]*(1120+Depth)/2320,0);
     Frame=HitFrame=0;
+    Anticipation=RunOut=0;
     for (int Try=0;Try<8;++Try)
     {
         B=Ball::Launch(From,To,Speed,Spin,Conditions::From(Settings));
@@ -100,6 +101,7 @@ void Practice::Toggle()
         Load=Charge=0;
         Contact=Player+FVector(50,100,100);
         Side=1;
+        Anticipation=RunOut=0;
     }
 }
 
@@ -152,6 +154,7 @@ Event Practice::Strike()
     }
     Contact=B.P;
     SpeedAtHit=Velocity.Size2D();
+    RunOut=FMath::SmoothStep(85.,210.,FMath::Abs(Velocity.Y))*FMath::Sign(Velocity.Y);
     ImpactBalance=Balance;
     ContactHeight=Reach.Z;
     const double Timing=FMath::Clamp(1-FMath::Abs(Error)/.165,0.,1.);
@@ -187,6 +190,16 @@ Event Practice::Tick(FVector Stick)
 {
     Time+=Step;
     Grace=FMath::Max(0.,Grace-Step);
+    if (State==Phase::Incoming && !Committed && Swing>Duration+.64)
+    {
+        const double Lead=ReleaseIn+Windup;
+        const double Read=FMath::SmoothStep(0.,.46,.96-Lead);
+        const double Room=1-FMath::SmoothStep(170.,355.,FVector::Dist2D(Setup,Player));
+        const double TargetTurn=Side*Read*Room;
+        Anticipation+=FMath::Clamp(TargetTurn-Anticipation,-Step*4,Step*4);
+    }
+    else if (!Committed && Swing>Duration+.26)
+        Anticipation=FMath::Sign(Anticipation)*FMath::Max(0.,FMath::Abs(Anticipation)-Step*3);
     if (Holding)
     {
         if (IgnoreStick && (Stick.Size2D()<.25 || (Stick|Carry)<=0)) IgnoreStick=false;

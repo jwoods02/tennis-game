@@ -19,6 +19,7 @@ output{font:15px monospace;min-width:90px}#status{margin-left:auto}label{display
 <main>
 <header><strong>BASELINE &nbsp; / &nbsp; STROKE REVIEW</strong>
 <section><button id="prev">←</button><select id="shot" aria-label="Reference"></select><button id="next">→</button>
+<label id="poseLabel"><input id="pose" style="min-width:0" type="checkbox">Estimated joints</label>
 <label>View <select id="view"><option>Full body</option><option>Grip close-up</option></select></label></section></header>
 <h1 id="title"></h1><p id="hint"></p>
 <article>
@@ -42,7 +43,28 @@ const panels=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'))
 const votes=[...document.querySelectorAll('[data-pick]')];
 const images=panels.map(()=>new Image());
 const rig=/*RIG*/;
-const storage=rig?'baseline-skeleton-1':'baseline-motion-2';
+const timing=/*TIMING*/;
+const storage=timing?'baseline-timing-1':rig?'baseline-skeleton-1':'baseline-motion-2';
+if(timing){
+  const labels=document.querySelectorAll('figcaption small');
+  labels[1].textContent='Previous mannequin';
+  labels[2].textContent='Revised timing';
+  document.querySelector('header strong').textContent='BASELINE / TIMING & RECOVERY';
+}
+el('pose').onchange=()=>show(frame);
+function trace(ctx,points){
+  const joints=Object.fromEntries(points.map(p=>[p.joint,p]));
+  ctx.lineWidth=3;ctx.strokeStyle='#ccff62';
+  for(const side of ['left','right']){
+    const names=['hand','forearm','shoulder_1','upLeg','leg','foot'].map(k=>`${side}_${k}_joint`);
+    for(const pair of [[names[2],'neck_1_joint'],[names[3],'root'],...names.slice(1).map((b,i)=>[names[i],b])]){
+      const [a,b]=pair.map(k=>joints[k]);
+      if(!a||!b)continue;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }
+  }
+  if(joints.root){ctx.fillStyle='#ff943b';ctx.beginPath();ctx.arc(joints.root.x,joints.root.y,6,0,Math.PI*2);ctx.fill()}
+}
 if(rig){
   const labels=document.querySelectorAll('figcaption small');
   labels[1].textContent='Procedural player';
@@ -63,6 +85,7 @@ function show(f){
     const zoom=i>0 && el('view').selectedIndex===1;
     const x=zoom?(el('shot').selectedIndex===3?236:145):0;
     ctx.drawImage(images[i],n%10*640+x,Math.floor(n/10)*360+(zoom?67:0),zoom?320:640,zoom?180:360,0,0,640,360);
+    if(!i&&el('pose').checked)trace(ctx,clips[el('shot').selectedIndex].poses?.[n]||[]);
   });
 }
 function play(on){running=on;last=performance.now();el('play').textContent=on?'Pause':'Play'}
@@ -78,7 +101,8 @@ async function load(){
   play(false);ready=false;
   const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
   const base=2*el('shot').selectedIndex;
-  key=c.name+(rig?' / skeleton 1':' / motion 2');
+  key=c.name+(timing?' / timing 1':rig?' / skeleton 1':' / motion 2');
+  el('poseLabel').style.display=c.poses?'flex':'none';
   entry=data[key]||{shift:0,choice:'',notes:''};
   el('title').textContent=`#${c.number} · ${c.title}`;
   el('stamp').textContent=`${c.player} · ${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
@@ -86,7 +110,8 @@ async function load(){
   el('notes').value=entry.notes;mark();show(22);
   el('status').textContent='Loading frames…';
   try{
-    await Promise.all([c.name,'motion'+base,'motion'+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
+    const prefix=timing?'take':'motion';
+    await Promise.all([c.name,prefix+base,prefix+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
     if(id!==version)return;
     ready=true;show(frame);el('status').textContent='';play(true);
   }catch{if(id===version)el('status').textContent='Missing frames. Rebuild the review from the source videos.'}

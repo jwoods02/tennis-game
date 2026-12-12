@@ -49,7 +49,7 @@ void ABaselineGameMode::BeginPlay()
     SetActorHiddenInGame(false);
     bCheck = FParse::Param(FCommandLine::Get(),TEXT("BaselineCheck"));
     if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
-    if (FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
+    if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     if (bCheck)
     {
         const bool Valid=Tennis::CheckPractice();
@@ -192,7 +192,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
 void ABaselineGameMode::CaptureTechnique()
 {
     constexpr int Frames=60;
-    const int Clip=ReviewFrame/Frames, Frame=ReviewFrame%Frames;
+    const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("Timing"));
+    const int Clip=Timing ? 2*(ReviewFrame/Frames)+1 : ReviewFrame/Frames, Frame=ReviewFrame%Frames;
     struct Example { int Wing,Spin,StartY,MoveTicks,PrepareTicks; };
     constexpr Example Examples[]={
         {2,0,28,0,209}, {2,2,-32,0,182}, {2,0,80,0,111}, {1,0,-180,60,151}
@@ -237,7 +238,7 @@ void ABaselineGameMode::CaptureTechnique()
         Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,
         FVector::Dist(Body.Racket,Game.B.P),Game.Pace);
     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-        FString::Printf(TEXT("%s/u%d-%02d.png"),Rig ? TEXT("Rig") : TEXT("Technique"),Clip,Frame)),true,false);
+        FString::Printf(TEXT("%s/u%d-%02d.png"),Timing ? TEXT("Timing") : Rig ? TEXT("Rig") : TEXT("Technique"),Clip,Frame)),true,false);
     ++ReviewFrame;
 }
 

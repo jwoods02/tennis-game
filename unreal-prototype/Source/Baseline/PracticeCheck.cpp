@@ -26,6 +26,29 @@ bool CheckBackhandGrip()
     return true;
 }
 
+bool CheckPreparation()
+{
+    Practice G;
+    G.Settings={{2,0,0,0,0,0,0,0}};
+    G.Feed();
+    const int ContactFrame=G.HitFrame;
+    while (G.Frame<ContactFrame-111) G.Tick(FVector::ZeroVector);
+    const Pose Before(G);
+    if (G.Charge!=0 || Before.Turn>-55 || Before.Racket.X>G.Player.X) return false;
+    G.Press();
+    while (G.ReleaseIn>0) G.Tick(FVector::ZeroVector);
+    const Pose Loaded(G);
+    G.Release();
+    if (FVector::Dist(Loaded.Racket,Pose(G).Racket)>1) return false;
+    while (G.Frame<ContactFrame && G.State==Phase::Incoming) G.Tick(FVector::ZeroVector);
+    const Pose Impact(G);
+    for (int i=0;i<36;++i) G.Tick(FVector::ZeroVector);
+    UE_LOG(LogTemp,Display,TEXT("Backhand shoulders: before input %.1f, contact %.1f, follow %.1f"),
+        Before.Turn,Impact.Turn,Pose(G).Turn);
+    return G.State==Phase::Outgoing && FMath::Abs(Impact.Hips)<FMath::Abs(Impact.Turn)
+        && Impact.Turn<-35 && Pose(G).Turn>0;
+}
+
 bool CheckFlight()
 {
     Ball Flat=Ball::Launch({1100,0,125},{-760,0,0},2200,0,{});
@@ -71,7 +94,7 @@ bool CheckRunningContact()
             const double Follow=Wing*(G.Player.Y-Position);
             UE_LOG(LogTemp,Display,TEXT("Running contact: wing %d press %d speed %.0f follow %.0f gap %.1f"),
                 Wing,Press,G.SpeedAtHit,Follow,Gap);
-            Running=G.Side==Wing && G.SpeedAtHit>140 && Follow>5 && G.ImpactBalance<.95 && Gap<5;
+            Running=G.Side==Wing && G.SpeedAtHit>140 && Follow>13 && G.ImpactBalance<.95 && Gap<5;
             break;
         }
         if (!Running) return false;
@@ -156,7 +179,7 @@ bool CheckRun()
 
 bool CheckPractice()
 {
-    const bool GripOK=CheckBackhandGrip();
+    const bool GripOK=CheckBackhandGrip() && CheckPreparation();
     UE_LOG(LogTemp,Display,TEXT("Backhand grip: %d"),GripOK);
     const bool FlightOK=CheckFlight() && GripOK;
     const bool MovingOK=CheckRunningContact();
