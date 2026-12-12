@@ -41,7 +41,14 @@ const el=id=>document.getElementById(id);
 const panels=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'));
 const votes=[...document.querySelectorAll('[data-pick]')];
 const images=panels.map(()=>new Image());
-const storage='baseline-motion-2';
+const rig=/*RIG*/;
+const storage=rig?'baseline-skeleton-1':'baseline-motion-2';
+if(rig){
+  const labels=document.querySelectorAll('figcaption small');
+  labels[1].textContent='Procedural player';
+  labels[2].textContent='Skeletal mannequin';
+  document.querySelector('header strong').textContent='BASELINE / SKELETAL TEST';
+}
 let data={},frame=22,running=false,last=0,key,entry,ready=false,version=0;
 try{data=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
 clips.forEach((c,i)=>el('shot').add(new Option(`#${c.number} · ${c.title}`,i)));
@@ -71,7 +78,7 @@ async function load(){
   play(false);ready=false;
   const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
   const base=2*el('shot').selectedIndex;
-  key=c.name+' / motion 2';
+  key=c.name+(rig?' / skeleton 1':' / motion 2');
   entry=data[key]||{shift:0,choice:'',notes:''};
   el('title').textContent=`#${c.number} · ${c.title}`;
   el('stamp').textContent=`${c.player} · ${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;

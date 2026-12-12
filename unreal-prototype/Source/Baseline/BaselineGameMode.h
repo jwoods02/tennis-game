@@ -6,6 +6,8 @@
 #include "Practice.h"
 #include "BaselineGameMode.generated.h"
 
+namespace Tennis { struct Pose; }
+
 UCLASS()
 class ABaselineGameMode : public AGameModeBase
 {
@@ -21,6 +23,10 @@ public:
     int Selection = 0;
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
+    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Rig;
+    TArray<FTransform> BindPose;
+    void InitRig();
+    void DrawAthlete(const Tennis::Pose& Body);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;

@@ -1,0 +1,161 @@
+#include "BaselineGameMode.h"
+#include "Athlete.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/PackageName.h"
+
+namespace
+{
+using V=FVector;
+using Q=FQuat;
+Q Turn(double Angle) { return FRotator(0,Angle,0).Quaternion(); }
+Q Aim(V From,V To) { return Q::FindBetweenNormals(From.GetSafeNormal(),To.GetSafeNormal()); }
+}
+
+void ABaselineGameMode::InitRig()
+{
+#if WITH_EDITOR
+    if (!FPackageName::MountPointExists(TEXT("/AnimGenOffline/")))
+        FPackageName::RegisterMountPoint(TEXT("/AnimGenOffline/"),
+            FPaths::EnginePluginsDir()/TEXT("Experimental/Animation/AnimGenOffline/Content/"));
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,
+        TEXT("/AnimGenOffline/Characters/UE4_Mannequin/Meshes/SKM_UE4_Mannequin.SKM_UE4_Mannequin"));
+    if (!Mesh)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Missing AnimGenOffline mannequin"));
+        if (ReviewFrame>=0) FPlatformMisc::RequestExit(false);
+        return;
+    }
+    Rig=NewObject<UPoseableMeshComponent>(this);
+    Rig->SetupAttachment(RootComponent);
+    Rig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Rig->SetSkinnedAssetAndUpdate(Mesh);
+    Rig->RegisterComponent();
+    const auto& Skeleton=Mesh->GetRefSkeleton();
+    BindPose=Skeleton.GetRefBonePose();
+    BindPose[0].SetRotation(Turn(-90)*BindPose[0].GetRotation());
+    for (int i=1;i<BindPose.Num();++i)
+    {
+        BindPose[i]*=BindPose[Skeleton.GetParentIndex(i)];
+    }
+    UE_LOG(LogTemp,Display,TEXT("Rig loaded: %d bones"),BindPose.Num());
+#endif
+}
+
+void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
+{
+    const bool Enabled=Rig && Rig->IsVisible();
+    Tennis::DrawPlayer(*AthleteMesh,Game,P,Enabled);
+    if (!Enabled) return;
+    const auto& Skeleton=Rig->GetSkinnedAsset()->GetRefSkeleton();
+    auto Id=[&](FName Name){ return Skeleton.FindBoneIndex(Name); };
+    auto Rest=[&](int Index){ return BindPose[Index].GetLocation(); };
+    TArray<FTransform,TInlineAllocator<128>> Global;
+    TBitArray<TInlineAllocator<4>> Driven(false,BindPose.Num());
+    Global.Append(BindPose);
+    const int Pelvis=Id(TEXT("pelvis"));
+    Rig->SetWorldLocation(Game.Player);
+    auto Place=[&](int Index,V Position,Q Rotation)
+    {
+        Driven[Index]=true;
+        Global[Index].SetLocation(Position-Game.Player);
+        Global[Index].SetRotation(Rotation*BindPose[Index].GetRotation());
+    };
+    const Q Hips=Turn(P.Hips);
+    V Center=P.Hip;
+    for (int i=0;i<2;++i)
+    {
+        const int Thigh=Id(i ? TEXT("thigh_r") : TEXT("thigh_l"));
+        const V Knee=Rest(Id(i ? TEXT("calf_r") : TEXT("calf_l")));
+        const V Foot=Rest(Id(i ? TEXT("foot_r") : TEXT("foot_l")));
+        const V Socket=Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
+        const double Length=V::Dist(Rest(Thigh),Knee)+V::Dist(Knee,Foot)-.1;
+        const double Span=V::DistSquared2D(Center+Socket,Game.Feet[i].At);
+        Center.Z=FMath::Min(Center.Z,Game.Feet[i].At.Z+Foot.Z-Socket.Z+
+            FMath::Sqrt(FMath::Max(0.,Length*Length-Span)));
+    }
+    Place(Pelvis,Center,Hips);
+    const V Spine=P.Chest-P.Hip;
+    const Q Lean=Aim(V::UpVector,Spine);
+    const Q Chest=Lean*Turn(P.Turn);
+    const int Top=Id(TEXT("spine_03"));
+    const V Back=Rest(Top)-Rest(Pelvis);
+    for (FName Name : {FName("spine_01"),FName("spine_02"),FName("spine_03")})
+    {
+        const int Index=Id(Name);
+        const double Alpha=(Rest(Index).Z-Rest(Pelvis).Z)/Back.Z;
+        Place(Index,FMath::Lerp(Center,P.Hip,Alpha)+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Q::Slerp(Hips,Chest,Alpha));
+    }
+    for (FName Name : {FName("neck_01"),FName("head")})
+    {
+        const int Index=Id(Name);
+        Place(Index,P.Hip+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Turn(P.Look));
+    }
+    auto Limb=[&](int A,int B,int C,V Start,V Target,V Pole,Q EndRotation)
+    {
+        const V AB=Rest(B)-Rest(A), BC=Rest(C)-Rest(B);
+        const double L=AB.Size(), M=BC.Size();
+        const V Direction=(Target-Start).GetSafeNormal();
+        const double D=FMath::Clamp((Target-Start).Size(),FMath::Abs(L-M)+.01,L+M-.01);
+        const double X=(L*L-M*M+D*D)/(2*D);
+        const V Joint=Start+Direction*X+V::VectorPlaneProject(Pole-Start,Direction).GetSafeNormal()*
+            FMath::Sqrt(FMath::Max(0.,L*L-X*X));
+        const V End=Start+Direction*D;
+        Place(A,Start,Aim(AB,Joint-Start));
+        Place(B,Joint,Aim(BC,End-Joint));
+        Place(C,End,EndRotation);
+        return End;
+    };
+    for (int i=0;i<2;++i)
+    {
+        auto Bone=[&](const TCHAR* Base){ return Id(FName(*(FString(Base)+(i ? TEXT("_r") : TEXT("_l"))))); };
+        const int Thigh=Bone(TEXT("thigh")),Foot=Bone(TEXT("foot"));
+        const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
+        const V Ankle=Game.Feet[i].At+V::UpVector*Rest(Foot).Z;
+        Limb(Thigh,Bone(TEXT("calf")),Foot,Hip,Ankle,P.Knees[i],Turn(Game.Feet[i].Yaw));
+        const int Clavicle=Bone(TEXT("clavicle")),Upper=Bone(TEXT("upperarm")),Hand=Bone(TEXT("hand"));
+        const V Collar=P.Hip+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
+        Place(Clavicle,Collar,Aim(Rest(Upper)-Rest(Clavicle),P.Shoulders[i]-Collar));
+        const V Fingers=Rest(Bone(TEXT("middle_01")))-Rest(Hand);
+        const V Across=Rest(Bone(TEXT("index_01")))-Rest(Bone(TEXT("pinky_01")));
+        const V Reach=(P.Hands[i]-P.Elbows[i]).GetSafeNormal();
+        const bool Holding=i || V::Dist(P.Hands[0],P.Hands[1]+P.Axis*8)<1.;
+        const Q Wrist=Holding ? FRotationMatrix::MakeFromYX(P.Axis,Reach).ToQuat()*
+            FRotationMatrix::MakeFromYX(Across,Fingers).ToQuat().Inverse() : Aim(Fingers,Reach);
+        const V Curl=(Across^Fingers).GetSafeNormal()*(i ? -1. : 1.);
+        const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Holding ? 2.7 : 0.));
+        const V End=Limb(Upper,Bone(TEXT("lowerarm")),Hand,P.Shoulders[i],P.Hands[i]-Palm,P.Elbows[i],Wrist);
+        if (Holding)
+        {
+            for (const TCHAR* Finger : {TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")})
+            {
+                int Parent=Hand;
+                const double Angles[]={58,134,185};
+                for (int j=0;j<3;++j)
+                {
+                    const int Joint=Bone(*FString::Printf(TEXT("%s_0%d"),Finger,j+1));
+                    const V Position=Global[Parent].TransformPosition(Skeleton.GetRefBonePose()[Joint].GetLocation());
+                    const Q Bend(Across.GetSafeNormal(),FMath::DegreesToRadians(Angles[j]*(i ? -1. : 1.)));
+                    Place(Joint,Game.Player+Position,Wrist*Bend);
+                    Parent=Joint;
+                }
+            }
+            const int Thumb=Bone(TEXT("thumb_01"));
+            const V Base=End+Wrist.RotateVector(Rest(Thumb)-Rest(Hand));
+            const V Tip=Rest(Bone(TEXT("thumb_03")))-Rest(Thumb);
+            Place(Thumb,Base,Aim(Wrist.RotateVector(Tip),P.Hands[i]+P.Axis*2-Base)*Wrist);
+        }
+        if (ReviewFrame>=0 && ReviewFrame%60==30)
+            UE_LOG(LogTemp,Display,TEXT("Rig palm %d error %.2f cm"),i,V::Dist(End+Palm,P.Hands[i]));
+    }
+    // Uncontrolled bones inherit the animated parent, not its bind transform.
+    auto& Local=Rig->BoneSpaceTransforms;
+    Local[0]=Global[0];
+    for (int i=1;i<Global.Num();++i)
+    {
+        const int Parent=Skeleton.GetParentIndex(i);
+        Local[i]=Driven[i] ? Global[i].GetRelativeTransform(Global[Parent]) : Skeleton.GetRefBonePose()[i];
+    }
+    Rig->MarkRefreshTransformDirty();
+    Rig->RefreshBoneTransforms();
+}

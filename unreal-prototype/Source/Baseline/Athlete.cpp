@@ -195,11 +195,13 @@ Pose::Pose(const Practice& G)
         Elbows[i] = Joint(Shoulders[i],Hands[i],V(-.8,i?.6:-.6,-1),32,38);
 }
 
-void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
+void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,bool RacketOnly)
 {
     // Only the pose changes. The vertex order, colours and triangle indices are fixed.
     static thread_local Surface M;
     M.BeginFrame(!Mesh.GetNumSections());
+    auto Body=[&]()
+    {
     const V Forward = Yaw(P.Turn), Face = Yaw(P.Look), Side = Yaw(P.Look+90);
     const V H = P.Hip, C = P.Chest, Head = P.Head;
     M.Loft(H-Up*10,H+Up*11,Yaw(P.Hips),Shorts,
@@ -256,6 +258,8 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
             M.Tube(Wrap+P.Face*2.6,Wrap+P.Face*2.6+Across*(i ? -3. : 3.),.94,Skin,6);
         }
     }
+    };
+    if (!RacketOnly) Body();
     const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
     M.Tube(Grip-D*7,Grip+D*14,1.76,Sock,12);
     M.Tube(Grip+D*10,Grip+D*20,1.36,Frame);

@@ -21,6 +21,19 @@ Run `./unreal-prototype/launch.command check` for the physics and movement check
 
 ## Compare strokes at court level
 
+To play the skeletal experiment with Unreal 5.9 installed, run `./unreal-prototype/launch.command rig`. Use RB or R to switch between the mannequin and the procedural player. This is an editor game session, not the packaged Mac app. It uses the local AnimGenOffline mannequin with a procedural skeleton solver, not motion capture or Motion Matching.
+
+To compare the same motion on both players, run these commands from the repo root:
+
+```sh
+cd unreal-prototype
+./launch.command rigcheck
+uv run --with pillow Scripts/technique.py --rig
+open Saved/Rig/motion.html
+```
+
+The skeletal review keeps its frames and feedback separate from the stance comparison below.
+
 Open `unreal-prototype/Saved/Technique/motion.html` after building the review. It keeps the original reference numbers for three Djokovic backhands (#1, #2, #8) and a moving forehand (#16). Each has its own scripted setup. Press Space to pause, then use the arrow keys to step through contact. Switch to Grip close-up for the Unreal hands. Choose A, B or Neither and export the feedback before changing browsers. Reference timing is approximate.
 
 To rebuild with Unreal 5.9, FFmpeg and uv:

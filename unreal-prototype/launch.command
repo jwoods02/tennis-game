@@ -5,15 +5,24 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 project="$PWD/Baseline.uproject"
 mkdir -p Content Saved
 case "${1:-play}" in
+  rig) args=(/Game/Academy/California -game -Rig -windowed -ResX=1440 -ResY=810 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/RigPlay.log") ;;
+  rigcheck) mkdir -p Saved/Rig
+    args=(/Game/Academy/California -game -Rig -Technique -windowed -ResX=960 -ResY=540 -nosplash -unattended "-abslog=$PWD/Saved/Rig/capture.log") ;;
   technique) mkdir -p Saved/Technique
     args=(/Game/Academy/California -game -windowed -ResX=960 -ResY=540 -nosplash -unattended -Technique "-abslog=$PWD/Saved/Technique/capture.log") ;;
   play) args=(/Game/Academy/California -game -windowed -ResX=1280 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/Academy.log") ;;
   check) args=(/Game/Academy/California -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -BaselineCheck "-abslog=$PWD/Saved/Check.log") ;;
   controller) args=(/Engine/Maps/Entry -game -windowed -ResX=960 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/Controller.log") ;;
   editor) args=(-ModelContextProtocolStartServer -ModelContextProtocolPort=18759) ;;
-  *) echo "Usage: launch.command [play|check|controller|editor|technique]" >&2; exit 1 ;;
+  *) echo "Usage: launch.command [play|check|controller|editor|technique|rig|rigcheck]" >&2; exit 1 ;;
 esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+if [[ ${1:-play} == rigcheck ]]; then
+  "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/Rig/console.log 2>&1
+  grep 'Rig loaded' Saved/Rig/capture.log
+  grep 'Technique .* 30:' Saved/Rig/capture.log
+  exit
+fi
 if [[ ${1:-play} == technique ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/Technique/console.log 2>&1
   grep 'Technique .* 30:' Saved/Technique/capture.log

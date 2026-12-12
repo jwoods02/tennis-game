@@ -14,6 +14,6 @@ struct Pose
     explicit Pose(const Practice& Game);
 };
 
-void DrawPlayer(UProceduralMeshComponent& Mesh, const Practice& Game, const Pose& Body);
+void DrawPlayer(UProceduralMeshComponent& Mesh, const Practice& Game, const Pose& Body, bool RacketOnly=false);
 void MakeBall(UProceduralMeshComponent& Mesh);
 }

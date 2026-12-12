@@ -8,9 +8,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 root = Path(__file__).resolve().parents[1]
-out = root / "Saved/Technique"
+rig = "--rig" in sys.argv
+out = root / ("Saved/Rig" if rig else "Saved/Technique")
 out.mkdir(parents=True, exist_ok=True)
-folder = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path.home() / "Downloads"
+folder = next((Path(arg).expanduser() for arg in sys.argv[1:] if not arg.startswith("--")), Path.home() / "Downloads")
 shots = [("Djokovic", "Backhand", [69.43, 86.78, 454.04]), ("Djokovic", "Forehand", [413.57])]
 cases = [(1, "Step into the backhand"), (2, "Low backhand"), (8, "Late lateral adjustment"),
          (16, "Moving right into the forehand")]
@@ -36,6 +37,15 @@ sheet.save(out / "contacts.jpg", quality=91)
 if "--references" in sys.argv:
     sys.exit()
 log = (out / "capture.log").read_text()
+if rig:
+    errors = re.findall(r"Rig palm \d error ([\d.]+)", log)
+    if len(errors) != 8 or max(map(float, errors)) > 1:
+        raise ValueError(f"Check palm targets at contact: {errors}")
+    for i in range(0, 8, 2):
+        def trace(index):
+            return re.findall(rf"Technique {index} (\d+: hip .*?)$", log, re.MULTILINE)
+        if len(trace(i)) != 60 or trace(i) != trace(i+1):
+            raise ValueError(f"Different simulation inputs for pair {i//2}")
 for clip in range(8):
     rows = re.findall(rf"Technique {clip} 30: .*gap ([\d.]+) pace ([\d.]+)", log)
     if not rows or float(rows[-1][0]) > 5 or float(rows[-1][1]) == 0:
@@ -46,4 +56,4 @@ for clip in range(8):
             frames.paste(image.resize((640, 360)), (i % 10 * 640, i // 10 * 360))
     frames.save(out / f"motion{clip}.jpg", quality=93)
 template = Path(__file__).with_suffix(".html").read_text()
-(out / "motion.html").write_text(template.replace("/*CLIPS*/", json.dumps(clips)))
+(out / "motion.html").write_text(template.replace("/*CLIPS*/", json.dumps(clips)).replace("/*RIG*/",json.dumps(rig)))

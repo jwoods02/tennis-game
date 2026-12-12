@@ -8,6 +8,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -48,6 +49,7 @@ void ABaselineGameMode::BeginPlay()
     SetActorHiddenInGame(false);
     bCheck = FParse::Param(FCommandLine::Get(),TEXT("BaselineCheck"));
     if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
+    if (FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     if (bCheck)
     {
         const bool Valid=Tennis::CheckPractice();
@@ -134,6 +136,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     {
         if (Pressed(EKeys::Gamepad_FaceButton_Left,EKeys::X)) Game.Toggle();
         if (Pressed(EKeys::Gamepad_FaceButton_Top,EKeys::Y)) bGuides=!bGuides;
+        if (Rig && Pressed(EKeys::Gamepad_RightShoulder,EKeys::R))
+        {
+            Rig->SetVisibility(!Rig->IsVisible());
+            AthleteMesh->ClearAllMeshSections();
+        }
         if (Pressed(EKeys::Gamepad_FaceButton_Right,EKeys::B))
             Game.Settings.Change(Tennis::Setting::Return,1);
         if (Game.Swing>.8) Game.Return=Tennis::Stroke(Game.Settings.Get(Tennis::Setting::Return));
@@ -164,7 +171,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         SoundUntil=0;
     }
     const double AfterSim=bCheck ? FPlatformTime::Seconds() : 0;
-    Tennis::DrawPlayer(*AthleteMesh,Game,Tennis::Pose(Game));
+    DrawAthlete(Tennis::Pose(Game));
     if (bCheck && Game.Time>.45)
     {
         const double AfterPose=FPlatformTime::Seconds();
@@ -200,6 +207,12 @@ void ABaselineGameMode::CaptureTechnique()
     {
         Game=Tennis::Practice{};
         Game.StepIn=Clip%2 ? 1 : .45;
+        if (Rig)
+        {
+            Game.StepIn=1;
+            Rig->SetVisibility(Clip%2!=0);
+            AthleteMesh->ClearAllMeshSections();
+        }
         Game.Settings={{Example.Wing,0,Example.Spin,0,0,0,0,0}};
         Game.Player.Y=Example.StartY;
         for (auto& Foot : Game.Feet) Foot.At.Y+=Example.StartY;
@@ -217,14 +230,14 @@ void ABaselineGameMode::CaptureTechnique()
         Game.Tick(UntilPress>0 && UntilPress<=Example.MoveTicks ? FVector(0,1,0) : FVector::ZeroVector);
     }
     const Tennis::Pose Body(Game);
-    Tennis::DrawPlayer(*AthleteMesh,Game,Body);
+    DrawAthlete(Body);
     BallMesh->SetVisibility(true);
     BallMesh->SetWorldLocation(Game.B.P);
     UE_LOG(LogTemp,Display,TEXT("Technique %d %d: hip %.1f %.1f %.1f turn %.1f feet %.1f %.1f gap %.1f pace %.1f"),
         Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,
         FVector::Dist(Body.Racket,Game.B.P),Game.Pace);
     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-        FString::Printf(TEXT("Technique/u%d-%02d.png"),Clip,Frame)),true,false);
+        FString::Printf(TEXT("%s/u%d-%02d.png"),Rig ? TEXT("Rig") : TEXT("Technique"),Clip,Frame)),true,false);
     ++ReviewFrame;
 }
 
