@@ -1,5 +1,6 @@
 #include "BaselineGameMode.h"
 #include "Engine/Canvas.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Modules/ModuleManager.h"
@@ -15,7 +16,7 @@ ABaselineGameMode::ABaselineGameMode()
 void AControllerCheckHUD::DrawHUD()
 {
     Super::DrawHUD();
-    if (!Canvas || !PlayerOwner) return;
+    if (!Canvas || !PlayerOwner || !GetWorld()->GetMapName().EndsWith(TEXT("Entry"))) return;
 
     const float X = PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
     const float Y = PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_LeftY);
