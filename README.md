@@ -4,19 +4,19 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 ## Rally against the CPU on Mac
 
-Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move with the left stick, then hold A to let your player chase the predicted contact while you aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
+Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move into position with the left stick, then hold A to aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
 
 Both players use C's stabilised joint solver. With the four local tracks from **Test motion from video**, they also blend in the captured movement around contact. Missing tracks fall back to the game pose. The packaged Mac app predates rally mode.
 
 `./unreal-prototype/launch.command check` tests the drill and rally simulation. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
-With the stick centred, your player recovers after a shot and starts moving towards the next contact. Move the stick to override that help. Holding A commits to the chase and switches the stick to aiming. You still have to release to swing. The CPU uses drives, topspin and defensive slices. High loops are a player choice.
+Once you start loading, the game can adjust your position by up to 56 cm in the last 380 ms before contact. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. Centre the stick to stop. There’s no automatic return to the middle.
 
 ### Review a playtest
 
 Press D-pad down or M during play to mark a moment for review. Run `python3 unreal-prototype/Scripts/playtest.py` for the latest human rally or add `--point 3` for the third point. No export is needed. Pass a `.jsonl` path to inspect an older session, a drill or an automated run.
 
-Each run writes its own local file under `unreal-prototype/Saved/Playtests/`. `rally-`, `drill-` and `auto-` distinguish sessions. The game logs inputs, CPU decisions, contacts, bounces and results, with movement samples about every 100 ms during play. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. On a shot, `actor` is the hitter. On a bounce in a rally it is the receiver. `assistCm` counts distance travelled during assisted pursuit, not an estimate of how far the player would have moved without assistance.
+Each run writes its own local file under `unreal-prototype/Saved/Playtests/`. `rally-`, `drill-` and `auto-` distinguish sessions. The game logs inputs, CPU decisions, contacts, bounces and results, with movement samples about every 100 ms during play. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. On a shot, `actor` is the hitter. On a bounce in a rally it is the receiver. `assistCm` counts the final adjustment beyond the player's own braking motion.
 
 ## Practise on Mac
 

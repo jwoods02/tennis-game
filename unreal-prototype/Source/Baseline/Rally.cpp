@@ -99,7 +99,8 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     Practice& Sender=FarReceiving ? Near : Opponent;
     const FVector Home=FVector(-1220,Sender.Aim.Y*95,0)-Sender.Player;
     const FVector Recover=Sender.Swing-Sender.Duration>.3 ? (Home/95).GetClampedToMaxSize(1.) : FVector::ZeroVector;
-    Sender.Tick(FarReceiving && !Demo && !Stick.IsNearlyZero() ? Stick : Recover);
+    Near.Assist=!Demo;
+    Sender.Tick(FarReceiving && !Demo ? Stick : Recover);
     if (FarReceiving || Demo)
     {
         const FVector Gap=Receiver.Setup-Receiver.Player;
@@ -157,13 +158,40 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
 
 bool CheckRally()
 {
+    Practice Running;
+    Running.State=Phase::Outgoing;
+    Running.Rallying=Running.Assist=true;
+    Running.Swing=Running.Duration;
+    Running.Velocity.Y=235;
+    Running.RunOut=1;
+    for (int i=0;i<58;++i) Running.Tick(FVector(0,-1,0));
+    const double PlantY=Running.Player.Y;
+    if (PlantY<10 || Running.Velocity.Y<0) return false;
+    for (int i=0;i<65;++i) Running.Tick(FVector(0,-1,0));
+    if (Running.Player.Y>=PlantY-30) return false;
+    UE_LOG(LogTemp,Display,TEXT("Rally plant: momentum %.1f cm, then stick reversal %.1f cm"),PlantY,PlantY-Running.Player.Y);
     for (int Side : {-1,1})
     {
         Practice Wide;
         Wide.Rallying=Wide.Assist=true;
         Wide.Settings.Values[int(Setting::Placement)]=Side>0 ? 4 : 5;
         Wide.Feed();
-        for (int i=0;i<70;++i) Wide.Tick(FVector(0,-Side,0));
+        const FVector Start=Wide.Player;
+        for (int i=0;i<72;++i) Wide.Tick({});
+        if (FVector::Dist2D(Wide.Player,Start)>.1) return false;
+        Practice Stationary=Wide;
+        Stationary.Press();
+        for (int i=0;i<600 && Stationary.State==Phase::Incoming;++i)
+        {
+            if (Stationary.Holding && Stationary.ReleaseIn<=0) Stationary.Release();
+            const double Until=(Stationary.HitFrame-Stationary.Frame)*Step;
+            Stationary.Tick({});
+            const double Travel=FVector::Dist2D(Stationary.Player,Start);
+            if (Travel>(Until>AdjustmentWindow ? .1 : AdjustmentLimit+.1)) return false;
+        }
+        if (Stationary.State!=Phase::Result || Stationary.AssistDistance<40) return false;
+        for (int i=0;i<180 && FVector::Dist2D(Wide.Player,Wide.Setup)>125;++i)
+            Wide.Tick((Wide.Setup-Wide.Player).GetSafeNormal2D());
         Wide.Press();
         for (int i=0;i<600 && Wide.State==Phase::Incoming;++i)
         {
@@ -172,7 +200,25 @@ bool CheckRally()
         }
         UE_LOG(LogTemp,Display,TEXT("Rally wide %d: %s, assist %.1f cm, gap %.1f cm"),Side,*Wide.Feedback,
             Wide.AssistDistance,FVector::Dist2D(Wide.Player,Wide.Setup));
-        if (Wide.State!=Phase::Outgoing || !Wide.Rescued || Wide.AssistDistance<150) return false;
+        if (Wide.State!=Phase::Outgoing || !Wide.Rescued || Wide.AssistDistance>AdjustmentLimit+.01) return false;
+        Rally Recovery;
+        Recovery.Started=Recovery.FarReceiving=true;
+        Recovery.Opponent.State=Phase::Incoming;
+        Recovery.Opponent.B=Opposite(Wide.B);
+        Recovery.Opponent.Predict();
+        Recovery.Opponent.Plan();
+        const FVector AtHit=Wide.Player;
+        const FVector ReverseStick(0,-Side,0);
+        for (int i=0;i<55;++i) Recovery.Tick(Wide,ReverseStick,false);
+        if (FVector::Dist2D(AtHit,Wide.Player)>3) return false;
+        Practice Neutral=Wide;
+        Rally Idle=Recovery;
+        for (int i=0;i<75;++i)
+        {
+            Recovery.Tick(Wide,ReverseStick,false);
+            Idle.Tick(Neutral,{},false);
+        }
+        if (FVector::Dist2D(AtHit,Neutral.Player)>3 || (AtHit.Y-Wide.Player.Y)*Side<40) return false;
     }
     Practice HighBall;
     HighBall.Rallying=HighBall.Assist=true;
@@ -183,6 +229,8 @@ bool CheckRally()
     for (const FVector& P : HighBall.Path)
         if (P.X<=-1200) { BaselineHeight=P.Z; break; }
     HighBall.Plan();
+    for (int i=0;i<300 && FVector::Dist2D(HighBall.Setup,HighBall.Player)>65;++i)
+        HighBall.Tick(((HighBall.Setup-HighBall.Player)/130).GetClampedToMaxSize(1.));
     HighBall.Press();
     for (int i=0;i<900 && HighBall.State==Phase::Incoming;++i)
     {

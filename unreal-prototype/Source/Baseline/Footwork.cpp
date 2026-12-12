@@ -6,30 +6,47 @@ void Practice::Move(FVector Stick)
 {
     const double Speed=Velocity.Size2D();
     const double Grip=State==Phase::Free ? Conditions::From(Settings).Traction : B.Court.Traction;
-    const double CarryThrough=State==Phase::Outgoing && Stick.IsNearlyZero() ?
+    const bool Planting=Assist && State==Phase::Outgoing && Swing-Duration<PlantTime;
+    const double CarryThrough=State==Phase::Outgoing && (Planting || Stick.IsNearlyZero()) ?
         FMath::Abs(RunOut)*(1-FMath::SmoothStep(.12,.32,Swing-Duration)) : 0.;
     const double Brake=(Rallying ? 2250 : 910)*Grip*(1-.66*CarryThrough);
     const bool Tracking=(Holding || Committed) && State==Phase::Incoming && Chase;
     FVector Desired=Stick*(Rallying ? 640 : 545);
-    if (Holding || Grace>0 || Swing<Duration+.13) Desired=FVector::ZeroVector;
+    if (Holding || Grace>0 || Swing<Duration+.13 || Planting) Desired=FVector::ZeroVector;
     const FVector Gap=Setup-Player;
-    const bool ReadBall=Assist && State==Phase::Incoming && Frame>26 && HitFrame>Frame &&
-        !Holding && !Committed && Swing>Duration+.64;
-    if (ReadBall && !Stick.IsNearlyZero() && FMath::Abs(Stick.X)<.18)
-        Desired.X=FMath::Clamp(Gap.X*5,-260.,260.);
-    if (Tracking || (ReadBall && Stick.IsNearlyZero()))
+    const double Remaining=FMath::Max(0.,AdjustmentLimit-AssistDistance);
+    const double ToHit=(HitFrame-Frame)*Step;
+    const bool Adjust=Assist && Tracking && ToHit>0 && ToHit<=AdjustmentWindow;
+    if (Tracking && !Assist)
     {
-        const double Cap=Rallying ? (Tracking ? 640 : 430) : FMath::Max(195.,Carry.Size2D());
+        const double Cap=Rallying ? 640 : FMath::Max(195.,Carry.Size2D());
         const double Distance=Gap.Size2D();
         const double StopSpeed=FMath::Sqrt(2*Brake*Distance);
         Desired=Gap.GetSafeNormal2D()*FMath::Min3(Cap,StopSpeed,Distance*11);
-        if (Assist) AssistDistance+=Speed*Step;
+    }
+    else if (Adjust)
+    {
+        // Brake the player's existing run before spending the final step on spacing.
+        const double Distance=FMath::Min(Remaining,Gap.Size2D());
+        const double StopSpeed=FMath::Sqrt(2*Brake*Distance);
+        Desired=Gap.GetSafeNormal2D()*FMath::Min3(265.,StopSpeed,Distance*16);
     }
     const bool Braking=(Velocity|Desired)<Speed*Speed-1;
     const double Plant=FMath::Max(Feet[0].Progress<1 ? 1-Feet[0].Progress : 0.,
                                   Feet[1].Progress<1 ? 1-Feet[1].Progress : 0.);
     const double Push=Grip*(Rallying ? 2140-420*Speed/640 : 980-340*Speed/545)*(.85+.34*Plant);
+    if (Adjust)
+    {
+        if (AssistDistance==0) UnassistedVelocity=Velocity;
+        UnassistedVelocity+=(-UnassistedVelocity).GetClampedToMaxSize(Brake*Step);
+    }
     Velocity+=(Desired-Velocity).GetClampedToMaxSize((Braking ? Brake : Push)*Step);
+    if (Adjust)
+    {
+        const FVector Correction=(Velocity-UnassistedVelocity).GetClampedToMaxSize(Remaining/Step);
+        Velocity=UnassistedVelocity+Correction;
+        AssistDistance+=Correction.Size2D()*Step;
+    }
     Player+=Velocity*Step;
     if (Player.X < -1390 || Player.X > -700) Velocity.X=0;
     if (Player.Y < -490 || Player.Y > 490) Velocity.Y=0;

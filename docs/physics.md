@@ -12,7 +12,7 @@ The return is assisted. Timing, balance, movement, contact height and incoming v
 
 ## Unreal rallies
 
-The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. Both players plan a contact after one bounce. The planner considers both wings, the player's momentum and the distance they can cover before impact. A centred stick lets the game start moving the human player before they press A. It never releases the swing for them.
+The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. Both players plan a contact after one bounce. The planner considers both wings, the player's momentum and the distance they can cover before impact. Only the CPU chases and recovers automatically. For the human player, the solver compares the final step with normal braking and limits the extra movement to 56 cm.
 
 Rallies use a wider reach and timing window than the drill. The game blends incoming pace and racket speed with a target speed for the chosen stroke. For a low pickup, it tests the first part of the flight and can reduce speed to clear the net. This is shot assistance, not a change to gravity or the bounce. The CPU uses flat shots, topspin and slice. It doesn't lob in baseline rallies.
 

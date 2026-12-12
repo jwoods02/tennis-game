@@ -7,6 +7,9 @@ namespace Tennis
 constexpr double Step = 1.0 / 240;
 constexpr double Windup = .155;
 constexpr double Green = .078;
+constexpr double AdjustmentLimit = 56;
+constexpr double AdjustmentWindow = .38;
+constexpr double PlantTime = .24;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 
@@ -78,7 +81,7 @@ struct Practice
     bool Rallying=false;
     bool Assist=false, Rescued=false;
     double AssistDistance=0;
-    FVector ReadFrom{};
+    FVector ReadFrom{}, UnassistedVelocity{};
     FString MissReason;
     FString Feedback;
     FVector Target() const;
