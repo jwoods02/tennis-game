@@ -50,10 +50,22 @@ let reach = 1,
   offset = -0.55,
   load = 0,
   timing = 0,
-  balance = 0,
+  assist = 0,
+  stepLift = 0,
+  stepSide = 1,
+  movement = 0,
+  stance = 0,
+  prep = 0,
+  setup = 0,
+  charge = 0,
   feedback = ''
 let phase: 'run' | 'load' | 'swing' = 'run'
 const meter = el('meter')
+const powerBar = document.createElement('div')
+powerBar.style.cssText =
+  'position:absolute;top:16px;height:4px;background:#ffbf66;border-radius:3px'
+meter.append(powerBar)
+const windowSize = () => 0.078 - 0.034 * charge
 function untilContact(b: Ball) {
   const remaining = z - 0.55 - b.z
   if (b.bounces) return remaining / b.vz
@@ -61,7 +73,7 @@ function untilContact(b: Ball) {
 }
 function ready() {
   phase = 'run'
-  ax = az = load = 0
+  ax = az = load = assist = charge = 0
 }
 const status = el('status')
 function start() {
@@ -88,6 +100,8 @@ function reset(mode: boolean) {
   x = vx = vz = ax = az = inCount = total = 0
   z = 12.25
   hitAge = 2
+  movement = stance = prep = setup = stepLift = 0
+  reach = 1
   ball = null
   delay = 0.6
   result = ''
@@ -107,7 +121,7 @@ addEventListener('keydown', (e) => {
   if (paused) return
   if (e.code === 'Space' && ball && !outgoing && !result && phase === 'run') {
     phase = 'load'
-    balance = Math.hypot(vx, vz) / 6.4
+    assist = 0.56
   }
   keys.add(e.code)
 })
@@ -146,6 +160,13 @@ function tick() {
   z = clamp(z + vz * dt, 8.5, 13.1)
   walk += Math.hypot(vx, vz) * dt * 3
   hitAge += dt
+  stepLift = Math.max(0, stepLift - dt * 7)
+  movement = Math.max(Math.hypot(vx, vz) / 6.4, movement - dt * 1.65)
+  if (outgoing || result || !ball) {
+    prep = Math.max(0, prep - dt * 3)
+    setup = Math.min(setup, prep)
+    stance = Math.max(0, stance - dt * 2)
+  }
   if (result || !ball) {
     if ((delay -= dt) <= 0) {
       ball = feed((total % 2 ? -1 : 1) * (wide ? 3.35 : 1.04))
@@ -159,13 +180,37 @@ function tick() {
   if (!outgoing && !result) {
     if (phase === 'load') {
       load += dt
+      charge = clamp(load / 0.75, 0, 1)
       ax += clamp(dx - ax, -dt * 5, dt * 5)
       az += clamp(dz - az, -dt * 5, dt * 5)
     }
+    const remaining = untilContact(ball)
+    const projected = ball.x + ((z - 0.55 - ball.z) * ball.vx) / ball.vz
+    const hand =
+      Math.abs(projected - x) < 0.1
+        ? Math.sign(reach) || 1
+        : Math.sign(projected - x)
+    if (phase !== 'run' && remaining < 0.64 && assist > 0) {
+      const limit = Math.min(assist, dt * 2.65)
+      const adjustment = clamp(projected - x - hand * 0.97, -limit, limit)
+      x += adjustment
+      assist -= Math.abs(adjustment)
+      if (Math.abs(adjustment) > 0.005) {
+        stepLift = Math.min(1, stepLift + dt * 17)
+        stepSide = Math.sign(adjustment)
+      }
+    }
+    const anticipation = clamp((0.84 - remaining) / 0.44, 0, 1)
+    const crossing =
+      phase === 'run' && Math.abs(projected - x) < 0.72 && Math.abs(vx) > 1
+    const desired = crossing ? 0 : Math.max(anticipation, clamp(load * 3, 0, 1))
+    prep += clamp(desired - prep, -dt * 4, dt * 4)
+    stance += clamp(prep * (1 - movement) - stance, -dt * 4, dt * 2.6)
     const gap = ball.x - x
-    reach = clamp(gap, -1.53, 1.53)
+    reach = hand * clamp(Math.abs(projected - x), 0.1, 1.53)
     offset = clamp(ball.z - z, -0.55, 0.18)
-    height = clamp(ball.y, 0.55, 1.65)
+    height = remaining > 0.24 ? 1.18 : clamp(ball.y, 0.55, 1.65)
+    setup = prep * (0.6 + 0.4 * charge)
     if (phase === 'swing' && untilContact(ball) <= 0) {
       hitAge = 0
       if (Math.abs(gap) > 1.53 || ball.y > 1.85) {
@@ -175,17 +220,18 @@ function tick() {
       const shot = target(ball.x, ball.z, ax, az, 'Topspin')
       const stretch = clamp((Math.abs(gap) - 1.08) / 0.45, 0, 1)
       const cramped = clamp((0.62 - Math.abs(gap)) / 0.62, 0, 1)
-      const rush = clamp(1 - load / (0.36 + 0.23 * balance), 0, 1)
-      const error = timing / 0.16
+      const error =
+        Math.sign(timing) *
+        clamp((Math.abs(timing) - windowSize()) / (0.16 - windowSize()), 0, 1)
       const penalty = clamp(
-        0.58 * rush + 0.45 * stretch + 0.32 * cramped + 0.65 * error ** 2,
+        0.45 * stretch + 0.38 * cramped + 0.55 * Math.abs(error),
         0,
         1,
       )
       const drift =
-        Math.sign(gap) * (error * 1.45 + stretch * 0.55 - cramped * 0.45)
+        hand * (error * (0.95 + 1.55 * charge) + stretch * 0.65 - cramped * 0.5)
       feedback =
-        Math.abs(timing) > 0.06
+        error !== 0
           ? timing < 0
             ? 'Early'
             : 'Late'
@@ -193,20 +239,13 @@ function tick() {
             ? 'Stretched'
             : cramped > 0.55
               ? 'Jammed'
-              : rush > 0.28
-                ? 'Rushed'
-                : 'Clean'
-      ball = launch(
-        ball,
-        shot.x + drift,
-        shot.z + penalty * 3,
-        'Topspin',
-        shot.speed * (1 - 0.38 * penalty),
-      )
+              : 'Clean'
+      const pace = shot.speed * (0.77 + 0.28 * charge) * (1 - 0.14 * penalty)
+      ball = launch(ball, shot.x + drift, shot.z + penalty * 3, 'Topspin', pace)
       ready()
       outgoing = true
-      status.textContent = `${reach > 0 ? 'Forehand' : 'Backhand'} · ${feedback}`
-      sound(350 - penalty * 120, 0.52 - penalty * 0.24)
+      status.textContent = `${reach > 0 ? 'Forehand' : 'Backhand'} · ${feedback} · ${Math.round(pace * 3.6)} km/h`
+      sound(270 + pace * 4 - penalty * 120, pace * 0.023 - penalty * 0.18)
     }
   }
   const event = step(ball)
@@ -250,18 +289,20 @@ function frame(now: number) {
   meter.hidden = !incoming || phase !== 'load' || paused
   if (incoming && !meter.hidden) {
     const progress = clamp((0.6 - untilContact(ball!)) / 0.64, 0, 1)
+    const green = (100 * windowSize()) / 0.64
+    meter.style.background = `linear-gradient(to right,#103033 ${71.875 - green}%,#caff53 ${71.875 - green}% ${71.875 + green}%,#103033 ${71.875 + green}%)`
+    powerBar.style.width = `${charge * 100}%`
     el('needle').style.left = `${progress * 100}%`
   }
   mark.visible = !!result && outgoing && result !== 'Net'
   const shot = target(x, z, ax, az, 'Topspin')
   aim.position.set(shot.x, 0.017, shot.z)
   const swing =
-    hitAge < 0.52
-      ? Math.min(hitAge * 5, 1.18)
-      : phase === 'swing'
-        ? -0.68 *
-          clamp(untilContact(ball!) / Math.max(0.01, 0.14 - timing), 0, 1)
-        : -0.16 - 0.52 * clamp(load / 0.35, 0, 1)
+    phase === 'swing'
+      ? 1 - clamp(untilContact(ball!) / Math.max(0.01, 0.14 - timing), 0, 1)
+      : hitAge < 0.68
+        ? 1 + Math.min(1, hitAge / 0.27)
+        : 0
   pose(
     x,
     z,
@@ -270,6 +311,11 @@ function frame(now: number) {
     swing,
     height,
     offset,
+    prep,
+    stance,
+    setup,
+    clamp((0.68 - hitAge) / 0.34, 0, 1),
+    stepLift * stepSide,
   )
   draw(ball, x)
   requestAnimationFrame(frame)

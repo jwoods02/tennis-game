@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { base, side, type Point } from './court.ts'
+import { base, side, type Ball } from './court.ts'
 
 export const scene = new T.Scene()
 scene.background = new T.Color(0xbde6f2)
@@ -160,10 +160,12 @@ function oval(
   return part(player, sphere, c, x, y, z, w, h, d)
 }
 const torso = oval(shirt, 0, 1.19, 0, 0.255, 0.39, 0.165)
-oval(navy, 0, 0.89, 0, 0.235, 0.19, 0.16)
-oval(skin, 0, 1.62, -0.09, 0.132, 0.164, 0.137)
-oval(white, 0, 1.72, -0.09, 0.15, 0.098, 0.16)
-oval(white, 0, 1.705, -0.245, 0.132, 0.019, 0.12)
+const shorts = oval(navy, 0, 0.89, 0, 0.235, 0.19, 0.16)
+const headParts = [
+  oval(skin, 0, 1.62, -0.09, 0.132, 0.164, 0.137),
+  oval(white, 0, 1.72, -0.09, 0.15, 0.098, 0.16),
+  oval(white, 0, 1.705, -0.245, 0.132, 0.019, 0.12),
+]
 function limb(color: number, r: number) {
   const mesh = part(
     player,
@@ -186,6 +188,15 @@ function limb(color: number, r: number) {
   }
 }
 const V = T.Vector3
+const up = new V(0, 1, 0)
+// Two equal bones meet on a circle halfway between the end points.
+function joint(a: T.Vector3, b: T.Vector3, bend: T.Vector3, length: number) {
+  const axis = b.clone().sub(a)
+  const radius = Math.sqrt(Math.max(0, length ** 2 - axis.lengthSq() / 4))
+  axis.normalize()
+  bend.addScaledVector(axis, -bend.dot(axis)).setLength(radius)
+  return a.clone().lerp(b, 0.5).add(bend)
+}
 const limbs = [-1, 1].map((s) => ({
   s,
   hip: limb(navy, 0.115),
@@ -195,6 +206,7 @@ const limbs = [-1, 1].map((s) => ({
   sleeve: limb(shirt, 0.085),
   arm: limb(skin, 0.057),
   fore: limb(skin, 0.046),
+  hand: oval(skin, 0, 0, 0, 0.058, 0.058, 0.058),
 }))
 const grip = limb(navy, 0.023)
 const hoop = part(
@@ -226,39 +238,89 @@ export function pose(
   swing: number,
   height: number,
   offset: number,
+  prep: number,
+  stance: number,
+  setup: number,
+  recovery: number,
+  adjustment: number,
 ) {
   player.position.set(x, 0, z)
-  torso.rotation.x = -0.16
-  const angle = swing * 1.9
-  const hand = reach < 0 ? -1 : 1
-  const head = new V(
-    reach * Math.cos(angle),
-    height + 0.28 * Math.abs(swing),
-    offset - Math.sin(angle) * 0.89,
-  )
-  const wrist = new V(head.x * 0.56, head.y * 0.7 + 0.31, head.z * 0.65)
+  const side = reach < 0 ? -1 : 1
+  const forward = Math.min(1, swing)
+  const finish = Math.max(0, swing - 1)
+  const active = swing >= 1 ? recovery : prep
+  const coil = setup * (1 - forward)
+  const turn = -side * (coil * 1.12 + forward * active * (0.26 - 1.19 * finish))
+  const hipTurn = -side * stance * 0.78
+  const lean =
+    side * Math.max(0, Math.abs(reach) - 0.95) * active * 0.69 * (1 - finish)
+  const dip = 0.075 * active + 0.035 * Math.abs(stride)
+  const chest = new V(lean, 1.375 - dip, -0.09)
+  torso.position.set(lean * 0.6, 1.17 - dip, -0.045)
+  torso.rotation.set(-0.18, turn, -Math.atan2(lean, 0.49), 'ZXY')
+  shorts.position.y = 0.87 - dip
+  shorts.rotation.y = hipTurn
+  for (const [i, part] of headParts.entries()) {
+    part.position.x = lean
+    part.position.y = [1.62, 1.72, 1.705][i] - dip
+  }
+  const shoulder = (s: number) =>
+    new V(0.19 * s, 0, 0).applyAxisAngle(up, turn).add(chest)
+  const right = shoulder(1)
+  const ready = new V(0.12, 1.39, -0.61)
+  const back = new V(side * (0.69 + 0.21 * setup), 1.42, 0.56 * setup)
+  const contact = new V(reach, height, offset)
+  const end = new V(-side * 0.59, 1.85, -0.28)
+  const head = back.lerp(contact, forward).lerp(end, finish)
+  head.z -= 0.4 * Math.sin(Math.PI * swing)
+  head.y -= 0.28 * Math.sin(Math.PI * forward)
+  head.lerp(ready, 1 - active)
+  const direction = new V(side, 0.22, -0.28)
+    .lerp(new V(-side, 0.94, 0.1), finish)
+    .lerp(new V(-0.16, 1, -0.32), 1 - active)
+    .normalize()
+  const wrist = head.clone().addScaledVector(direction, -0.49)
+  wrist.sub(right).clampLength(0.21, 0.67).add(right)
+  direction.copy(head).sub(wrist).normalize()
+  head.copy(wrist).addScaledVector(direction, 0.49)
   hoop.position.copy(head)
-  hoop.rotation.y = hand * angle
-  grip(wrist, head.clone().lerp(wrist, 0.31))
-  for (const { s, hip, thigh, shin, shoe, sleeve, arm, fore } of limbs) {
-    const knee = new V(s * 0.247, 0.49, -0.16 + s * stride * 0.14)
+  hoop.quaternion.setFromUnitVectors(up, direction)
+  grip(
+    wrist.clone().addScaledVector(direction, -0.06),
+    wrist.clone().addScaledVector(direction, 0.33),
+  )
+  for (const { s, hip, thigh, shin, shoe, sleeve, arm, fore, hand } of limbs) {
     const ankle = new V(
-      s * 0.32,
-      0.09 + Math.max(0, s * stride * 0.17),
-      0.06 + s * stride * 0.29,
+      s * (0.3 + 0.1 * active - 0.15 * stance) + adjustment * 0.09,
+      0.09 + Math.max(0, s * stride * 0.17, s * adjustment * 0.1),
+      0.03 + s * (stride * 0.26 + side * stance * 0.32),
     )
     shoe.position.copy(ankle)
-    const top = new V(s * 0.117, 0.91, 0)
+    shoe.rotation.y = hipTurn - 0.22 * s
+    const top = new V(s * 0.117, 0.87 - dip, 0).applyAxisAngle(up, hipTurn)
+    const knee = joint(
+      top,
+      ankle,
+      new V(0.26 * s, 0, -1).applyAxisAngle(up, hipTurn),
+      0.43,
+    )
     const mid = top.clone().lerp(knee, 0.58)
     hip(top, mid)
     thigh(mid, knee)
     shin(knee, ankle)
-    const shoulder = new V(s * 0.19, 1.39, -0.04)
-    const elbow = new V(s * 0.32 + wrist.x * 0.18, 1.11, wrist.z * 0.35)
-    const cuff = shoulder.clone().lerp(elbow, 0.49)
-    sleeve(shoulder, cuff)
+    const root = shoulder(s)
+    const palm = wrist.clone()
+    if (s < 0) {
+      palm.addScaledVector(direction, 0.105)
+      if (side > 0) palm.lerp(new V(-0.38, 1.26, -0.54), active)
+      palm.sub(root).clampLength(0.18, 0.68).add(root)
+    }
+    hand.position.copy(palm)
+    const elbow = joint(root, palm, new V(s * 0.62, -1, 0.35), 0.34)
+    const cuff = root.clone().lerp(elbow, 0.49)
+    sleeve(root, cuff)
     arm(cuff, elbow)
-    fore(elbow, s === 1 || hand === -1 ? wrist : new V(-0.54, 1.25, -0.32))
+    fore(elbow, palm)
   }
 }
 const ball = new T.Mesh(
@@ -277,12 +339,36 @@ function ring(r: number, w: number, color: number) {
 }
 export const aim = ring(0.58, 0.09, 0xe1ff68),
   mark = ring(0.22, 0.22, 0xfffcce)
-const shadow = ring(0.102, 0.102, 0x032132)
-shadow.material.opacity = 0.67
-export function draw(p: Point | null, x: number) {
+const shadow = ring(0.14, 0.14, 0x032132)
+shadow.material.opacity = 0.8
+const trail = Array.from({ length: 6 }, (_, i) => {
+  const m = new T.Mesh(
+    ball.geometry,
+    new T.MeshBasicMaterial({
+      color: 0xf1ff71,
+      transparent: true,
+      opacity: 0.3 - i * 0.048,
+      depthWrite: false,
+    }),
+  )
+  m.scale.setScalar(0.91 - i * 0.11)
+  scene.add(m)
+  return m
+})
+export function draw(p: Ball | null, x: number) {
   camera.position.set(x * 0.38, 8, 22)
   camera.lookAt(x * 0.19, 0, 4.4)
   ball.visible = shadow.visible = !!p
+  trail.forEach((m, i) => {
+    m.visible = !!p
+    if (!p) return
+    const ago = (i + 1) * 0.004
+    m.position.set(
+      p.x - p.vx * ago,
+      Math.max(0.04, p.y - p.vy * ago),
+      p.z - p.vz * ago,
+    )
+  })
   if (p) {
     ball.position.copy(p)
     shadow.position.set(p.x, 0.02, p.z)
