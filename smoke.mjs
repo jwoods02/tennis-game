@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage({
+    extraHTTPHeaders: { 'x-smoke-test': '1' },
+  })
+  const points = []
+  page.on('response', (r) => {
+    if (r.url().endsWith('/__point'))
+      points.push({ status: r.status(), ...r.request().postDataJSON() })
+  })
   const errors = []
   page.on('pageerror', (e) => errors.push(e))
   await page.goto('http://localhost:5173')
@@ -27,9 +34,23 @@ try {
     }, percent)
   }
   await load()
-  await keyboard.down('a')
+  await keyboard.down('w')
+  await keyboard.down('d')
   await releaseAt(69)
-  await keyboard.up('a')
+  await page.getByText(/km\/h/).waitFor()
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const start = performance.now()
+        function frame() {
+          if (performance.now() - start > 100) resolve()
+          else requestAnimationFrame(frame)
+        }
+        frame()
+      }),
+  )
+  await keyboard.up('w')
+  await keyboard.up('d')
   await page.getByText('Clean · In', { exact: true }).waitFor()
   await load()
   await releaseAt(10)
@@ -39,14 +60,17 @@ try {
   assert.equal(await page.locator('#stats').textContent(), '1 / 3 in')
   await keyboard.press('2')
   await page.getByText(/Out of reach/).waitFor()
-  await keyboard.press('p')
+  await keyboard.press('Escape')
   assert.match(await status.textContent(), /Paused/)
+  await keyboard.press('p')
+  assert.doesNotMatch(await status.textContent(), /Paused/)
   await page.evaluate(() => {
     Math.random = () => 0.5
   })
   await keyboard.press('3')
   await load()
   await releaseAt(69)
+  await page.locator('#cpuPower').waitFor()
   await page.getByText(/2 shots/).waitFor()
   await page.getByText(/CPU point/).waitFor()
   assert.match(await page.locator('#stats').textContent(), /You 0 – 1 CPU/)
@@ -59,7 +83,26 @@ try {
   await releaseAt(69)
   await keyboard.up('a')
   await keyboard.up('s')
+  const saved = page.waitForResponse((r) => r.url().endsWith('/__point'))
   await page.getByText(/Your point/).waitFor()
+  await saved
+  assert.equal(points.length, 6)
+  assert.ok(points.every((p) => p.status === 204))
+  assert.equal(
+    points[0].events.find((e) => e.event === 'shot' && e.hitter === 'human')
+      .heldAim,
+    true,
+  )
+  assert.ok(
+    !points[0].events.some((e) => e.event === 'movement' && (e.dx || e.dz)),
+  )
+  assert.equal(points[4].winner, 'cpu')
+  assert.ok(
+    points[4].events.some(
+      (e) => e.hitter === 'cpu' && e.contactIfStationaryMs > 0,
+    ),
+  )
+  assert.equal(points[5].winner, 'human')
   assert.match(await page.locator('#stats').textContent(), /You 1 – 1 CPU/)
   assert.deepEqual(errors, [])
   console.log(

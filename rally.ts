@@ -84,6 +84,17 @@ export class Opponent {
   private recovery = 0
   private heading = 1
   private jitter = 0
+  private choice = 0
+  private direction = 0
+  private placement = 0
+  lastShot: Record<string, unknown> = {}
+  get power() {
+    const intent = this.choice < 0.4 ? 0.34 : this.choice < 0.84 ? 0.6 : 0.92
+    return Math.min(intent, this.load / 0.85)
+  }
+  get forwardSwing() {
+    return this.reaction <= 0 ? clamp(1 - this.remaining / 0.16, 0, 1) : 0
+  }
 
   read(ball: Ball, random = Math.random) {
     const bounce = { ...ball }
@@ -91,11 +102,15 @@ export class Opponent {
     this.depth = clamp(bounce.z - 3.45, -13.1, -9)
     const hit = intercept(ball, this.depth + 0.55)
     this.remaining = hit.time
-    this.reaction = 0.21 + random() * 0.11
+    this.reaction = 0.25 + random() * 0.13
     this.load = 0
     this.heading = Math.sign(hit.ball.x - this.x) || 1
     this.destination = clamp(hit.ball.x - this.heading * 0.94, -6, 6)
     this.jitter = random() * 2 - 1
+    this.choice = random()
+    this.placement = random() * 2 - 1
+    this.direction = 0
+    this.lastShot = {}
   }
 
   update(ball: Ball, chasing: boolean, humanX: number, humanVx: number) {
@@ -117,33 +132,46 @@ export class Opponent {
     this.walk += Math.hypot(this.vx, this.vz) * dt * 3
     this.prep = clamp(this.prep + (pursuing ? dt * 3 : -dt * 3), 0, 1)
     if (!pursuing) return
+    if (this.remaining <= 0.36 && !this.direction) {
+      this.direction =
+        Math.sign(-humanX - 0.16 * humanVx + this.placement * 2.2) || 1
+    }
     const gap = ball.x - this.x
     this.reach = -this.heading * clamp(Math.abs(gap), 0.6, 1.53)
     this.height = clamp(ball.y, 0.55, 1.65)
     if (ball.z > this.z + 0.55 || !ball.bounces) return
-    if (Math.abs(gap) > 1.53 || ball.y > 1.85 || ball.z < this.z - 0.18)
+    if (Math.abs(gap) > 1.53 || ball.y > 1.85 || ball.z < this.z - 0.18) {
+      this.lastShot = { miss: 'reach', gap }
       return 'miss'
+    }
     const pressure = clamp(
       1 - this.load / 0.4 + Math.max(0, Math.abs(gap) - 1),
       0,
       1,
     )
-    const direction =
-      Math.sign(-humanX - 0.32 * humanVx + this.jitter * 1.4) || 1
-    const width =
-      direction * (0.69 + 0.24 * Math.abs(this.jitter) - 0.39 * pressure)
-    const depth = clamp(-0.38 + this.jitter * 0.44 + pressure * 0.55, -1, 1)
-    const timing = this.jitter * (0.065 + 0.113 * pressure)
-    if (Math.abs(timing) > 0.16) return 'miss'
-    const shot = strike(
-      ball,
-      this.x,
-      width,
-      depth,
-      clamp(this.load / 0.75, 0, 1),
-      timing,
+    const width = clamp(
+      (this.direction || 1) * (0.36 + 0.5 * this.choice - 0.28 * pressure) +
+        this.placement * 0.22,
+      -1,
+      1,
     )
+    const depth = clamp(-0.16 + this.placement * 0.55 + pressure * 0.55, -1, 1)
+    const timing = this.jitter * (0.092 + 0.036 * this.power + 0.115 * pressure)
+    this.lastShot = {
+      gap,
+      loadMs: this.load * 1000,
+      charge: this.power,
+      pressure,
+      aim: [width, depth],
+      timingMs: timing * 1000,
+    }
+    if (Math.abs(timing) > 0.16) {
+      this.lastShot.miss = 'timing'
+      return 'miss'
+    }
+    const shot = strike(ball, this.x, width, depth, this.power, timing)
     this.hitAge = 0
+    this.lastShot.feedback = shot.feedback
     this.recovery = width * 1.1
     this.reach = -gap
     return shot.ball

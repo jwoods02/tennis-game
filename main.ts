@@ -11,9 +11,26 @@ import {
 } from './court.ts'
 import { aim, mark, pose, draw, opponentPose, rallyView } from './view.ts'
 import { accelerate, Opponent, strike, windowSize } from './rally.ts'
+import * as log from './playtest.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const keys = new Set<string>()
+const directions = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'ArrowUp',
+  'ArrowLeft',
+  'ArrowDown',
+  'ArrowRight',
+])
+const heldDirections = () =>
+  [...keys]
+    .filter((k) => directions.has(k))
+    .sort()
+    .join(',')
+let heldAim = ''
 let audio: AudioContext
 function sound(hz: number, volume: number) {
   if (!audio) return
@@ -64,6 +81,8 @@ let rival = new Opponent(),
   markAge = 2,
   feedback = ''
 let phase: 'run' | 'load' | 'swing' = 'run'
+const human = () => ({ x, z, vx, vz })
+const cpu = () => ({ x: rival.x, z: rival.z, vx: rival.vx, vz: rival.vz })
 const meter = el('meter')
 const powerBar = document.createElement('div')
 powerBar.style.cssText =
@@ -88,13 +107,16 @@ function start() {
 }
 function pause() {
   keys.clear()
+  heldAim = ''
+  if (ball && !result && !paused) log.record('pause', { phase })
   if (phase === 'load') ready()
   if (started) {
     paused = true
-    status.textContent = 'Paused · P to resume'
+    status.textContent = 'Paused · Esc or P to resume'
   }
 }
 function positions() {
+  heldAim = ''
   rival = new Opponent()
   hits = 0
   x = vx = vz = 0
@@ -110,6 +132,7 @@ function score() {
       : `${inCount} / ${total} in`
 }
 function reset(next: number) {
+  log.newRound()
   ready()
   outgoing = false
   mode = next
@@ -130,21 +153,37 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (e.code === 'KeyP') return paused ? start() : pause()
+  if (e.code === 'KeyP' || e.code === 'Escape')
+    return paused ? start() : pause()
   if (/^Digit[123]$/.test(e.code)) return reset(Number(e.code.slice(-1)))
   if (!started && e.code === 'Space') return start()
   if (paused) return
+  if (directions.has(e.code)) heldAim = ''
   if (e.code === 'Space' && ball && !outgoing && !result && phase === 'run') {
     phase = 'load'
+    log.respond('load')
+    log.record('load', {
+      human: human(),
+      remainingMs: untilContact(ball) * 1000,
+    })
     assist = 0.56
   }
   keys.add(e.code)
 })
 addEventListener('keyup', (e) => {
   keys.delete(e.code)
+  if (directions.has(e.code)) heldAim = ''
   if (e.code !== 'Space' || phase !== 'load' || !ball || paused) return
   phase = 'swing'
+  heldAim = heldDirections()
   timing = 0.14 - untilContact(ball)
+  log.record('release', {
+    human: human(),
+    loadMs: load * 1000,
+    charge,
+    timingMs: timing * 1000,
+    aim: [ax, az],
+  })
   if (timing < -0.16 || timing > 0.16) {
     hitAge = 0
     finish(timing < 0 ? 'Too early · Miss' : 'Too late · Miss')
@@ -153,13 +192,20 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', pause)
 const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
 function finish(message: string, good = false) {
-  ready()
   if (result) return
   result =
     mode === 3 ? `${good ? 'Your point' : 'CPU point'} · ${message}` : message
   status.textContent = result
   total++
   if (good) inCount++
+  log.record('end', {
+    human: human(),
+    cpu: cpu(),
+    ball: ball && { ...ball },
+    phaseAtEnd: phase,
+  })
+  log.savePoint(mode, total, inCount, message, good)
+  ready()
   score()
   delay = mode === 3 ? 1.55 : 1.05
 }
@@ -170,7 +216,14 @@ function tick() {
       1,
     ),
     dz = clamp(axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp'), -1, 1)
-  const moving = phase === 'run' && !(mode === 3 && result)
+  const grace = heldAim !== '' && hitAge < 0.24 && heldAim === heldDirections()
+  if (heldAim && hitAge >= 0.24 && outgoing && phase === 'run') {
+    if (!result) log.record('heldAimExpired', { human: human(), dx, dz })
+    heldAim = ''
+  }
+  const moving = phase === 'run' && !(mode === 3 && result) && !grace
+  if (ball && !result)
+    log.clock(moving ? dx : 0, moving ? dz : 0, !outgoing && phase === 'run')
   const velocity = accelerate(vx, vz, moving ? dx : 0, moving ? dz : 0)
   vx = velocity.vx
   vz = velocity.vz
@@ -194,6 +247,7 @@ function tick() {
         score()
       }
       ball = feed((total % 2 ? -1 : 1) * (mode === 2 ? 3.35 : 1.04))
+      log.flight('feed', ball, human(), cpu(), z)
       outgoing = false
       result = ''
       status.textContent = ''
@@ -203,14 +257,17 @@ function tick() {
   if (!ball) return
   if (mode === 3 && !result) {
     const reply = rival.update(ball, outgoing, x, vx)
-    if (reply === 'miss') finish('Winner', true)
-    else if (reply) {
+    if (reply === 'miss') {
+      log.record('cpuMiss', rival.lastShot)
+      finish('Winner', true)
+    } else if (reply) {
       ball = reply
+      log.flight('cpu', ball, human(), cpu(), z, rival.lastShot)
       outgoing = false
       hits++
       score()
-      status.textContent = ''
-      sound(310, 0.37)
+      status.textContent = `CPU · ${rival.lastShot.feedback} · ${Math.round(Math.hypot(ball.vx, ball.vz) * 3.6)} km/h`
+      sound(260 + 110 * rival.power, 0.25 + 0.19 * rival.power)
     }
   }
   if (!outgoing && !result) {
@@ -257,6 +314,15 @@ function tick() {
       const { pace } = shot
       feedback = shot.feedback
       ball = shot.ball
+      log.flight('human', ball, human(), cpu(), rival.z, {
+        feedback,
+        aim: [ax, az],
+        timingMs: timing * 1000,
+        charge,
+        loadMs: load * 1000,
+        gap,
+        heldAim: !!heldAim,
+      })
       if (mode === 3) {
         rival.read(ball)
         hits++
@@ -277,6 +343,7 @@ function tick() {
   if (event === 'bounce') {
     sound(180, 0.26)
     if (!result) {
+      log.record('bounce', { x: ball.x, z: ball.z, number: ball.bounces })
       mark.position.set(ball.x, 0.018, ball.z)
       markAge = 0
       const long = Math.abs(ball.z) > base + 0.08
@@ -346,16 +413,23 @@ function frame(now: number) {
       rival.z,
       Math.sin(rival.walk) * running,
       rival.reach,
-      age < 0.68 ? 1 + Math.min(1, age / 0.27) : 0,
+      age < 0.68
+        ? 1 + Math.min(1, age / 0.27)
+        : outgoing
+          ? rival.forwardSwing
+          : 0,
       rival.height,
       -0.55,
       rival.prep,
       rival.prep * (1 - running),
-      rival.prep,
+      rival.prep * (0.42 + 0.58 * rival.power),
       clamp((0.68 - age) / 0.34, 0, 1),
       0,
     )
   }
+  el('cpuPower').hidden =
+    mode !== 3 || !outgoing || !!result || paused || !rival.power
+  el('cpuBar').style.width = `${rival.power * 100}%`
   draw(ball, x)
   requestAnimationFrame(frame)
 }

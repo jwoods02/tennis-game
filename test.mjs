@@ -104,3 +104,26 @@ test('opponent returns a reachable shot, recovers and cannot teleport to the oth
   bot.read(b, () => 0.5)
   assert.equal(play(), 'miss')
 })
+test('the opponent commits before contact and varies power independently of human direction', () => {
+  function reply(choice, latePosition) {
+    const bot = new Opponent()
+    const ball = strike(contact(1), 0, 0, 0, 0.35, 0).ball
+    const rolls = [0.5, 0.5, choice, 0.5]
+    bot.read(ball, () => rolls.shift())
+    for (let i = 0; i < 300; i++) {
+      const shot = bot.update(
+        ball,
+        true,
+        bot.forwardSwing > 0 ? latePosition : 3,
+        0,
+      )
+      if (shot) return shot
+      step(ball)
+    }
+    assert.fail('no return')
+  }
+  const control = reply(0.1, 3)
+  assert.deepEqual(control, reply(0.1, -3))
+  const drive = reply(0.98, 3)
+  assert.ok(Math.hypot(drive.vx, drive.vz) > Math.hypot(control.vx, control.vz))
+})

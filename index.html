@@ -126,6 +126,32 @@
     #start span {
       font-size: 14px;
     }
+    #cpuPower {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 5%;
+      font: bold 12px system-ui;
+      letter-spacing: 1px;
+      color: white;
+      background: #103033;
+      padding: 5px 10px;
+      border-radius: 10px;
+    }
+    #cpuPower span {
+      display: inline-block;
+      vertical-align: middle;
+      width: 90px;
+      height: 6px;
+      background: #ffffff40;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    #cpuBar {
+      display: block;
+      background: #ffbf66;
+      height: 100%;
+    }
     @media (max-width: 850px) {
       footer {
         white-space: normal;
@@ -150,9 +176,13 @@
   </style>
   <header>
     <strong>Baseline</strong><small>Singles</small><span id="mode">Rally</span
+    ><span id="logError" hidden>Playtest not saved</span
     ><span id="stats"></span>
   </header>
   <div id="status" role="status"></div>
+  <div id="cpuPower" hidden>
+    CPU <span><i id="cpuBar"></i></span>
+  </div>
   <div id="meter" hidden><div id="needle"></div></div>
   <section id="start">
     <button>Start rally · Space</button
@@ -162,7 +192,7 @@
     <span><kbd>WASD</kbd> or <kbd>← ↑ ↓ →</kbd> Move / aim</span>
     <span><kbd>Space</kbd> Hold to aim · Release to hit</span>
     <span><kbd>1 / 2</kbd> Practice</span><span><kbd>3</kbd> Rally</span
-    ><span><kbd>P</kbd> Pause</span>
+    ><span><kbd>Esc / P</kbd> Pause</span>
   </footer>
   <script type="module" src="/main.ts"></script>
 </html>
