@@ -6,7 +6,12 @@ project="$PWD/Baseline.uproject"
 mkdir -p Content Saved
 case "${1:-play}" in
   rally|rallycheck)
-    args=(/Game/Academy/California -game -Rally -windowed -ResX=1280 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/$1.log")
+    case "${2:-720p}" in
+      720p) display=(-ResX=1280 -ResY=720 '-ExecCmds=t.MaxFPS 60') ;;
+      1080p) display=(-ResX=1920 -ResY=1080 '-ExecCmds=t.MaxFPS 60,r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5') ;;
+      *) echo "Usage: launch.command $1 [720p|1080p]" >&2; exit 1 ;;
+    esac
+    args=(/Game/Academy/California -game -Rally -windowed "${display[@]}" -nosplash "-abslog=$PWD/Saved/$1.log")
     if [[ $1 == rallycheck ]]; then args+=(-RallyCheck -unattended); fi ;;
   hybrid|audit) mkdir -p Saved/Hybrid
     args=(/Game/Academy/California -game -Rig -Technique -CapturePose -HybridReview -windowed -ResX=960 -ResY=540 -nosplash -unattended "-abslog=$PWD/Saved/Hybrid/${1}.log")

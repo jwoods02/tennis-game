@@ -6,6 +6,6 @@ public class Baseline : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
-        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "Json" });
+        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "Json", "SlateCore" });
     }
 }

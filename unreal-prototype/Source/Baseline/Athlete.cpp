@@ -287,10 +287,4 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,b
     M.Apply(Mesh);
 }
 
-void MakeBall(UProceduralMeshComponent& Mesh)
-{
-    Surface M;
-    M.Oval(V::ZeroVector,{3.35,3.35,3.35},Front,0xd6fa2a);
-    M.Apply(Mesh);
-}
 }

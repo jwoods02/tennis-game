@@ -51,7 +51,6 @@ private:
     TArray<FTransform> BindPose;
     void InitRig();
     void DrawAthlete(const Tennis::Pose& Body,bool Far=false);
-    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
     double Accumulator = 0;
@@ -76,6 +75,9 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawPractice(const ABaselineGameMode& Mode);
+    void DrawBall(FVector Position,float Scale);
+    UPROPERTY() TObjectPtr<class UTexture2D> Felt;
+    UPROPERTY() TObjectPtr<class UTexture2D> BallShadow;
     bool bSawStick = false;
     int32 Releases = 0;
 };

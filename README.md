@@ -4,6 +4,8 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 ## Rally against the CPU on Mac
 
+Use `./unreal-prototype/launch.command rally 1080p` for the sharper graphics test. It requests 1920×1080 at 100% render scale, disables motion blur and uses FXAA so fast swings don't blend with previous frames. Thin strings can still shimmer. Omit `1080p` for the original 720p window and Unreal's default anti-aliasing. Both use the same game code.
+
 Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move into position with the left stick, then hold A to aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
 
 Both players use C's stabilised joint solver. With the four local tracks from **Test motion from video**, they also blend in the captured movement around contact. Missing tracks fall back to the game pose. The packaged Mac app predates rally mode.

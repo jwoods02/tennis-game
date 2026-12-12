@@ -1,0 +1,62 @@
+#include "BaselineGameMode.h"
+#include "Engine/Texture2D.h"
+
+namespace
+{
+UTexture2D* BallTexture(bool Shadow)
+{
+    constexpr int Size=32;
+    TArray64<uint8> Bytes;
+    Bytes.Reserve(Size*Size*4);
+    FRandomStream Noise(17);
+    for (int Row=0;Row<Size;++Row)
+    for (int Column=0;Column<Size;++Column)
+    {
+        const float X=(Column+.5f-Size*.5f)/13.f;
+        const float Y=(Row+.5f-Size*.5f)/13.f;
+        const float R=FMath::Sqrt(X*X+Y*Y);
+        FLinearColor Color(.001f,.006f,.018f);
+        if (Shadow)
+            Color.A=1-FMath::SmoothStep(.05f,1.2f,R);
+        else
+        {
+            const float Z=FMath::Sqrt(FMath::Max(0.f,1-X*X-Y*Y));
+            const float U=.866f*X-.5f*Y, V=.5f*X+.866f*Y;
+            const float Groove=FMath::Abs(FMath::Abs(U)-.38f-.60f*V*V);
+            const float Seam=1-FMath::SmoothStep(.047f,.13f,Groove);
+            const float Light=FMath::Clamp(.77f*Z-.42f*X-.48f*Y,0.f,1.f);
+            const float Grain=Noise.FRandRange(-.046f,.046f);
+            const FLinearColor Green=FMath::Lerp(FLinearColor(.18f,.33f,.008f),
+                FLinearColor(.91f,1.f,.048f),Light);
+            Color=FMath::Lerp(Green,FLinearColor::White*(.56f+.44f*Light),Seam)*(1+Grain);
+            Color.A=1-FMath::SmoothStep(.88f,1.10f,R+Grain*.65f);
+        }
+        const FColor Pixel=Color.ToFColor(true);
+        Bytes.Append(reinterpret_cast<const uint8*>(&Pixel),sizeof(Pixel));
+    }
+    auto* Texture=UTexture2D::CreateTransient(Size,Size,PF_B8G8R8A8,NAME_None,Bytes);
+    Texture->Filter=TF_Bilinear;
+    Texture->SRGB=true;
+    Texture->UpdateResource();
+    return Texture;
+}
+}
+
+void AControllerCheckHUD::DrawBall(FVector Position,float Scale)
+{
+    if (!Felt)
+    {
+        Felt=BallTexture(false);
+        BallShadow=BallTexture(true);
+    }
+    const FVector Center=Project(Position);
+    const FVector Ground=Project(FVector(Position.X,Position.Y,0));
+    const float Height=FMath::Clamp(float(Position.Z-3.35)/215.f,0.f,1.f);
+    const float Diameter=FMath::Max(10.f,14.f*Scale);
+    const float Width=Diameter*(1.18f+.74f*Height);
+    const float Depth=Width*.42f;
+    const float Base=FMath::Max(float(Ground.Y),float(Center.Y)+Diameter*.34f);
+    DrawTexture(BallShadow,Ground.X-Width*.5f,Base-Depth*.5f,Width,Depth,0,0,1,1,
+        FLinearColor(1,1,1,.68f-.41f*Height));
+    DrawTexture(Felt,Center.X-Diameter*.5f,Center.Y-Diameter*.5f,Diameter,Diameter,0,0,1,1);
+}

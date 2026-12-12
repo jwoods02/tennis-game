@@ -1,6 +1,7 @@
 #include "BaselineGameMode.h"
 #include "Athlete.h"
 #include "Components/PoseableMeshComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/PackageName.h"
 
@@ -49,7 +50,28 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     auto& Prior=History[int(Far)];
     const bool ContinuePose=bRally ? Prior.Valid : ReviewFrame%60!=0;
     const bool Enabled=Mesh && Mesh->IsVisible();
-    Tennis::DrawPlayer(Far ? *FarMesh : *AthleteMesh,State,P,Enabled);
+    auto& Geometry=Far ? *FarMesh : *AthleteMesh;
+    const Q CourtTurn=Far ? Turn(180) : Q::Identity;
+    if (Enabled)
+    {
+        // A rigid transform gives temporal rendering the racket's previous position.
+        const Q Rotation=FRotationMatrix::MakeFromXZ(P.Axis,P.Face).ToQuat();
+        Geometry.SetWorldLocationAndRotation(CourtTurn.RotateVector(P.Hands[1]),CourtTurn*Rotation);
+        if (!Geometry.GetNumSections())
+        {
+            Tennis::Pose LocalRacket=P;
+            LocalRacket.Hands[1]=V::ZeroVector;
+            LocalRacket.Axis=V::ForwardVector;
+            LocalRacket.Face=V::UpVector;
+            LocalRacket.Racket=LocalRacket.Axis*50;
+            Tennis::DrawPlayer(Geometry,State,LocalRacket,true);
+        }
+    }
+    else
+    {
+        Geometry.SetWorldLocationAndRotation(V::ZeroVector,CourtTurn);
+        Tennis::DrawPlayer(Geometry,State,P,false);
+    }
     if (!Enabled) return;
     const auto& Skeleton=Mesh->GetSkinnedAsset()->GetRefSkeleton();
     auto Id=[&](FName Name){ return Skeleton.FindBoneIndex(Name); };

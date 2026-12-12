@@ -10,6 +10,10 @@ The ball mass, radius and drag are based on typical tennis balls and [Cross and 
 
 The return is assisted. Timing, balance, movement, contact height and incoming velocity affect the shot. The game estimates racket speed and solves for a launch angle toward the requested target in still air. It then applies incoming slip, residual spin and wind. It doesn't simulate a string bed or use a mesh collision to decide contact.
 
+### Ball visibility
+
+[BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) draws a shaded ball at the projected centre of the simulated ball. Its screen diameter stays fixed at a given window size so the far end of the court remains readable. The seam is a visual cue, not a spin indicator. A soft shadow beneath the ball spreads and fades with height. Neither image changes the 3.35 cm radius used for bounces, line calls or contact.
+
 ## Unreal rallies
 
 The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. Both players plan a contact after one bounce. The planner considers both wings, the player's momentum and the distance they can cover before impact. Only the CPU chases and recovers automatically. For the human player, the solver compares the final step with normal braking and limits the extra movement to 56 cm.
