@@ -13,6 +13,31 @@ import {
 } from './court.ts'
 import { accelerate, Opponent, strike } from './rally.ts'
 
+test('a deep drive forces a higher, slower, more central reply on either side', () => {
+  for (const side of [-1, 1]) {
+    const drive = launch(
+      { x: 0, y: 1, z: -11 * side },
+      0,
+      11.1 * side,
+      'Topspin',
+      26,
+    )
+    const low = intercept(drive, 12 * side).ball
+    const waist = intercept(drive, 14.8 * side).ball
+    const dig = strike(low, -1, 1, -1, 0.9, 0)
+    const attack = strike(waist, -1, 1, -1, 0.9, 0)
+    assert.equal(dig.feedback, 'Defensive')
+    assert.ok(dig.pace < attack.pace * 0.85)
+    assert.ok(dig.contact.width < attack.contact.width * 0.5)
+    assert.ok(intercept(dig.ball, 0).ball.y > intercept(attack.ball, 0).ball.y)
+    const reply = intercept(dig.ball, -11.7 * side)
+    assert.equal(reply.ball.bounces, 1)
+    assert.ok(reply.ball.y < 1.85)
+    const slow = strike({ ...low, vz: side * 8 }, -1, 1, -1, 0.9, 0)
+    assert.ok(slow.pace > dig.pace)
+  }
+})
+
 function contact(x) {
   const b = feed(x)
   for (let i = 0; i < 300 && b.z < 11.7; i++) assert.notEqual(step(b), 'net')

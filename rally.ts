@@ -18,6 +18,13 @@ export function accelerate(vx: number, vz: number, dx: number, dz: number) {
   return { vx: vx + changeX * fraction, vz: vz + changeZ * fraction }
 }
 export const windowSize = (charge: number) => 0.078 - 0.034 * charge
+export function contactDifficulty(ball: Ball) {
+  const low = clamp((0.83 - ball.y) / 0.58, 0, 1)
+  const high = clamp((ball.y - 1.45) / 0.85, 0, 1)
+  const rising = clamp((ball.vy - 2.1) / 3.1, 0, 1)
+  const pace = clamp((Math.hypot(ball.vx, ball.vz) - 9) / 9, 0, 1)
+  return clamp(Math.max(low, high) * 0.74 + rising * (0.28 + 0.35 * pace), 0, 1)
+}
 export function strike(
   ball: Ball,
   playerX: number,
@@ -28,6 +35,7 @@ export function strike(
 ) {
   const facing = Math.sign(ball.vz)
   const gap = ball.x - playerX
+  const difficulty = contactDifficulty(ball)
   const shot = target(ball.x, ball.z * facing, ax, az, 'Topspin')
   const stretch = clamp((Math.abs(gap) - 1.08) / 0.45, 0, 1)
   const cramped = clamp((0.62 - Math.abs(gap)) / 0.62, 0, 1)
@@ -51,18 +59,31 @@ export function strike(
         ? 'Stretched'
         : cramped > 0.55
           ? 'Jammed'
-          : 'Clean'
-  const pace = shot.speed * (0.77 + 0.28 * charge) * (1 - 0.14 * penalty)
+          : difficulty > 0.58
+            ? 'Defensive'
+            : 'Clean'
+  const width = (shot.x + drift) * (1 - 0.72 * difficulty)
+  const depth =
+    (shot.z + penalty * 3) * (1 - 0.68 * difficulty) - 7.6 * 0.68 * difficulty
+  const drive = shot.speed * (0.77 + 0.28 * charge) * (1 - 0.14 * penalty)
+  // Bound flight time on low-power digs so a defensive reply isn't a sky lob.
+  const distance = Math.hypot(width - ball.x, depth * facing - ball.z)
+  const pace = Math.max(
+    Math.min(drive, distance / 1.16),
+    drive * (1 - 0.3 * difficulty),
+  )
   return {
     feedback,
     pace,
-    ball: launch(
-      ball,
-      shot.x + drift,
-      (shot.z + penalty * 3) * facing,
-      'Topspin',
-      pace,
-    ),
+    contact: {
+      height: ball.y,
+      verticalSpeed: ball.vy,
+      incomingKmh: Math.hypot(ball.vx, ball.vz) * 3.6,
+      difficulty,
+      width,
+      depth: depth * facing,
+    },
+    ball: launch(ball, width, depth * facing, 'Topspin', pace),
   }
 }
 
@@ -172,6 +193,7 @@ export class Opponent {
     const shot = strike(ball, this.x, width, depth, this.power, timing)
     this.hitAge = 0
     this.lastShot.feedback = shot.feedback
+    this.lastShot.contact = shot.contact
     this.recovery = width * 1.1
     this.reach = -gap
     return shot.ball

@@ -316,6 +316,7 @@ function tick() {
       ball = shot.ball
       log.flight('human', ball, human(), cpu(), rival.z, {
         feedback,
+        contact: shot.contact,
         aim: [ax, az],
         timingMs: timing * 1000,
         charge,
