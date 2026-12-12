@@ -7,6 +7,7 @@ import {
   target,
   type Ball,
 } from './court.ts'
+import { beatApproach, netLimit } from './net.ts'
 
 export function accelerate(vx: number, vz: number, dx: number, dz: number) {
   const speed = 6.4 / Math.max(1, Math.hypot(dx, dz))
@@ -27,12 +28,22 @@ export function contactDifficulty(ball: Ball) {
 }
 export function setupDepth(ball: Ball, x: number, z: number) {
   const current = intercept(ball, z - 0.55)
+  if (!current.ball.bounces && current.ball.y < 2.65) return z
   if (current.time < 0.28 || !Number.isFinite(current.time)) return z
+  if (!current.ball.bounces) {
+    const retreat = Math.min(2.3, (current.time - 0.2) * 3)
+    for (let i = 1; i <= 8; i++) {
+      const candidate = Math.min(13.1, z + (retreat * i) / 8)
+      const hit = intercept(ball, candidate - 0.55)
+      if (hit.ball.y <= 2.55) return candidate
+    }
+    return z
+  }
   const limit = Math.min(1.25, (current.time - 0.2) * 2.8)
   let best = z,
     cost = Infinity
   for (let i = -6; i <= 6; i++) {
-    const candidate = clamp(z + (limit * i) / 6, 8.5, 13.1)
+    const candidate = clamp(z + (limit * i) / 6, netLimit, 13.1)
     const hit = intercept(ball, candidate - 0.55)
     if (!Number.isFinite(hit.time) || hit.ball.bounces !== 1 || hit.time < 0.22)
       continue
@@ -191,7 +202,14 @@ export class Opponent {
     this.lastShot = {}
   }
 
-  update(ball: Ball, chasing: boolean, humanX: number, humanVx: number) {
+  update(
+    ball: Ball,
+    chasing: boolean,
+    humanX: number,
+    humanVx: number,
+    humanZ = 12.25,
+    humanVz = 0,
+  ) {
     this.hitAge += dt
     this.reaction -= dt
     this.remaining -= dt
@@ -247,7 +265,16 @@ export class Opponent {
       this.lastShot.miss = 'timing'
       return 'miss'
     }
-    const shot = strike(ball, this.x, width, depth, this.power, timing)
+    const attacking = humanZ + Math.min(0, humanVz) * 0.28 < 8.6
+    const shot = attacking
+      ? beatApproach(
+          ball,
+          this.direction || 1,
+          this.choice,
+          Math.max(pressure, contactDifficulty(ball)),
+          this.placement,
+        )
+      : strike(ball, this.x, width, depth, this.power, timing)
     this.hitAge = 0
     this.lastShot.feedback = shot.feedback
     this.lastShot.contact = shot.contact

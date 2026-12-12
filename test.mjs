@@ -12,6 +12,45 @@ import {
   intercept,
 } from './court.ts'
 import { accelerate, Opponent, strike, setupDepth } from './rally.ts'
+import { beatApproach, netFeed, volley } from './net.ts'
+
+test('net practice alternates punch volleys and overheads without retreating', () => {
+  for (let i = 0; i < 4; i++) {
+    const b = netFeed(i)
+    assert.equal(setupDepth(b, 0, 4), 4)
+    const hit = intercept(b, 3.45).ball
+    assert.equal(hit.bounces, 0)
+    const reply = volley(hit, 0, 1, -1, 0.75, 0)
+    assert.equal(reply.feedback, i % 2 ? 'Overhead' : 'Punch volley')
+    const landing = reply.ball
+    for (let j = 0; j < 200 && !landing.bounces; j++)
+      assert.notEqual(step(landing), 'net')
+    assert.equal(landing.bounces, 1)
+    assert.ok(landing.z < 0 && landing.z >= -base && Math.abs(landing.x) < side)
+  }
+})
+test('low volleys trade pace for clearance', () => {
+  const b = intercept(netFeed(0), 3.45).ball
+  const low = volley({ ...b, y: 0.43 }, 0, 1, -1, 0.75, 0)
+  const punch = volley(b, 0, 1, -1, 0.75, 0)
+  assert.equal(low.feedback, 'Defensive volley')
+  assert.ok(low.pace < punch.pace)
+  assert.ok(Number.isFinite(intercept(low.ball, 0).time))
+})
+test('a forced reply sits up for the approaching player, but a lob beats a tight position', () => {
+  const p = { ...netFeed(0), x: -3.4, z: -12.59, y: 0.327 }
+  const forced = beatApproach(p, 1, 0.5, 1, 0)
+  const hit = intercept(forced.ball, 4.5)
+  assert.ok(hit.ball.y > 1 && hit.ball.y < 2.65)
+  assert.equal(hit.ball.bounces, 0)
+  assert.equal(setupDepth(forced.ball, 0, 5.05), 5.05)
+  const lob = beatApproach({ ...p, y: 1 }, 1, 0.1, 0, 0)
+  assert.ok(intercept(lob.ball, 2).ball.y > 2.65)
+  assert.ok(intercept(lob.ball, 8).ball.y < 2.65)
+  const pass = beatApproach({ ...p, y: 1 }, 1, 0.8, 0, 0)
+  assert.equal(pass.feedback, 'Passing shot')
+  assert.ok(intercept(pass.ball, 4).ball.x > 1.6)
+})
 
 test('adjustment steps retreat for depth, advance for a falling ball and stop near contact', () => {
   const deep = launch({ x: 0, y: 1, z: -11 }, 0, 11, 'Topspin', 26)

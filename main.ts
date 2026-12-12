@@ -19,6 +19,7 @@ import {
   playerAim,
 } from './rally.ts'
 import * as log from './playtest.ts'
+import { netLimit, netFeed, volley, volleyTarget } from './net.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const keys = new Set<string>()
@@ -39,6 +40,30 @@ const heldDirections = () =>
     .join(',')
 let heldAim = ''
 let audio: AudioContext
+let noise: AudioBuffer
+function texture(frequency: number, volume: number, length: number) {
+  if (!audio) return
+  if (!noise) {
+    noise = audio.createBuffer(
+      1,
+      Math.ceil(audio.sampleRate * 0.18),
+      audio.sampleRate,
+    )
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  }
+  const source = audio.createBufferSource(),
+    filter = audio.createBiquadFilter(),
+    envelope = audio.createGain()
+  source.buffer = noise
+  filter.type = 'bandpass'
+  filter.frequency.value = frequency
+  const t = audio.currentTime
+  envelope.gain.setValueAtTime(volume, t)
+  envelope.gain.exponentialRampToValueAtTime(0.001, t + length)
+  source.connect(filter).connect(envelope).connect(audio.destination)
+  source.start()
+}
 function sound(hz: number, volume: number) {
   if (!audio) return
   const osc = audio.createOscillator(),
@@ -91,6 +116,7 @@ let rival = new Opponent(),
   markAge = 2,
   feedback = ''
 let phase: 'run' | 'load' | 'swing' = 'run'
+let airShot: 'ground' | 'volley' | 'overhead' = 'ground'
 const human = () => ({ x, z, vx, vz })
 const cpu = () => ({ x: rival.x, z: rival.z, vx: rival.vx, vz: rival.vz })
 const meter = el('meter')
@@ -130,7 +156,8 @@ function positions() {
   rival = new Opponent()
   hits = 0
   x = vx = vz = 0
-  z = 12.25
+  z = mode === 4 ? 4 : 12.25
+  airShot = 'ground'
   hitAge = markAge = 2
   movement = stance = prep = setup = stepLift = 0
   reach = 1
@@ -152,7 +179,13 @@ function reset(next: number) {
   ball = null
   delay = 0.6
   result = ''
-  el('mode').textContent = ['', 'Steady feed', 'Wide feed', 'Rally'][mode]
+  el('mode').textContent = [
+    '',
+    'Steady feed',
+    'Wide feed',
+    'Rally',
+    'Net practice',
+  ][mode]
   score()
   start()
 }
@@ -165,7 +198,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (e.code === 'KeyP' || e.code === 'Escape')
     return paused ? start() : pause()
-  if (/^Digit[123]$/.test(e.code)) return reset(Number(e.code.slice(-1)))
+  if (/^Digit[1234]$/.test(e.code)) return reset(Number(e.code.slice(-1)))
   if (!started && e.code === 'Space') return start()
   if (paused) return
   if (directions.has(e.code)) heldAim = ''
@@ -186,6 +219,12 @@ addEventListener('keyup', (e) => {
   keys.delete(e.code)
   if (directions.has(e.code)) heldAim = ''
   if (e.code !== 'Space' || phase !== 'load' || !ball || paused) return
+  const incoming = intercept(ball, z - 0.55)
+  if (!incoming.ball.bounces && incoming.ball.y > 2.65 && incoming.time > 0.3) {
+    log.record('leaveLob')
+    ready()
+    return
+  }
   phase = 'swing'
   heldAim = heldDirections()
   timing = 0.14 - untilContact(ball)
@@ -244,8 +283,12 @@ function tick() {
   vx = velocity.vx
   vz = velocity.vz
   x = clamp(x + vx * dt, -6, 6)
-  z = clamp(z + vz * dt, 8.5, 13.1)
+  z = clamp(z + vz * dt, netLimit, 13.1)
+  if (z === netLimit || z === 13.1) vz = 0
+  const lastStep = Math.floor(walk / Math.PI)
   walk += Math.hypot(vx, vz) * dt * 3
+  if (Math.floor(walk / Math.PI) !== lastStep)
+    texture(850, 0.015 * Math.hypot(vx, vz), 0.095)
   hitAge += dt
   markAge += dt
   stepLift = Math.max(0, stepLift - dt * 7)
@@ -262,7 +305,10 @@ function tick() {
         rival.hitAge = 0
         score()
       }
-      ball = feed((total % 2 ? -1 : 1) * (mode === 2 ? 3.35 : 1.04))
+      ball =
+        mode === 4
+          ? netFeed(total)
+          : feed((total % 2 ? -1 : 1) * (mode === 2 ? 3.35 : 1.04))
       log.flight('feed', ball, human(), cpu(), z)
       outgoing = false
       result = ''
@@ -272,7 +318,7 @@ function tick() {
   }
   if (!ball) return
   if (mode === 3 && !result) {
-    const reply = rival.update(ball, outgoing, x, vx)
+    const reply = rival.update(ball, outgoing, x, vx, z, vz)
     if (reply === 'miss') {
       log.record('cpuMiss', rival.lastShot)
       finish('Winner', true)
@@ -284,6 +330,7 @@ function tick() {
       score()
       status.textContent = `CPU · ${rival.lastShot.feedback} · ${Math.round(Math.hypot(ball.vx, ball.vz) * 3.6)} km/h`
       sound(260 + 110 * rival.power, 0.25 + 0.19 * rival.power)
+      texture(1900, 0.19, 0.074)
     }
   }
   if (!outgoing && !result) {
@@ -296,7 +343,13 @@ function tick() {
       ax += clamp(dx - ax, -dt * 5, dt * 5)
       az += clamp(dz - az, -dt * 5, dt * 5)
     }
-    const remaining = untilContact(ball)
+    const prediction = intercept(ball, z - 0.55)
+    const remaining = prediction.time
+    airShot = prediction.ball.bounces
+      ? 'ground'
+      : prediction.ball.y > 1.85
+        ? 'overhead'
+        : 'volley'
     const projected = ball.x + ((z - 0.55 - ball.z) * ball.vx) / ball.vz
     const hand =
       Math.abs(projected - x) < 0.1
@@ -304,7 +357,11 @@ function tick() {
         : Math.sign(projected - x)
     if (phase !== 'run' && remaining < 0.64 && assist > 0) {
       const limit = Math.min(assist, dt * 2.65)
-      const adjustment = clamp(projected - x - hand * 0.97, -limit, limit)
+      const adjustment = clamp(
+        projected - x - hand * (airShot === 'overhead' ? 0.42 : 0.97),
+        -limit,
+        limit,
+      )
       x += adjustment
       assist -= Math.abs(adjustment)
       if (Math.abs(adjustment) > 0.005) {
@@ -321,20 +378,30 @@ function tick() {
     const gap = ball.x - x
     reach = hand * clamp(Math.abs(projected - x), 0.1, 1.53)
     offset = clamp(ball.z - z, -0.55, 0.18)
-    height = remaining > 0.24 ? 1.18 : clamp(ball.y, 0.55, 1.65)
+    height = clamp(prediction.ball.y, 0.48, airShot === 'ground' ? 1.78 : 2.52)
     setup = prep * (0.6 + 0.4 * charge)
     if (phase === 'swing' && remaining <= 0) {
       hitAge = 0
-      if (Math.abs(gap) > 1.53 || ball.y > 1.85) {
+      if (!ball.bounces && ball.y > 2.65) {
+        finish('Lob · Retreat sooner')
+        return
+      }
+      if (
+        Math.abs(gap) > (airShot === 'overhead' ? 1.1 : 1.53) ||
+        (ball.bounces && ball.y > 1.85)
+      ) {
         finish('Out of reach · Move before loading')
         return
       }
-      const shot = strike(ball, x, ax, az, charge, timing, { aimSeconds })
+      const shot = ball.bounces
+        ? strike(ball, x, ax, az, charge, timing, { aimSeconds })
+        : volley(ball, x, ax, az, charge, timing)
       const { pace } = shot
       feedback = shot.feedback
       ball = shot.ball
       log.flight('human', ball, human(), cpu(), rival.z, {
         feedback,
+        stroke: airShot,
         contact: shot.contact,
         aimMs: aimSeconds * 1000,
         aim: [ax, az],
@@ -352,7 +419,12 @@ function tick() {
       ready()
       outgoing = true
       status.textContent = `${reach > 0 ? 'Forehand' : 'Backhand'} · ${feedback} · ${Math.round(pace * 3.6)} km/h`
-      sound(270 + pace * 4, pace * 0.02)
+      sound(airShot === 'volley' ? 510 : 270 + pace * 4, pace * 0.018)
+      texture(
+        airShot === 'overhead' ? 2600 : 1600,
+        0.012 * pace,
+        airShot === 'volley' ? 0.045 : 0.095,
+      )
     }
   }
   const event = step(ball)
@@ -363,6 +435,7 @@ function tick() {
   }
   if (event === 'bounce') {
     sound(180, 0.26)
+    texture(640, 0.16, 0.085)
     if (!result) {
       log.record('bounce', { x: ball.x, z: ball.z, number: ball.bounces })
       mark.position.set(ball.x, 0.018, ball.z)
@@ -398,13 +471,25 @@ function frame(now: number) {
   meter.hidden = !incoming || phase !== 'load' || paused
   if (incoming && !meter.hidden) {
     const progress = clamp((0.6 - untilContact(ball!)) / 0.64, 0, 1)
-    const green = (100 * windowSize(charge)) / 0.64
+    const green =
+      (100 * (airShot === 'ground' ? windowSize(charge) : 0.055)) / 0.64
+    el('netCue').textContent =
+      airShot === 'ground'
+        ? ''
+        : height >= 2.52 && intercept(ball!, z - 0.55).ball.y > 2.65
+          ? 'Release and retreat'
+          : airShot === 'overhead'
+            ? 'Overhead'
+            : 'Volley'
     meter.style.background = `linear-gradient(to right,#103033 ${71.875 - green}%,#caff53 ${71.875 - green}% ${71.875 + green}%,#103033 ${71.875 + green}%)`
     powerBar.style.width = `${charge * 100}%`
     el('needle').style.left = `${progress * 100}%`
   }
   mark.visible = markAge < 0.55
-  const shot = target(x, z, playerAim(ax), az, 'Topspin')
+  const shot =
+    airShot === 'ground'
+      ? target(x, z, playerAim(ax), az, 'Topspin')
+      : volleyTarget(ax, az)
   aim.position.set(shot.x, 0.017, shot.z)
   const swing =
     phase === 'swing'
@@ -425,6 +510,7 @@ function frame(now: number) {
     setup,
     clamp((0.68 - hitAge) / 0.34, 0, 1),
     stepLift * stepSide,
+    airShot,
   )
   if (mode === 3) {
     const age = rival.hitAge

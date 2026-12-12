@@ -245,19 +245,24 @@ function character(shirt: number) {
     setup: number,
     recovery: number,
     adjustment: number,
+    stroke: 'ground' | 'volley' | 'overhead' = 'ground',
   ) {
     player.position.set(x, 0, z)
     const side = reach < 0 ? -1 : 1
     const forward = Math.min(1, swing)
     const finish = Math.max(0, swing - 1)
     const active = swing >= 1 ? recovery : prep
-    const coil = setup * (1 - forward)
+    const punch = stroke === 'volley'
+    const overhead = stroke === 'overhead'
+    const coil = setup * (1 - forward) * (punch ? 0.22 : 1)
     const turn =
       -side * (coil * 1.12 + forward * active * (0.26 - 1.19 * finish))
     const hipTurn = -side * stance * 0.78
     const lean =
       side * Math.max(0, Math.abs(reach) - 0.95) * active * 0.69 * (1 - finish)
-    const dip = 0.075 * active + 0.035 * Math.abs(stride)
+    const dip =
+      (overhead ? -0.06 : punch && height < 1 ? 0.16 : 0.075) * active +
+      0.035 * Math.abs(stride)
     const chest = new V(lean, 1.375 - dip, -0.09)
     torso.position.set(lean * 0.6, 1.17 - dip, -0.045)
     torso.rotation.set(-0.18, turn, -Math.atan2(lean, 0.49), 'ZXY')
@@ -271,14 +276,21 @@ function character(shirt: number) {
       new V(0.19 * s, 0, 0).applyAxisAngle(up, turn).add(chest)
     const right = shoulder(1)
     const ready = new V(0.12, 1.39, -0.61)
-    const back = new V(side * (0.69 + 0.21 * setup), 1.42, 0.56 * setup)
+    const back = punch
+      ? new V(side * 0.67, Math.max(1, height), -0.32)
+      : overhead
+        ? new V(0.46, 2, 0.42)
+        : new V(side * (0.69 + 0.21 * setup), 1.42, 0.56 * setup)
     const contact = new V(reach, height, offset)
-    const end = new V(-side * 0.59, 1.85, -0.28)
+    const end = punch
+      ? new V(side * 0.34, height + 0.1, -0.86)
+      : new V(-side * 0.59, overhead ? 1.04 : 1.85, -0.28)
     const head = back.lerp(contact, forward).lerp(end, finish)
-    head.z -= 0.4 * Math.sin(Math.PI * swing)
-    head.y -= 0.28 * Math.sin(Math.PI * forward)
+    head.z -= (punch ? 0.06 : 0.4) * Math.sin(Math.PI * swing)
+    head.y -=
+      (punch ? 0.03 : overhead ? -0.22 : 0.28) * Math.sin(Math.PI * forward)
     head.lerp(ready, 1 - active)
-    const direction = new V(side, 0.22, -0.28)
+    const direction = new V(overhead ? 0.15 : side, overhead ? 1 : 0.22, -0.28)
       .lerp(new V(-side, 0.94, 0.1), finish)
       .lerp(new V(-0.16, 1, -0.32), 1 - active)
       .normalize()
@@ -325,7 +337,11 @@ function character(shirt: number) {
       const palm = wrist.clone()
       if (s < 0) {
         palm.addScaledVector(direction, 0.105)
-        if (side > 0) palm.lerp(new V(-0.38, 1.26, -0.54), active)
+        if (side > 0 || overhead)
+          palm.lerp(
+            new V(-0.38, overhead ? 1.76 - 0.62 * forward : 1.26, -0.54),
+            active,
+          )
         palm.sub(root).clampLength(0.18, 0.68).add(root)
       }
       hand.position.copy(palm)

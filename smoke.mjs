@@ -104,9 +104,18 @@ try {
   )
   assert.equal(points[5].winner, 'human')
   assert.match(await page.locator('#stats').textContent(), /You 1 – 1 CPU/)
+  await keyboard.press('4')
+  for (const stroke of ['Punch volley', 'Overhead']) {
+    await load()
+    await releaseAt(68)
+    await page
+      .getByText(`${stroke} · In`, { exact: true })
+      .waitFor({ timeout: 5000 })
+  }
+  assert.equal(await page.locator('#stats').textContent(), '2 / 2 in')
   assert.deepEqual(errors, [])
   console.log(
-    'Chrome: practice shots, pause, CPU return, new point and scoring both ways passed',
+    'Chrome: practice shots, pause, rally scoring, punch volley and overhead passed',
   )
 } finally {
   await browser.close()

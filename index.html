@@ -114,6 +114,21 @@
       );
       box-shadow: 0 1px 5px #10303388;
     }
+    #netCue {
+      position: absolute;
+      bottom: 17px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #103033;
+      color: #fffef3;
+      border-radius: 12px;
+      font-size: 12px;
+      padding: 3px 10px;
+      white-space: nowrap;
+    }
+    #netCue:empty {
+      display: none;
+    }
     #needle {
       position: absolute;
       top: -4px;
@@ -183,16 +198,22 @@
   <div id="cpuPower" hidden>
     CPU <span><i id="cpuBar"></i></span>
   </div>
-  <div id="meter" hidden><div id="needle"></div></div>
+  <div id="meter" hidden>
+    <span id="netCue"></span>
+    <div id="needle"></div>
+  </div>
   <section id="start">
     <button>Start rally · Space</button
-    ><span>Move first. Hold Space to plant and aim. Release in the green.</span>
+    ><span
+      >Hold Space to aim. Release in the green. Press 4 to practise
+      volleys.</span
+    >
   </section>
   <footer>
     <span><kbd>WASD</kbd> or <kbd>← ↑ ↓ →</kbd> Move / aim</span>
     <span><kbd>Space</kbd> Hold to aim · Release to hit</span>
-    <span><kbd>1 / 2</kbd> Practice</span><span><kbd>3</kbd> Rally</span
-    ><span><kbd>Esc / P</kbd> Pause</span>
+    <span><kbd>1 / 2</kbd> Feeds</span><span><kbd>3</kbd> Rally</span
+    ><span><kbd>4</kbd> Net</span><span><kbd>Esc / P</kbd> Pause</span>
   </footer>
   <script type="module" src="/main.ts"></script>
 </html>

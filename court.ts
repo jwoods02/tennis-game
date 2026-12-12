@@ -66,11 +66,12 @@ export function step(b: Ball) {
     b.y = 0.034
     const speed = Math.hypot(b.vx, b.vz)
     const slip = clamp(1 - (radius * b.spin) / speed, 0, 1.6)
-    const skid = 1 - 0.23 * slip
+    const friction = 0.23 - 0.065 * clamp((b.spin - 90) / 145, 0, 1)
+    const skid = 1 - friction * slip
     b.vy *= -clamp(0.77 + 0.009 * b.vy + 0.00017 * b.spin, 0.55, 0.8)
     b.vx *= skid
     b.vz *= skid
-    b.spin += (0.23 * slip * speed) / radius
+    b.spin += (friction * slip * speed) / radius
     b.bounces++
     return 'bounce'
   }
