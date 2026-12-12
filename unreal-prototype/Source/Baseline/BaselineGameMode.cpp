@@ -186,27 +186,35 @@ void ABaselineGameMode::CaptureTechnique()
 {
     constexpr int Frames=60;
     const int Clip=ReviewFrame/Frames, Frame=ReviewFrame%Frames;
+    struct Example { int Wing,Spin,StartY,MoveTicks,PrepareTicks; };
+    constexpr Example Examples[]={
+        {2,0,28,0,209}, {2,2,-32,0,182}, {2,0,80,0,111}, {1,0,-180,60,151}
+    };
     if (Clip>=8)
     {
         FPlatformMisc::RequestExit(false);
         return;
     }
+    const auto Example=Examples[Clip/2];
     if (!Frame)
     {
         Game=Tennis::Practice{};
-        Game.StepIn=Clip%2 ? 1 : .42;
-        Game.Settings={{1+(Clip/2)%2,0,Clip>=4 ? 2 : 0,0,0,0,0,0}};
+        Game.StepIn=Clip%2 ? 1 : .45;
+        Game.Settings={{Example.Wing,0,Example.Spin,0,0,0,0,0}};
+        Game.Player.Y=Example.StartY;
+        for (auto& Foot : Game.Feet) Foot.At.Y+=Example.StartY;
         Game.Feed();
-        CourtCamera->SetActorLocation(FVector(-1810,0,146));
+        CourtCamera->SetActorLocation(FVector(-1810,Example.MoveTicks ? -55 : 0,146));
         CourtCamera->SetActorRotation(FRotator(-5,0,0));
         CourtCamera->GetCameraComponent()->SetFieldOfView(48);
     }
     const int Steps=Frame ? 8 : Game.HitFrame-240;
     for (int i=0;i<Steps;++i)
     {
-        if (Game.State==Tennis::Phase::Incoming && Game.Frame==Game.HitFrame-192) Game.Press();
+        const int UntilPress=Game.HitFrame-Example.PrepareTicks-Game.Frame;
+        if (Game.State==Tennis::Phase::Incoming && UntilPress==0) Game.Press();
         if (Game.Holding && Game.ReleaseIn<=0) Game.Release();
-        Game.Tick(FVector::ZeroVector);
+        Game.Tick(UntilPress>0 && UntilPress<=Example.MoveTicks ? FVector(0,1,0) : FVector::ZeroVector);
     }
     const Tennis::Pose Body(Game);
     Tennis::DrawPlayer(*AthleteMesh,Game,Body);

@@ -19,12 +19,12 @@ output{font:15px monospace;min-width:90px}#status{margin-left:auto}label{display
 <main>
 <header><strong>BASELINE &nbsp; / &nbsp; STROKE REVIEW</strong>
 <section><button id="prev">←</button><select id="shot" aria-label="Reference"></select><button id="next">→</button>
-<label>Unreal feed <select id="feed"><option>Standard</option><option>Low slice</option></select></label></section></header>
+<label>View <select id="view"><option>Full body</option><option>Grip close-up</option></select></label></section></header>
 <h1 id="title"></h1><p id="hint"></p>
 <article>
 <figure><figcaption>Reference <small id="stamp"></small></figcaption><canvas width="640" height="360"></canvas></figure>
-<figure><figcaption>Unreal A <small>Same feed</small></figcaption><canvas width="640" height="360"></canvas></figure>
-<figure><figcaption>Unreal B <small>Same feed</small></figcaption><canvas width="640" height="360"></canvas></figure>
+<figure><figcaption>Unreal A <small>Compact transfer</small></figcaption><canvas width="640" height="360"></canvas></figure>
+<figure><figcaption>Unreal B <small>More forward drive</small></figcaption><canvas width="640" height="360"></canvas></figure>
 </article>
 <section><button id="play">Play</button><select id="speed" aria-label="Speed"><option value=".25">¼ speed</option><option selected value=".5">½ speed</option><option value="1">Full speed</option></select>
 <button id="back">−1</button><button id="forward">+1</button><input aria-label="Frame" id="seek" type="range" min="0" max="59" value="22"><output id="clock"></output><button id="impact">Contact</button></section>
@@ -41,10 +41,10 @@ const el=id=>document.getElementById(id);
 const panels=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'));
 const votes=[...document.querySelectorAll('[data-pick]')];
 const images=panels.map(()=>new Image());
-const storage='baseline-review-1';
+const storage='baseline-motion-2';
 let data={},frame=22,running=false,last=0,key,entry,ready=false,version=0;
 try{data=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
-clips.forEach((c,i)=>el('shot').add(new Option(`${i+1} / ${clips.length} · ${c.player} · ${c.wing} · ${c.time.toFixed(2)}s`,i)));
+clips.forEach((c,i)=>el('shot').add(new Option(`#${c.number} · ${c.title}`,i)));
 function show(f){
   frame=Math.max(0,Math.min(59,f));
   el('seek').value=frame;
@@ -53,7 +53,9 @@ function show(f){
   if(!ready)return;
   panels.forEach((ctx,i)=>{
     const n=Math.max(0,Math.min(59,frame+(i?0:entry.shift)));
-    ctx.drawImage(images[i],n%10*640,Math.floor(n/10)*360,640,360,0,0,640,360);
+    const zoom=i>0 && el('view').selectedIndex===1;
+    const x=zoom?(el('shot').selectedIndex===3?236:145):0;
+    ctx.drawImage(images[i],n%10*640+x,Math.floor(n/10)*360+(zoom?67:0),zoom?320:640,zoom?180:360,0,0,640,360);
   });
 }
 function play(on){running=on;last=performance.now();el('play').textContent=on?'Pause':'Play'}
@@ -68,17 +70,16 @@ async function load(){
   const id=++version;
   play(false);ready=false;
   const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
-  const base=(bh?2:0)+4*el('feed').selectedIndex;
-  key=c.name+' / '+el('feed').value;
+  const base=2*el('shot').selectedIndex;
+  key=c.name+' / motion 2';
   entry=data[key]||{shift:0,choice:'',notes:''};
-  el('title').textContent=`${c.player} · ${c.wing}`;
-  el('stamp').textContent=`${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
-  el('hint').textContent=bh&&c.player==='Federer'?'One hand vs two. Compare the front foot and shoulder turn, not the racket finish.':
-    bh?'Watch the lead shoulder as the front foot lands. When does the player start to open up?':'Watch the outside leg load. Does the body drive through the shot or just rotate in place?';
+  el('title').textContent=`#${c.number} · ${c.title}`;
+  el('stamp').textContent=`${c.player} · ${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
+  el('hint').textContent=bh?'Follow both hands through contact. Does the rear leg extend as the hips move forward?':'Watch the feet gather, the outside foot plant and the trailing leg come through.';
   el('notes').value=entry.notes;mark();show(22);
   el('status').textContent='Loading frames…';
   try{
-    await Promise.all([c.name,'u'+base,'u'+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
+    await Promise.all([c.name,'motion'+base,'motion'+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
     if(id!==version)return;
     ready=true;show(frame);el('status').textContent='';play(true);
   }catch{if(id===version)el('status').textContent='Missing frames. Rebuild the review from the source videos.'}
@@ -90,7 +91,8 @@ function tick(now){
   }
   requestAnimationFrame(tick);
 }
-el('shot').onchange=el('feed').onchange=load;
+el('shot').onchange=load;
+el('view').onchange=()=>show(frame);
 for(const [id,dir] of [['prev',-1],['next',1]])el(id).onclick=()=>{el('shot').selectedIndex=(el('shot').selectedIndex+dir+clips.length)%clips.length;load()};
 el('play').onclick=()=>play(!running);
 el('seek').oninput=e=>step(+e.target.value);

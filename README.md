@@ -21,7 +21,7 @@ Run `./unreal-prototype/launch.command check` for the physics and movement check
 
 ## Compare strokes at court level
 
-Open `unreal-prototype/Saved/Technique/index.html` after building the review. The reference and both Unreal takes share a two-second loop. Press Space to pause, then use the arrow keys to step through contact. Choose A, B or Neither and export the feedback before changing browsers. The reference timing is approximate. The one-handed examples are for comparing footwork, not matching the two-handed swing.
+Open `unreal-prototype/Saved/Technique/motion.html` after building the review. It keeps the original reference numbers for three Djokovic backhands (#1, #2, #8) and a moving forehand (#16). Each has its own scripted setup. Press Space to pause, then use the arrow keys to step through contact. Switch to Grip close-up for the Unreal hands. Choose A, B or Neither and export the feedback before changing browsers. Reference timing is approximate.
 
 To rebuild with Unreal 5.9, FFmpeg and uv:
 
@@ -29,12 +29,12 @@ To rebuild with Unreal 5.9, FFmpeg and uv:
 cd unreal-prototype
 ./launch.command technique
 uv run --with pillow Scripts/technique.py
-open Saved/Technique/index.html
+open Saved/Technique/motion.html
 ```
 
-The script expects `Djokovic Technique.mp4` and `Federer Technique.mp4` in Downloads or the repo root. Pass a folder as the first argument to use another location. The original recordings, frame sheets and feedback stay local. The selected times are specific to these edits of the recordings.
+The script expects `Djokovic Technique.mp4` in Downloads or the repo root. Pass a folder as the first argument to use another location. The original recordings, frame sheets and feedback stay local. The selected times are specific to this edit of the recording.
 
-Each wing has two simulated feeds, standard and low slice. The two variations change stance, hip travel and shoulder timing together. They aren't separate motion captures, and a preference doesn't tell us which individual change helped. `Saved/Technique/capture.log` records the simulated hip position, shoulder turn, foot heights, racket gap and pace. Hip motion is a visual cue, not a measurement of foot pressure.
+The two variations use the same feed and change forward hip travel and how closely the feet gather on the move. They aren't motion captures. `Saved/Technique/capture.log` records the simulated hip position, shoulder turn, foot heights, racket gap and pace. Hip motion is a visual cue, not a measurement of foot pressure.
 
 ## Play the web reference
 

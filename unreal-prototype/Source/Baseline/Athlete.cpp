@@ -115,20 +115,20 @@ Pose::Pose(const Practice& G)
     const double Running = G.Velocity.Size2D()/545;
     const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
     const double Coil=Ease(0,.68,G.Load);
-    const double Transfer=Ease(-G.Duration*.85,.115,T);
-    const double Weight=Coil*(1-2*Transfer)*(1-Recover)*(1-Running)*G.StepIn;
-    const int Rear=Wing>0 ? 1 : 0;
-    const V Base=G.Feet[Rear].At-G.Feet[1-Rear].At;
-    const V Shift=V(Base.X,Base.Y,0)*(.23*Weight);
+    const double UnitTurn=FMath::Max(Coil,Ease(0,.32,G.Load)*.64);
+    const double Transfer=Ease(-G.Duration,.09,T);
+    const double Support=(1-Recover)*(1-Running)*G.StepIn;
+    const V Shift=V(-8*Coil*(1-Transfer)+11*Power*Transfer,
+        Wing*4*Coil*(1-Transfer),0)*Support;
     const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
     const double RunTurn = G.Velocity.Y*.085*Ease(300,510,G.Velocity.Size2D())*(1-Coil);
     Hips = RunTurn+Wing*((Wing<0 ? 65 : 45)*Coil*(1-Ease(-G.Duration,.04,T))
         - Active*(10*Drive+41*Finish)*(.3+.7*Power));
-    const double Unwind=Ease(-G.Duration*.87,(Wing<0 ? .137 : .063)*G.StepIn,T);
-    Turn = RunTurn*.52+Wing*((Wing<0 ? 112 : 96)*Coil*(1-Unwind)
+    const double Unwind=Ease(-G.Duration*.87,Wing<0 ? .088 : .042,T);
+    Turn = RunTurn*.52+Wing*((Wing<0 ? 112 : 96)*UnitTurn*(1-Unwind)
         - Active*72*Finish*(.25+.75*Power));
     Look = Wing*(10*Prep-Active*16*Finish);
-    Hip = G.Player+Shift+V(2+Drive*7*Power,0,
+    Hip = G.Player+Shift+V(2,0,
         90-Prep*13-StepUp*.24-Running*7-12*Low-4*(1-G.Balance))+Breath;
     for (int i=0;i<2;++i)
     {
@@ -149,7 +149,7 @@ Pose::Pose(const Practice& G)
         Knees[i] = Joint(Socket,Ankles[i],Yaw(S*24+Hips*.75),46,45);
         Shoulders[i] = Chest+Yaw(Turn+90)*S*20;
     }
-    const V Ready = Chest+V(36,22,-21);
+    const V Ready = Chest+V(36,7,-21);
     const double Drop = Ease(-G.Duration,-.02,T);
     const V Back = Chest+V(Wing>0 ? -61 : -34,Wing*38,Slice ? 7 : -3-25*Drop);
     const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),V(12,-37*Wing,Slice ? -24 : 8),Power);
@@ -171,15 +171,26 @@ Pose::Pose(const Practice& G)
         Hand = FMath::Lerp(Hand,Ready,Recover);
         Direction = FMath::Lerp(Direction,ReadyAxis,Recover);
     }
-    Hands[1] = Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(70);
+    const bool TwoHands=Wing<0 && !Slice;
+    const double Lag=FMath::Sin(PI*Through)*(1-Recover);
+    Direction+=V(-.35,0,-.46)*Lag;
     Axis = Direction.GetSafeNormal();
+    const V UpperGrip=Axis*8;
+    const double Release=TwoHands ? 0. : Ease(0,.17,G.Load);
+    for (int i=0;i<3;++i)
+    {
+        Hand=Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(69.9);
+        if (Release>0) break;
+        const V Limit=Shoulders[0]-UpperGrip;
+        Hand=Limit+(Hand-Limit).GetClampedToMaxSize(69.9);
+    }
+    Hands[1]=Hand;
     const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active)+Up*(.64*Prep);
     Face = V::VectorPlaneProject(NormalHint,Axis).GetSafeNormal();
     Racket = Hands[1]+Axis*50;
     Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
     Hands[0] = FMath::Lerp(Hands[0],Chest+V(22,-37,-26),Active*(Finish+Drive));
-    if (Wing<0 && !Slice)
-        Hands[0]=FMath::Lerp(Hands[0],Hands[1]+Axis*8,FMath::Max(G.Load,Active));
+    Hands[0]=FMath::Lerp(Hand+UpperGrip,Hands[0],Release);
     for (int i=0;i<2;++i)
         Elbows[i] = Joint(Shoulders[i],Hands[i],V(-.8,i?.6:-.6,-1),32,38);
 }
@@ -235,10 +246,18 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
         M.Loft(E,Palm,Up,Skin,{{0,4.2,4.2},{.21,5.2,5.1},{.46,4.4,4.3},
             {.77,3,3.1},{1,2.9,3.1}});
         M.Loft(E,Palm,Up,i?Shirt:Shorts,{{.59,4.4,4.4},{.77,3.9,3.9}});
-        M.Oval(Palm,{5,4,5.5},Forward,Skin);
+        const double GripAmount=i ? 1. : FMath::Clamp(1.-V::Dist(Palm,P.Hands[1]+P.Axis*8)/10,0.,1.);
+        const V Across=(P.Face^P.Axis).GetSafeNormal();
+        const V Knuckles=Palm+Across*(i ? 1. : -1.)*GripAmount;
+        M.Oval(Knuckles,{4.4,3.6,4.2},P.Face,Skin);
+        for (int Finger=0;Finger<4;++Finger)
+        {
+            const V Wrap=Knuckles+P.Axis*((Finger-1.5)*1.55);
+            M.Tube(Wrap+P.Face*2.6,Wrap+P.Face*2.6+Across*(i ? -3. : 3.),.94,Skin,6);
+        }
     }
     const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
-    M.Tube(Grip-D*9,Grip+D*11,1.76,Sock,12);
+    M.Tube(Grip-D*7,Grip+D*14,1.76,Sock,12);
     M.Tube(Grip+D*10,Grip+D*20,1.36,Frame);
     for (double S : {-1.,1.})
         M.Tube(Grip+D*17,R-D*15+W*S*7,1.08,Frame);

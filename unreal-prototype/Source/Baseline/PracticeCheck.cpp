@@ -4,6 +4,28 @@ namespace Tennis
 {
 namespace
 {
+bool CheckBackhandGrip()
+{
+    for (int Hold : {12,78,185})
+    {
+        Practice G;
+        G.Settings={{2,0,0,0,0,0,0,0}};
+        G.Feed();
+        for (int i=0;i<700;++i)
+        {
+            if (G.Frame==G.HitFrame-37-Hold && G.State==Phase::Incoming) G.Press();
+            if (G.Holding && G.ReleaseIn<=0) G.Release();
+            G.Tick(FVector::ZeroVector);
+            const Pose P(G);
+            if (G.Side!=-1 || !P.Hands[0].Equals(P.Hands[1]+P.Axis*8,.01)) return false;
+            for (int Arm=0;Arm<2;++Arm)
+                if (FVector::Dist(P.Shoulders[Arm],P.Hands[Arm])>70.01) return false;
+        }
+        if (!G.Pace) return false;
+    }
+    return true;
+}
+
 bool CheckFlight()
 {
     Ball Flat=Ball::Launch({1100,0,125},{-760,0,0},2200,0,{});
@@ -134,7 +156,9 @@ bool CheckRun()
 
 bool CheckPractice()
 {
-    const bool FlightOK=CheckFlight();
+    const bool GripOK=CheckBackhandGrip();
+    UE_LOG(LogTemp,Display,TEXT("Backhand grip: %d"),GripOK);
+    const bool FlightOK=CheckFlight() && GripOK;
     const bool MovingOK=CheckRunningContact();
     UE_LOG(LogTemp,Display,TEXT("Ball forces %d running contact %d"),FlightOK,MovingOK);
     const bool MachineOK=CheckMachine();
