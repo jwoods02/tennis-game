@@ -1,0 +1,48 @@
+"""Read a local Unreal session, defaulting to the latest human rally."""
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+from statistics import median
+
+folder = Path(__file__).resolve().parents[1] / "Saved" / "Playtests"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("file", nargs="?", type=Path)
+parser.add_argument("--point", type=int)
+args = parser.parse_args()
+path = args.file or max(folder.glob("rally-*.jsonl"), default=None)
+if not path:
+    parser.error("No rally logged yet. Start a point or specify a session file.")
+print(path.name)
+events = []
+with path.open() as stream:
+    for line in stream:
+        if not line.endswith("\n"):
+            break
+        event = json.loads(line)
+        if args.point is None or event["point"] == args.point:
+            events.append(event)
+
+for actor in ("human", "cpu"):
+    shots = [e for e in events if e["event"] == "shot" and e["actor"] == actor]
+    if shots:
+        mix = Counter(e["stroke"] for e in shots)
+        speed = median(e["horizontalKmh"] for e in shots)
+        print(f"{actor}: {len(shots)} shots, median {speed:.0f} km/h, {dict(mix)}")
+
+for e in events:
+    kind = e["event"]
+    prefix = f"{e['ms']/1000:6.2f}s  {e['actor']:5}"
+    if kind == "feed":
+        print(f"\nPoint {e['point']} at {e['ms']/1000:.2f}s")
+    elif kind == "mark":
+        print(f"{prefix}  *** marked after shot {e['hits']} ***")
+    elif kind == "end":
+        print(f"{prefix}  {e['result']}  {e['score']}")
+    elif kind == "shot":
+        print(f"{prefix}  {e['wing']} {e['stroke']} {e['horizontalKmh']:.0f} km/h"
+              f"  height {e['contact'][2]:.0f} cm  {e['timingMs']:+} ms"
+              f"  {e['intent']}  {e['feedback']}")
+    elif args.point is not None and kind != "sample":
+        print(f"{prefix}  {kind}  setup gap {e['gapCm']:.0f} cm"
+              f"  release in {e['releaseInMs']} ms  {e['miss']}")

@@ -29,6 +29,7 @@ public:
     Tennis::Practice Game;
     Tennis::Rally Match;
     bool bRally=false;
+    double MarkUntil=-1;
     bool bDrill = false;
     bool bFrozen = false;
     bool bGuides = false;
@@ -39,6 +40,11 @@ private:
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> FarRig;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
     bool bDemo=false;
+    FString PlaytestFile;
+    int LoggedFeed=0;
+    double NextSample=0;
+    void Record(const TCHAR* Kind,bool Far,FVector Stick);
+    Tennis::Event PlayStep(FVector Stick);
     TArray<FString> Tracks[4];
     FStrokeHistory History[2];
     void DrawRallyPlayer(bool Far);

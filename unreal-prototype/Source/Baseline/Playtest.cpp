@@ -1,0 +1,100 @@
+#include "BaselineGameMode.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/JsonWriter.h"
+
+void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
+{
+    if (PlaytestFile.IsEmpty()) return;
+    const auto& Actor=Far ? Match.Opponent : Game;
+    FString Line;
+    auto Json=TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Line);
+    Json->WriteObjectStart();
+    auto Vector=[&](const TCHAR* Key,FVector Value,bool Reverse=false)
+    {
+        Json->WriteArrayStart(Key);
+        for (double Component : {Reverse ? -Value.X : Value.X,Reverse ? -Value.Y : Value.Y,Value.Z})
+            Json->WriteValue(FMath::RoundToDouble(Component*100)/100);
+        Json->WriteArrayEnd();
+    };
+    Json->WriteValue(TEXT("event"),Kind);
+    Json->WriteValue(TEXT("ms"),FMath::RoundToInt(Game.Time*1000));
+    Json->WriteValue(TEXT("point"),Game.FeedNumber);
+    Json->WriteValue(TEXT("hits"),Match.Hits);
+    Json->WriteValue(TEXT("actor"),Far ? TEXT("cpu") : TEXT("human"));
+    Json->WriteValue(TEXT("mode"),bRally ? TEXT("rally") : TEXT("drill"));
+    Json->WriteValue(TEXT("automated"),bDemo || bCheck);
+    Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
+    const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
+    Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
+    Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : TEXT("manual"));
+    Json->WriteValue(TEXT("holding"),Actor.Holding);
+    Json->WriteValue(TEXT("committed"),Actor.Committed);
+    Json->WriteValue(TEXT("charge"),Actor.Charge);
+    Json->WriteValue(TEXT("releaseInMs"),FMath::RoundToInt(Actor.ReleaseIn*1000));
+    Json->WriteValue(TEXT("timingMs"),FMath::RoundToInt(Actor.Error*1000));
+    Json->WriteValue(TEXT("assistCm"),FMath::RoundToInt(Actor.AssistDistance));
+    Json->WriteValue(TEXT("rescued"),Actor.Rescued);
+    Json->WriteValue(TEXT("balance"),Actor.Balance);
+    Json->WriteValue(TEXT("gapCm"),FVector::Dist2D(Actor.Setup,Actor.Player));
+    Json->WriteValue(TEXT("horizontalKmh"),Game.B.V.Size2D()*.036);
+    Json->WriteValue(TEXT("netCm"),Game.B.NetClearance);
+    Json->WriteValue(TEXT("bounces"),Game.B.Bounces);
+    Json->WriteValue(TEXT("feedback"),Actor.Feedback);
+    Json->WriteValue(TEXT("miss"),Actor.MissReason);
+    Json->WriteValue(TEXT("plannedReleaseMs"),FMath::RoundToInt(Match.ReleaseAt*1000));
+    Json->WriteValue(TEXT("result"),Game.Feedback);
+    Json->WriteValue(TEXT("score"),Match.Score());
+    Json->WriteValue(TEXT("court"),Game.Settings.Value(Tennis::Setting::Surface));
+    Json->WriteValue(TEXT("air"),Game.Settings.Value(Tennis::Setting::Air));
+    Vector(TEXT("ball"),Game.B.P);
+    Vector(TEXT("velocity"),Game.B.V);
+    Vector(TEXT("spin"),Game.B.Spin);
+    Vector(TEXT("human"),Game.Player);
+    Vector(TEXT("cpu"),Match.Opponent.Player,true);
+    Vector(TEXT("humanVelocity"),Game.Velocity);
+    Vector(TEXT("cpuVelocity"),Match.Opponent.Velocity,true);
+    Vector(TEXT("stick"),Stick);
+    Vector(TEXT("aim"),Actor.Target(),Far);
+    Vector(TEXT("setup"),Actor.Setup,Far);
+    Vector(TEXT("contact"),Actor.Contact,Far);
+    if (Far || bDemo) Vector(TEXT("decisionAim"),Match.Placement,Far);
+    Json->WriteObjectEnd();
+    Json->Close();
+    Line+=TEXT("\n");
+    if (!FFileHelper::SaveStringToFile(Line,*PlaytestFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+        &IFileManager::Get(),FILEWRITE_Append|FILEWRITE_AllowRead))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Cannot append to playtest %s"),*PlaytestFile);
+        PlaytestFile.Reset();
+    }
+}
+
+Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
+{
+    using namespace Tennis;
+    const bool Far=bRally && Match.FarReceiving;
+    const auto& Receiver=Far ? Match.Opponent : Game;
+    const bool Held=Receiver.Holding;
+    const int Points=bRally ? Match.Played : Game.Attempts;
+    // Let one ball go past in playback to exercise point logging and the next feed.
+    const bool AutoReturn=bDemo && (Match.Played>0 || Match.Hits<6);
+    const Event E=bRally ? Match.Tick(Game,Stick,AutoReturn) : Game.Tick(Stick);
+    if (LoggedFeed!=Game.FeedNumber)
+    {
+        LoggedFeed=Game.FeedNumber;
+        Record(TEXT("feed"),false,Stick);
+    }
+    if ((Far || bDemo) && Held!=Receiver.Holding && Receiver.State==Phase::Incoming)
+        Record(Held ? TEXT("release") : TEXT("decision"),Far,Stick);
+    if (E==Event::Hit) Record(TEXT("shot"),Far,Stick);
+    if (E==Event::Bounce) Record(TEXT("bounce"),Far,Stick);
+    if (E==Event::Net) Record(TEXT("net"),Far,Stick);
+    if (E==Event::Miss) Record(TEXT("miss"),Far,Stick);
+    if (Points!=(bRally ? Match.Played : Game.Attempts)) Record(TEXT("end"),Far,Stick);
+    if (Game.Time>=NextSample && (Game.State==Phase::Incoming || Game.State==Phase::Outgoing))
+    {
+        Record(TEXT("sample"),Match.FarReceiving,Stick);
+        NextSample=Game.Time+.1;
+    }
+    return E;
+}

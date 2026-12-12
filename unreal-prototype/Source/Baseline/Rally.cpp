@@ -25,17 +25,43 @@ void Rally::Start(Practice& Near)
     Near.Settings=Settings;
     Near.Time=Time;
     Near.FeedNumber=Played;
+    Near.Rallying=Near.Assist=true;
+    Near.ReadFrom=Near.Player;
     Near.Feed();
     Opponent=Practice{};
     Opponent.B=Opposite(Near.B);
     Opponent.State=Phase::Outgoing;
-    Near.Rallying=Opponent.Rallying=true;
+    Opponent.Rallying=true;
+    Decision=TEXT("feed");
     Hits=0;
     Started=true;
     FarReceiving=false;
     Restart=0;
     ReleaseAt=0;
     Placement=FVector(0,.4,0);
+}
+
+void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
+{
+    const double Gap=FVector::Dist2D(Receiver.Setup,Receiver.Player);
+    const double Run=FVector::Dist2D(Receiver.ReadFrom,Receiver.Setup);
+    const double Pressure=FMath::Max(FMath::SmoothStep(140.,345.,Gap),FMath::SmoothStep(230.,490.,Run));
+    const double Predicted=Sender.Player.Y+.18*Sender.Velocity.Y;
+    const bool WrongFoot=FMath::Abs(Sender.Velocity.Y)>190 && Random.FRand()<.38;
+    const double Open=FMath::Abs(Predicted)>70 ? FMath::Sign(Predicted) :
+        (Receiver.Contact.Y>0 ? -1. : 1.);
+    const double Direction=WrongFoot ? FMath::Sign(Sender.Velocity.Y) : Open;
+    const bool Low=Receiver.Contact.Z<56;
+    const bool Attack=Pressure<.35 && Receiver.Contact.Z>75 && Receiver.Contact.X>-1220;
+    const Stroke Choice=Pressure>.72 || (Low && Pressure>.36) ? Stroke::Slice : Attack ? Stroke::Flat : Stroke::Topspin;
+    Decision=Choice==Stroke::Slice ? TEXT("defend deep") : WrongFoot ? TEXT("wrong foot") :
+        Attack ? TEXT("attack open court") : Low ? TEXT("lift low ball") : TEXT("move opponent");
+    const double Width=Choice==Stroke::Slice ? .45 : Attack ? 1. : .92;
+    Placement=FVector(Choice==Stroke::Slice ? .5 : Random.FRandRange(-.85f,.52f),
+        Direction*Width*Random.FRandRange(.76f,1.f),0);
+    Receiver.Settings.Values[int(Setting::Return)]=int(Choice);
+    Receiver.Return=Choice;
+    ReleaseAt=Random.FRandRange(-1.f,1.f)*(.087+.125*Pressure);
 }
 
 void Rally::Award(int Winner)
@@ -71,15 +97,19 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     }
     Practice& Receiver=FarReceiving ? Opponent : Near;
     Practice& Sender=FarReceiving ? Near : Opponent;
-    const FVector Home=FVector(-1220,0,0)-Sender.Player;
+    const FVector Home=FVector(-1220,Sender.Aim.Y*95,0)-Sender.Player;
     const FVector Recover=Sender.Swing-Sender.Duration>.3 ? (Home/95).GetClampedToMaxSize(1.) : FVector::ZeroVector;
-    Sender.Tick(FarReceiving && !Demo ? Stick : Recover);
+    Sender.Tick(FarReceiving && !Demo && !Stick.IsNearlyZero() ? Stick : Recover);
     if (FarReceiving || Demo)
     {
         const FVector Gap=Receiver.Setup-Receiver.Player;
-        Stick=Receiver.Frame<38 ? FVector::ZeroVector : (Gap/75).GetClampedToMaxSize(1.);
-        if (Receiver.HitFrame && Receiver.ReleaseIn<.54 && Receiver.ReleaseIn>0 && !Receiver.Committed)
+        Stick=Receiver.Frame<42 ? FVector::ZeroVector : (Gap/75).GetClampedToMaxSize(1.);
+        if (Receiver.HitFrame && Receiver.Frame>=42 && Receiver.ReleaseIn<.57 && Receiver.ReleaseIn>0 &&
+            !Receiver.Committed && !Receiver.Holding)
+        {
             Receiver.Press();
+            if (Receiver.Holding) ChooseReturn(Receiver,Sender);
+        }
         if (Receiver.Holding)
         {
             Receiver.IgnoreStick=false;
@@ -96,8 +126,11 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         const bool Fault=Out || E==Event::Net;
         const int Winner=Fault ? int(FarReceiving) : int(!FarReceiving);
         Award(Winner);
+        if (!Fault && Receiver.MissReason.IsEmpty())
+            Receiver.MissReason=Receiver.Holding ? TEXT("Late release") : !Receiver.HitFrame ? TEXT("No reachable bounce") :
+                TEXT("No swing");
         Near.Feedback=FString::Printf(TEXT("%s   /   %s"),Winner ? TEXT("CPU point") : TEXT("Your point"),
-            Out ? TEXT("Out") : E==Event::Net ? TEXT("Net") : TEXT("No return"));
+            Out ? TEXT("Out") : E==Event::Net ? TEXT("Net") : *Receiver.MissReason);
         Near.State=Opponent.State=Phase::Result;
         Near.Holding=Opponent.Holding=false;
         Near.Pace=0;
@@ -109,25 +142,55 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         FarReceiving=!FarReceiving;
         Sender.State=Phase::Incoming;
         Sender.Frame=Sender.HitFrame=0;
+        Sender.Rescued=false;
+        Sender.AssistDistance=0;
+        Sender.ReadFrom=Sender.Player;
+        Sender.MissReason.Reset();
+        Sender.Error=0;
         Sender.Feedback.Reset();
         Sender.Predict();
         if (Sender.FirstBounce) Sender.Plan();
         else Sender.ReleaseIn=4;
-        if (FarReceiving || Demo)
-        {
-            const bool Defensive=Sender.Contact.Z<65 || FVector::Dist2D(Sender.Setup,Sender.Player)>300;
-            Sender.Settings.Values[int(Setting::Return)]=Defensive ? Random.RandRange(2,3) : Random.RandRange(0,3);
-            const double Direction=FMath::Abs(Receiver.Player.Y)>95 ? FMath::Sign(Receiver.Player.Y) :
-                (Random.FRand()<.5 ? -1. : 1.);
-            Placement=FVector(Random.FRandRange(-.72f,.7f),Direction*Random.FRandRange(.15f,.92f),0);
-            ReleaseAt=Random.FRandRange(-.038f,.038f);
-        }
     }
     return E;
 }
 
 bool CheckRally()
 {
+    for (int Side : {-1,1})
+    {
+        Practice Wide;
+        Wide.Rallying=Wide.Assist=true;
+        Wide.Settings.Values[int(Setting::Placement)]=Side>0 ? 4 : 5;
+        Wide.Feed();
+        for (int i=0;i<70;++i) Wide.Tick(FVector(0,-Side,0));
+        Wide.Press();
+        for (int i=0;i<600 && Wide.State==Phase::Incoming;++i)
+        {
+            if (Wide.Holding && Wide.ReleaseIn<.14) Wide.Release();
+            Wide.Tick(FVector::ZeroVector);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Rally wide %d: %s, assist %.1f cm, gap %.1f cm"),Side,*Wide.Feedback,
+            Wide.AssistDistance,FVector::Dist2D(Wide.Player,Wide.Setup));
+        if (Wide.State!=Phase::Outgoing || !Wide.Rescued || Wide.AssistDistance<150) return false;
+    }
+    Practice HighBall;
+    HighBall.Rallying=HighBall.Assist=true;
+    HighBall.State=Phase::Incoming;
+    HighBall.B=Ball::Launch({1180,0,110},{-820,200,0},1270,195,Conditions{});
+    HighBall.Predict();
+    double BaselineHeight=0;
+    for (const FVector& P : HighBall.Path)
+        if (P.X<=-1200) { BaselineHeight=P.Z; break; }
+    HighBall.Plan();
+    HighBall.Press();
+    for (int i=0;i<900 && HighBall.State==Phase::Incoming;++i)
+    {
+        if (HighBall.Holding && HighBall.ReleaseIn<=0) HighBall.Release();
+        HighBall.Tick({});
+    }
+    UE_LOG(LogTemp,Display,TEXT("Rally rescue: high ball %.1f cm at baseline, contact %.1f cm"),BaselineHeight,HighBall.ContactHeight);
+    if (HighBall.State!=Phase::Outgoing || BaselineHeight<120 || HighBall.ContactHeight>BaselineHeight) return false;
     Rally Human;
     Practice Player;
     Human.Start(Player);
@@ -152,18 +215,25 @@ bool CheckRally()
     if (Match.Games[0]!=1 || Match.Points[0]) return false;
     Match.Start(Near);
     int Returns[2]{};
+    int Strokes[4]{};
+    double PaceSum=0;
     double Low=200,High=0;
     for (int i=0;i<240*180;++i)
     {
         if (Match.Tick(Near,{},true)!=Event::Hit) continue;
         const auto& Hitter=Match.FarReceiving ? Near : Match.Opponent;
         ++Returns[int(!Match.FarReceiving)];
+        ++Strokes[int(Hitter.Return)];
+        PaceSum+=Hitter.B.V.Size2D()*.036;
         Low=FMath::Min(Low,Hitter.ContactHeight);
         High=FMath::Max(High,Hitter.ContactHeight);
         if (FVector::Dist(Near.B.P,Reverse(Match.Opponent.B.P))>.01) return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Rally test: %d/%d hits, longest %d, heights %.1f to %.1f cm, %d points"),
         Returns[0],Returns[1],Match.Longest,Low,High,Match.Played-8);
-    return Match.Longest>=5 && Returns[1]>5 && High>120 && Low<65 && Match.Played>8;
+    UE_LOG(LogTemp,Display,TEXT("Rally mix: topspin %d flat %d slice %d loop %d, mean horizontal pace %.1f"),
+        Strokes[0],Strokes[1],Strokes[2],Strokes[3],PaceSum/FMath::Max(1,Returns[0]+Returns[1]));
+    return Match.Longest>=5 && Returns[1]>5 && Low<65 && Match.Played>8 &&
+        Strokes[0] && Strokes[1] && Strokes[2] && !Strokes[3];
 }
 }

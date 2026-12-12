@@ -10,6 +10,12 @@ The ball mass, radius and drag are based on typical tennis balls and [Cross and 
 
 The return is assisted. Timing, balance, movement, contact height and incoming velocity affect the shot. The game estimates racket speed and solves for a launch angle toward the requested target in still air. It then applies incoming slip, residual spin and wind. It doesn't simulate a string bed or use a mesh collision to decide contact.
 
+## Unreal rallies
+
+The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. Both players plan a contact after one bounce. The planner considers both wings, the player's momentum and the distance they can cover before impact. A centred stick lets the game start moving the human player before they press A. It never releases the swing for them.
+
+Rallies use a wider reach and timing window than the drill. The game blends incoming pace and racket speed with a target speed for the chosen stroke. For a low pickup, it tests the first part of the flight and can reduce speed to clear the net. This is shot assistance, not a change to gravity or the bounce. The CPU uses flat shots, topspin and slice. It doesn't lob in baseline rallies.
+
 ### Performance checks
 
 Run a packaged Mac development build with `-BaselineCheck -NoPracticeShots -windowed -ResX=1280 -ResY=720 -stdout -FullStdOutLogOutput`. Check `Practice simulation: passed` and `Baseline check: 2/2 in` before using the `Drill profile` lines. Each scripted frame simulates four ticks. Simulation time includes input-independent game updates and impact effects. Pose time includes CPU mesh submission, not GPU rendering. The frame interval is the engine's delta, not display latency.

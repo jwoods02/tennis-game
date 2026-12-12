@@ -76,11 +76,16 @@ struct Practice
     int In = 0, Attempts = 0;
     bool Holding = false, Automatic = false, Committed = false, Landed = false;
     bool Rallying=false;
+    bool Assist=false, Rescued=false;
+    double AssistDistance=0;
+    FVector ReadFrom{};
+    FString MissReason;
     FString Feedback;
     FVector Target() const;
     void Feed();
     void Predict();
     void Plan();
+    void PlanRally();
     void Move(FVector Stick);
     Event Strike();
     void Toggle();
@@ -97,6 +102,8 @@ struct Rally
     int Points[2]{}, Games[2]{}, Hits=0, Played=0, Longest=0;
     bool FarReceiving=false, Started=false;
     double Restart=0, ReleaseAt=0;
+    FString Decision;
+    void ChooseReturn(Practice& Receiver,const Practice& Sender);
     FVector Placement{};
     FRandomStream Random{491};
     void Start(Practice& Near);

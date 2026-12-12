@@ -53,6 +53,15 @@ void ABaselineGameMode::BeginPlay()
     if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
+    if (ReviewFrame<0)
+    {
+        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Playtests");
+        IFileManager::Get().MakeDirectory(*Folder,true);
+        PlaytestFile=Folder/FString::Printf(TEXT("%s-%s-%s.jsonl"),
+            bDemo || bCheck ? TEXT("auto") : bRally ? TEXT("rally") : TEXT("drill"),
+            *FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")),*FGuid::NewGuid().ToString().Left(6));
+        UE_LOG(LogTemp,Display,TEXT("Playtest: %s"),*PlaytestFile);
+    }
     if (bRally)
     {
         bHybrid=true;
@@ -142,7 +151,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         return;
     }
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
-    if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P)) bFrozen=!bFrozen;
+    if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P))
+    {
+        bFrozen=!bFrozen;
+        Record(bFrozen ? TEXT("pause") : TEXT("resume"),false,{});
+    }
     if (bFrozen)
     {
         const int Rows=int(Tennis::Setting::Count);
@@ -170,6 +183,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             else if (!Match.Started) Match.Start(Game);
         }
         if (Pressed(EKeys::Gamepad_FaceButton_Top,EKeys::Y)) bGuides=!bGuides;
+        if (Pressed(EKeys::Gamepad_DPad_Down,EKeys::M))
+        {
+            Record(TEXT("mark"),Match.FarReceiving,Stick);
+            MarkUntil=Game.Time+.9;
+        }
         if (Rig && Pressed(EKeys::Gamepad_RightShoulder,EKeys::R))
         {
             Rig->SetVisibility(!Rig->IsVisible());
@@ -180,16 +198,26 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         if (Pressed(EKeys::Gamepad_FaceButton_Right,EKeys::B))
             Game.Settings.Change(Tennis::Setting::Return,1);
         if (Game.Swing>.8) Game.Return=Tennis::Stroke(Game.Settings.Get(Tennis::Setting::Return));
-        if ((!bRally || Match.Started) && Pressed(EKeys::Gamepad_FaceButton_Bottom,EKeys::SpaceBar)) Game.Press();
+        if ((!bRally || Match.Started) && Pressed(EKeys::Gamepad_FaceButton_Bottom,EKeys::SpaceBar))
+        {
+            Game.Press();
+            Record(Game.Holding ? TEXT("load") : TEXT("ignoredPress"),false,Stick);
+        }
         if (!bDemo && !PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom) && !PC->IsInputKeyDown(EKeys::SpaceBar))
-            Game.Release();
+        {
+            if (Game.Holding)
+            {
+                Game.Release();
+                Record(TEXT("release"),false,Stick);
+            }
+        }
     }
     const double Start=bCheck ? FPlatformTime::Seconds() : 0;
     Accumulator += bCheck || bDemo ? 1./60 : FMath::Min(DeltaSeconds,.08f);
     while (Accumulator>=Tennis::Step)
     {
         Accumulator -= Tennis::Step;
-        const auto Event = bRally ? Match.Tick(Game,Stick,bDemo) : Game.Tick(Stick);
+        const auto Event = PlayStep(Stick);
         if (Event!=Tennis::Event::None)
         {
             PlayImpact(Event);
@@ -413,6 +441,8 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
         }
     }
     if (Review) return;
+    if (G.Time<Mode.MarkUntil)
+        DrawText(TEXT("Playtest marked"),Lime,W*.5f-70*S,36*S,nullptr,1.4*S);
     const FString Title = Mode.bRally ? Mode.Match.Score() : G.Automatic ? FString::Printf(TEXT("%s     %d / %d in     |     X   Stop feeds"),
             G.Side>0 ? TEXT("FOREHAND") : TEXT("BACKHAND"),G.In,G.Attempts) :
         TEXT("FREE PRACTICE     |     X   Start feeds");

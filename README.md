@@ -10,6 +10,14 @@ Both players use C's stabilised joint solver. With the four local tracks from **
 
 `./unreal-prototype/launch.command check` tests the drill and rally simulation. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
+With the stick centred, your player recovers after a shot and starts moving towards the next contact. Move the stick to override that help. Holding A commits to the chase and switches the stick to aiming. You still have to release to swing. The CPU uses drives, topspin and defensive slices. High loops are a player choice.
+
+### Review a playtest
+
+Press D-pad down or M during play to mark a moment for review. Run `python3 unreal-prototype/Scripts/playtest.py` for the latest human rally or add `--point 3` for the third point. No export is needed. Pass a `.jsonl` path to inspect an older session, a drill or an automated run.
+
+Each run writes its own local file under `unreal-prototype/Saved/Playtests/`. `rally-`, `drill-` and `auto-` distinguish sessions. The game logs inputs, CPU decisions, contacts, bounces and results, with movement samples about every 100 ms during play. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. On a shot, `actor` is the hitter. On a bounce in a rally it is the receiver. `assistCm` counts distance travelled during assisted pursuit, not an estimate of how far the player would have moved without assistance.
+
 ## Practise on Mac
 
 With Unreal Engine 5.9, Xcode and the Metal toolchain installed, run `./unreal-prototype/launch.command` from the repository root. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`. A packaged build opens directly from `unreal-prototype/Binaries/Mac/Baseline.app`.
