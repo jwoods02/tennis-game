@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { feed, step, launch, target, strokes, base, side } from './court.ts'
+import {
+  feed,
+  step,
+  launch,
+  target,
+  strokes,
+  base,
+  side,
+  dt,
+  intercept,
+} from './court.ts'
+import { accelerate, Opponent, strike } from './rally.ts'
 
 function contact(x) {
   const b = feed(x)
@@ -35,4 +46,61 @@ for (const stroke of Object.keys(strokes)) {
 test('net stops low balls', () => {
   const b = launch({ x: 0, y: 0.45, z: 0.05 }, 0, -2, 'Flat')
   assert.equal(step(b), 'net')
+})
+test('reversing takes longer than braking and lateral speed is capped', () => {
+  assert.ok(accelerate(6, 0, -1, 0).vx > accelerate(6, 0, 0, 0).vx)
+  let v = { vx: 0, vz: 0 }
+  for (let i = 0; i < 240; i++) v = accelerate(v.vx, v.vz, 1, 1)
+  assert.ok(Math.hypot(v.vx, v.vz) <= 6.401)
+})
+test('drag slows the ball and topspin dips faster and carries more pace through a bounce', () => {
+  const top = launch({ x: 0, y: 1, z: 10 }, 0, -10, 'Topspin', 23)
+  const flat = { ...top, spin: 0 }
+  step(flat)
+  step(top)
+  assert.ok(top.y < flat.y && Math.abs(top.vz) < 23)
+  for (const b of [top, flat]) Object.assign(b, { y: 0.035, vy: -5 })
+  step(flat)
+  step(top)
+  assert.ok(top.vy > flat.vy && Math.abs(top.vz) > Math.abs(flat.vz))
+})
+test('timing prediction follows the simulated bounce for different depths', () => {
+  for (const depth of [-1, 0, 1]) {
+    const b = strike(contact(1), 0, 0.5, depth, 0.83, 0).ball
+    const prediction = intercept(b, -12.4)
+    assert.ok(Number.isFinite(prediction.time))
+    let ticks = 0
+    while (ticks < 360 && b.z > -12.4) {
+      step(b)
+      ticks++
+    }
+    assert.ok(Math.abs(ticks * dt - prediction.time) < dt)
+    assert.equal(b.bounces, 1)
+    assert.equal(b.y, prediction.ball.y)
+  }
+})
+test('opponent returns a reachable shot, recovers and cannot teleport to the other sideline', () => {
+  const bot = new Opponent()
+  const b = strike(contact(1), 0, 1, 0, 0.7, 0).ball
+  bot.read(b, () => 0.5)
+  function play() {
+    for (let i = 0; i < 300; i++) {
+      const reply = bot.update(b, true, 3, 0)
+      if (reply) return reply
+      step(b)
+    }
+    assert.fail('no attempt')
+  }
+  const reply = play()
+  assert.ok(reply.vz > 0 && reply.vx < 0)
+  const from = bot.x
+  for (let i = 0; i < 60; i++) {
+    bot.update(reply, false, 3, 0)
+    step(reply)
+  }
+  assert.ok(bot.x < from)
+  bot.x = -5
+  Object.assign(b, strike(contact(1), 0, 1, 0, 1, 0).ball)
+  bot.read(b, () => 0.5)
+  assert.equal(play(), 'miss')
 })

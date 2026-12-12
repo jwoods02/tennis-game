@@ -6,10 +6,25 @@ export const clamp = (v: number, min: number, max: number) =>
 export type Point = { x: number; y: number; z: number }
 export type Stroke = 'Topspin' | 'Flat' | 'Slice'
 export const strokes = {
-  Topspin: { speed: 23, gravity: 15, skid: 0.86 },
-  Flat: { speed: 27, gravity: 11, skid: 0.79 },
-  Slice: { speed: 19, gravity: 8, skid: 0.66 },
+  Topspin: { speed: 27, spin: 235 },
+  Flat: { speed: 30, spin: 45 },
+  Slice: { speed: 22, spin: -95 },
 }
+const drag = 0.28,
+  gravity = 9.81,
+  radius = 0.034
+// Integrate linear air resistance and vertical Magnus force (spin in rad/s).
+function flight(time: number) {
+  const decay = Math.exp(-drag * time)
+  const travel = (1 - decay) / drag
+  return {
+    decay,
+    travel,
+    drop: (gravity * (time - travel)) / drag,
+    curve: (travel - time * decay) / drag,
+  }
+}
+const frame = flight(dt)
 export function launch(
   p: Point,
   x: number,
@@ -17,25 +32,29 @@ export function launch(
   stroke: Stroke,
   speed = strokes[stroke].speed,
 ) {
-  const t = Math.hypot(x - p.x, z - p.z) / speed
-  const { gravity, skid } = strokes[stroke]
+  const travel = Math.hypot(x - p.x, z - p.z) / speed
+  const t = -Math.log1p(-drag * travel) / drag
+  const { drop, curve } = flight(t)
+  const spin = strokes[stroke].spin
   return {
     ...p,
-    vx: (x - p.x) / t,
-    vz: (z - p.z) / t,
-    vy: (gravity * t) / 2 - (p.y - 0.034) / t,
-    gravity,
-    skid,
+    vx: (x - p.x) / travel,
+    vz: (z - p.z) / travel,
+    vy: (drop + 0.001 * spin * speed * curve + radius - p.y) / travel,
+    spin,
     bounces: 0,
   }
 }
 export type Ball = ReturnType<typeof launch>
 export function step(b: Ball) {
   const before = b.z
-  b.x += b.vx * dt
-  b.z += b.vz * dt
-  b.y += (b.vy - (b.gravity * dt) / 2) * dt
-  b.vy -= b.gravity * dt
+  const magnus = 0.001 * b.spin * Math.hypot(b.vx, b.vz)
+  b.x += b.vx * frame.travel
+  b.z += b.vz * frame.travel
+  b.y += b.vy * frame.travel - frame.drop - magnus * frame.curve
+  b.vx *= frame.decay
+  b.vz *= frame.decay
+  b.vy = (b.vy - magnus * dt) * frame.decay - gravity * frame.travel
   if (
     before * b.z <= 0 &&
     before !== 0 &&
@@ -45,16 +64,30 @@ export function step(b: Ball) {
     return 'net'
   if (b.y <= 0.034 && b.vy < 0) {
     b.y = 0.034
-    b.vy *= -(b.skid < 0.7 ? 0.53 : 0.74)
-    b.vx *= b.skid
-    b.vz *= b.skid
-    b.gravity = 9.81
+    const speed = Math.hypot(b.vx, b.vz)
+    const slip = clamp(1 - (radius * b.spin) / speed, 0, 1.6)
+    const skid = 1 - 0.23 * slip
+    b.vy *= -clamp(0.77 + 0.009 * b.vy + 0.00017 * b.spin, 0.55, 0.8)
+    b.vx *= skid
+    b.vz *= skid
+    b.spin += (0.23 * slip * speed) / radius
     b.bounces++
     return 'bounce'
   }
 }
 export function feed(x: number) {
-  return launch({ x: 0, y: 1.2, z: -11 }, x * 0.84, 6.6, 'Flat', 15)
+  return launch({ x: 0, y: 1.2, z: -11 }, x * 0.84, 6.6, 'Flat', 18.3)
+}
+export function intercept(ball: Ball, z: number) {
+  const b = { ...ball }
+  const direction = Math.sign(b.vz)
+  for (let i = 0; i < 360; i++) {
+    const distance = z - b.z
+    if (distance * direction <= 0)
+      return { time: i * dt + distance / b.vz, ball: b }
+    if (step(b) === 'net' || b.bounces >= 2) break
+  }
+  return { time: Infinity, ball: b }
 }
 export function target(
   x: number,
@@ -71,7 +104,7 @@ export function target(
     z: -depth,
     speed: Math.min(
       strokes[stroke].speed,
-      Math.hypot(width - x, depth + z) / (stroke === 'Flat' ? 0.81 : 0.94),
+      Math.hypot(width - x, depth + z) / (stroke === 'Flat' ? 0.72 : 0.82),
     ),
   }
 }

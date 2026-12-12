@@ -4,12 +4,13 @@ import {
   clamp,
   dt,
   feed,
-  launch,
+  intercept,
   step,
   target,
   type Ball,
 } from './court.ts'
-import { aim, mark, pose, draw } from './view.ts'
+import { aim, mark, pose, draw, opponentPose, rallyView } from './view.ts'
+import { accelerate, Opponent, strike, windowSize } from './rally.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const keys = new Set<string>()
@@ -30,7 +31,7 @@ function sound(hz: number, volume: number) {
 }
 let started = false,
   paused = false,
-  wide = false,
+  mode = 3,
   inCount = 0,
   total = 0
 let x = 0,
@@ -57,7 +58,10 @@ let reach = 1,
   stance = 0,
   prep = 0,
   setup = 0,
-  charge = 0,
+  charge = 0
+let rival = new Opponent(),
+  hits = 0,
+  markAge = 2,
   feedback = ''
 let phase: 'run' | 'load' | 'swing' = 'run'
 const meter = el('meter')
@@ -65,11 +69,8 @@ const powerBar = document.createElement('div')
 powerBar.style.cssText =
   'position:absolute;top:16px;height:4px;background:#ffbf66;border-radius:3px'
 meter.append(powerBar)
-const windowSize = () => 0.078 - 0.034 * charge
 function untilContact(b: Ball) {
-  const remaining = z - 0.55 - b.z
-  if (b.bounces) return remaining / b.vz
-  return (6.6 - b.z) / b.vz + (z - 0.55 - 6.6) / (b.vz * b.skid)
+  return intercept(b, z - 0.55).time
 }
 function ready() {
   phase = 'run'
@@ -93,30 +94,44 @@ function pause() {
     status.textContent = 'Paused · P to resume'
   }
 }
-function reset(mode: boolean) {
-  ready()
-  outgoing = false
-  wide = mode
-  x = vx = vz = ax = az = inCount = total = 0
+function positions() {
+  rival = new Opponent()
+  hits = 0
+  x = vx = vz = 0
   z = 12.25
-  hitAge = 2
+  hitAge = markAge = 2
   movement = stance = prep = setup = stepLift = 0
   reach = 1
+}
+function score() {
+  el('stats').textContent =
+    mode === 3
+      ? `You ${inCount} – ${total - inCount} CPU · ${hits} shot${hits === 1 ? '' : 's'}`
+      : `${inCount} / ${total} in`
+}
+function reset(next: number) {
+  ready()
+  outgoing = false
+  mode = next
+  positions()
+  rallyView(mode === 3)
+  inCount = total = 0
   ball = null
   delay = 0.6
   result = ''
-  el('mode').textContent = wide ? '2 · Wide feed' : '1 · Steady feed'
-  el('stats').textContent = '0 / 0 in'
+  el('mode').textContent = ['', 'Steady feed', 'Wide feed', 'Rally'][mode]
+  score()
   start()
 }
+rallyView(true)
+score()
 document.querySelector('button')!.onclick = start
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (e.code === 'KeyP') return paused ? start() : pause()
-  if (e.code === 'Digit1' || e.code === 'Digit2')
-    return reset(e.code === 'Digit2')
+  if (/^Digit[123]$/.test(e.code)) return reset(Number(e.code.slice(-1)))
   if (!started && e.code === 'Space') return start()
   if (paused) return
   if (e.code === 'Space' && ball && !outgoing && !result && phase === 'run') {
@@ -139,12 +154,14 @@ addEventListener('blur', pause)
 const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
 function finish(message: string, good = false) {
   ready()
-  result = message
+  if (result) return
+  result =
+    mode === 3 ? `${good ? 'Your point' : 'CPU point'} · ${message}` : message
   status.textContent = result
   total++
   if (good) inCount++
-  el('stats').textContent = `${inCount} / ${total} in`
-  delay = 1.05
+  score()
+  delay = mode === 3 ? 1.55 : 1.05
 }
 function tick() {
   const dx = clamp(
@@ -153,13 +170,15 @@ function tick() {
       1,
     ),
     dz = clamp(axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp'), -1, 1)
-  const speed = phase === 'run' ? 6.4 / Math.max(1, Math.hypot(dx, dz)) : 0
-  vx += clamp(dx * speed - vx, -32 * dt, 32 * dt)
-  vz += clamp(dz * speed - vz, -32 * dt, 32 * dt)
+  const moving = phase === 'run' && !(mode === 3 && result)
+  const velocity = accelerate(vx, vz, moving ? dx : 0, moving ? dz : 0)
+  vx = velocity.vx
+  vz = velocity.vz
   x = clamp(x + vx * dt, -6, 6)
   z = clamp(z + vz * dt, 8.5, 13.1)
   walk += Math.hypot(vx, vz) * dt * 3
   hitAge += dt
+  markAge += dt
   stepLift = Math.max(0, stepLift - dt * 7)
   movement = Math.max(Math.hypot(vx, vz) / 6.4, movement - dt * 1.65)
   if (outgoing || result || !ball) {
@@ -169,7 +188,12 @@ function tick() {
   }
   if (result || !ball) {
     if ((delay -= dt) <= 0) {
-      ball = feed((total % 2 ? -1 : 1) * (wide ? 3.35 : 1.04))
+      if (mode === 3) {
+        positions()
+        rival.hitAge = 0
+        score()
+      }
+      ball = feed((total % 2 ? -1 : 1) * (mode === 2 ? 3.35 : 1.04))
       outgoing = false
       result = ''
       status.textContent = ''
@@ -177,6 +201,18 @@ function tick() {
     }
   }
   if (!ball) return
+  if (mode === 3 && !result) {
+    const reply = rival.update(ball, outgoing, x, vx)
+    if (reply === 'miss') finish('Winner', true)
+    else if (reply) {
+      ball = reply
+      outgoing = false
+      hits++
+      score()
+      status.textContent = ''
+      sound(310, 0.37)
+    }
+  }
   if (!outgoing && !result) {
     if (phase === 'load') {
       load += dt
@@ -211,58 +247,43 @@ function tick() {
     offset = clamp(ball.z - z, -0.55, 0.18)
     height = remaining > 0.24 ? 1.18 : clamp(ball.y, 0.55, 1.65)
     setup = prep * (0.6 + 0.4 * charge)
-    if (phase === 'swing' && untilContact(ball) <= 0) {
+    if (phase === 'swing' && remaining <= 0) {
       hitAge = 0
       if (Math.abs(gap) > 1.53 || ball.y > 1.85) {
         finish('Out of reach · Move before loading')
         return
       }
-      const shot = target(ball.x, ball.z, ax, az, 'Topspin')
-      const stretch = clamp((Math.abs(gap) - 1.08) / 0.45, 0, 1)
-      const cramped = clamp((0.62 - Math.abs(gap)) / 0.62, 0, 1)
-      const error =
-        Math.sign(timing) *
-        clamp((Math.abs(timing) - windowSize()) / (0.16 - windowSize()), 0, 1)
-      const penalty = clamp(
-        0.45 * stretch + 0.38 * cramped + 0.55 * Math.abs(error),
-        0,
-        1,
-      )
-      const drift =
-        hand * (error * (0.95 + 1.55 * charge) + stretch * 0.65 - cramped * 0.5)
-      feedback =
-        error !== 0
-          ? timing < 0
-            ? 'Early'
-            : 'Late'
-          : stretch > 0.45
-            ? 'Stretched'
-            : cramped > 0.55
-              ? 'Jammed'
-              : 'Clean'
-      const pace = shot.speed * (0.77 + 0.28 * charge) * (1 - 0.14 * penalty)
-      ball = launch(ball, shot.x + drift, shot.z + penalty * 3, 'Topspin', pace)
+      const shot = strike(ball, x, ax, az, charge, timing)
+      const { pace } = shot
+      feedback = shot.feedback
+      ball = shot.ball
+      if (mode === 3) {
+        rival.read(ball)
+        hits++
+        score()
+      }
       ready()
       outgoing = true
       status.textContent = `${reach > 0 ? 'Forehand' : 'Backhand'} · ${feedback} · ${Math.round(pace * 3.6)} km/h`
-      sound(270 + pace * 4 - penalty * 120, pace * 0.023 - penalty * 0.18)
+      sound(270 + pace * 4, pace * 0.02)
     }
   }
   const event = step(ball)
   if (event === 'net') {
-    if (!result) finish('Net')
+    if (!result) finish('Net', !outgoing)
     ball = null
     return
   }
   if (event === 'bounce') {
     sound(180, 0.26)
-    if (outgoing && !result) {
+    if (!result) {
       mark.position.set(ball.x, 0.018, ball.z)
-      const good = Math.abs(ball.x) <= side + 0.06 && ball.z >= -base - 0.08
-      finish(
-        `${feedback} · ${good ? 'In' : ball.z < -base - 0.08 ? 'Long' : 'Wide'}`,
-        good,
-      )
+      markAge = 0
+      const long = Math.abs(ball.z) > base + 0.08
+      const good = Math.abs(ball.x) <= side + 0.06 && !long
+      if (ball.bounces === 2) finish('Double bounce', outgoing)
+      else if (!good) finish(long ? 'Long' : 'Wide', !outgoing)
+      else if (mode !== 3 && outgoing) finish(`${feedback} · In`, true)
     }
   }
   if (!outgoing && !result && ball.z > z + 0.18)
@@ -289,12 +310,12 @@ function frame(now: number) {
   meter.hidden = !incoming || phase !== 'load' || paused
   if (incoming && !meter.hidden) {
     const progress = clamp((0.6 - untilContact(ball!)) / 0.64, 0, 1)
-    const green = (100 * windowSize()) / 0.64
+    const green = (100 * windowSize(charge)) / 0.64
     meter.style.background = `linear-gradient(to right,#103033 ${71.875 - green}%,#caff53 ${71.875 - green}% ${71.875 + green}%,#103033 ${71.875 + green}%)`
     powerBar.style.width = `${charge * 100}%`
     el('needle').style.left = `${progress * 100}%`
   }
-  mark.visible = !!result && outgoing && result !== 'Net'
+  mark.visible = markAge < 0.55
   const shot = target(x, z, ax, az, 'Topspin')
   aim.position.set(shot.x, 0.017, shot.z)
   const swing =
@@ -317,6 +338,24 @@ function frame(now: number) {
     clamp((0.68 - hitAge) / 0.34, 0, 1),
     stepLift * stepSide,
   )
+  if (mode === 3) {
+    const age = rival.hitAge
+    const running = Math.min(1, Math.hypot(rival.vx, rival.vz) / 3)
+    opponentPose(
+      rival.x,
+      rival.z,
+      Math.sin(rival.walk) * running,
+      rival.reach,
+      age < 0.68 ? 1 + Math.min(1, age / 0.27) : 0,
+      rival.height,
+      -0.55,
+      rival.prep,
+      rival.prep * (1 - running),
+      rival.prep,
+      clamp((0.68 - age) / 0.34, 0, 1),
+      0,
+    )
+  }
   draw(ball, x)
   requestAnimationFrame(frame)
 }
