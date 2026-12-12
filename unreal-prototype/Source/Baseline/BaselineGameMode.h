@@ -27,6 +27,8 @@ private:
     double Accumulator = 0;
     double SoundUntil = 0;
     bool bCheck = false;
+    int ReviewFrame=-1;
+    void CaptureTechnique();
     int CheckStage = 0;
     TArray<double> SimulationMs, PoseMs, FrameMs;
     void PlayImpact(Tennis::Event Event);

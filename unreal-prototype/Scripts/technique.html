@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baseline · Stroke review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101918;color:#f0f4ed;font:15px system-ui}
+main{max-width:1800px;margin:auto;padding:3vw}header,section,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #3c4946;padding-bottom:18px}
+strong,output{color:#d4fb83}h1{font-size:clamp(24px,3vw,42px);font-weight:500;letter-spacing:-.04em;margin:24px 0 6px}
+p,small{color:#afc0ba;line-height:1.5}button,select,textarea{font:inherit;color:inherit;background:#20312f;border:1px solid #41504d;border-radius:7px;padding:9px 13px}
+button{cursor:pointer}button:hover,button[aria-pressed=true],#play{background:#d4fb83;color:#12241a}
+article{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 16px}
+figure{margin:0;min-width:0}canvas{width:100%;background:#060a0a;border-radius:8px;display:block}
+figcaption{display:flex;justify-content:space-between;margin-bottom:8px}input{accent-color:#d4fb83;min-width:100px;flex:1}
+footer{margin-top:24px;padding-top:20px;border-top:1px solid #3c4946}textarea{flex:1;min-width:220px}
+output{font:15px monospace;min-width:90px}#status{margin-left:auto}label{display:flex;gap:7px;align-items:center}
+@media(max-width:850px){article{grid-template-columns:1fr 1fr}figure:first-child{grid-column:span 2;width:60%;margin:auto}}
+</style>
+<main>
+<header><strong>BASELINE &nbsp; / &nbsp; STROKE REVIEW</strong>
+<section><button id="prev">←</button><select id="shot" aria-label="Reference"></select><button id="next">→</button>
+<label>Unreal feed <select id="feed"><option>Standard</option><option>Low slice</option></select></label></section></header>
+<h1 id="title"></h1><p id="hint"></p>
+<article>
+<figure><figcaption>Reference <small id="stamp"></small></figcaption><canvas width="640" height="360"></canvas></figure>
+<figure><figcaption>Unreal A <small>Same feed</small></figcaption><canvas width="640" height="360"></canvas></figure>
+<figure><figcaption>Unreal B <small>Same feed</small></figcaption><canvas width="640" height="360"></canvas></figure>
+</article>
+<section><button id="play">Play</button><select id="speed" aria-label="Speed"><option value=".25">¼ speed</option><option selected value=".5">½ speed</option><option value="1">Full speed</option></select>
+<button id="back">−1</button><button id="forward">+1</button><input aria-label="Frame" id="seek" type="range" min="0" max="59" value="22"><output id="clock"></output><button id="impact">Contact</button></section>
+<p>Space to play or pause · ← → to step at 30 fps · Contact is approximate in the reference.
+<label>Shift reference <button id="earlier">−1</button><small id="offset"></small><button id="later">+1</button></label></p>
+<footer>Which looks more grounded? <button data-pick="A">A</button><button data-pick="B">B</button><button data-pick="Neither">Neither</button>
+<textarea rows="2" id="notes" placeholder="What did you see in the feet, hips or shoulders?"></textarea>
+<button id="save">Export feedback</button></footer>
+<p id="status"></p>
+</main>
+<script>
+const clips=/*CLIPS*/;
+const el=id=>document.getElementById(id);
+const panels=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'));
+const votes=[...document.querySelectorAll('[data-pick]')];
+const images=panels.map(()=>new Image());
+const storage='baseline-review-1';
+let data={},frame=22,running=false,last=0,key,entry,ready=false,version=0;
+try{data=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
+clips.forEach((c,i)=>el('shot').add(new Option(`${i+1} / ${clips.length} · ${c.player} · ${c.wing} · ${c.time.toFixed(2)}s`,i)));
+function show(f){
+  frame=Math.max(0,Math.min(59,f));
+  el('seek').value=frame;
+  el('clock').textContent=`${Math.round((frame-30)*1000/30)} ms`;
+  el('offset').textContent=`${entry.shift} frames`;
+  if(!ready)return;
+  panels.forEach((ctx,i)=>{
+    const n=Math.max(0,Math.min(59,frame+(i?0:entry.shift)));
+    ctx.drawImage(images[i],n%10*640,Math.floor(n/10)*360,640,360,0,0,640,360);
+  });
+}
+function play(on){running=on;last=performance.now();el('play').textContent=on?'Pause':'Play'}
+function step(f){play(false);show(f)}
+function mark(){votes.forEach(b=>b.setAttribute('aria-pressed',b.dataset.pick===entry.choice))}
+function store(){
+  mark();data[key]=entry;
+  try{localStorage.setItem(storage,JSON.stringify(data));el('status').textContent='Saved in this browser. Export to share your feedback.'}
+  catch{el('status').textContent='Export before closing. Local storage unavailable.'}
+}
+async function load(){
+  const id=++version;
+  play(false);ready=false;
+  const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
+  const base=(bh?2:0)+4*el('feed').selectedIndex;
+  key=c.name+' / '+el('feed').value;
+  entry=data[key]||{shift:0,choice:'',notes:''};
+  el('title').textContent=`${c.player} · ${c.wing}`;
+  el('stamp').textContent=`${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
+  el('hint').textContent=bh&&c.player==='Federer'?'One hand vs two. Compare the front foot and shoulder turn, not the racket finish.':
+    bh?'Watch the lead shoulder as the front foot lands. When does the player start to open up?':'Watch the outside leg load. Does the body drive through the shot or just rotate in place?';
+  el('notes').value=entry.notes;mark();show(22);
+  el('status').textContent='Loading frames…';
+  try{
+    await Promise.all([c.name,'u'+base,'u'+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
+    if(id!==version)return;
+    ready=true;show(frame);el('status').textContent='';play(true);
+  }catch{if(id===version)el('status').textContent='Missing frames. Rebuild the review from the source videos.'}
+}
+function tick(now){
+  if(running&&ready){
+    const interval=1000/30/Number(el('speed').value),n=Math.floor((now-last)/interval);
+    if(n>0){show((frame+n)%60);last+=n*interval}
+  }
+  requestAnimationFrame(tick);
+}
+el('shot').onchange=el('feed').onchange=load;
+for(const [id,dir] of [['prev',-1],['next',1]])el(id).onclick=()=>{el('shot').selectedIndex=(el('shot').selectedIndex+dir+clips.length)%clips.length;load()};
+el('play').onclick=()=>play(!running);
+el('seek').oninput=e=>step(+e.target.value);
+el('back').onclick=()=>step(frame-1);el('forward').onclick=()=>step(frame+1);
+el('impact').onclick=()=>step(30);
+for(const [id,d] of [['earlier',-1],['later',1]])el(id).onclick=()=>{entry.shift=Math.max(-12,Math.min(12,entry.shift+d));step(frame);store()};
+votes.forEach(b=>b.onclick=()=>{entry.choice=b.dataset.pick;store()});
+el('notes').oninput=e=>{entry.notes=e.target.value;store()};
+el('save').onclick=()=>{
+  const a=document.createElement('a');a.download='baseline-feedback.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+document.onkeydown=e=>{
+  if(['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName))return;
+  if(e.key===' ')play(!running);
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(frame+(e.key==='ArrowLeft'?-1:1));
+  else return;
+  e.preventDefault();
+};
+load();requestAnimationFrame(tick);
+</script></html>

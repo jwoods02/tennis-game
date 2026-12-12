@@ -38,13 +38,22 @@ void Practice::Footwork()
 {
     const double Speed=Velocity.Size2D();
     const double Run=FMath::SmoothStep(170.,420.,Speed);
+    const double Settle=FMath::SmoothStep(0.,.36,Load)*(1-FMath::SmoothStep(65.,160.,Speed))*StepIn;
+    const bool Setting=Settle>.1 && Speed<160;
+    if (Setting && Swing<Duration+.1 && Speed<18 &&
+        Feet[0].Progress>=1 && Feet[1].Progress>=1) return;
     const bool Plant=Movement==Gait::Plant;
-    const double Interval=Movement==Gait::Adjust ? .125 : .17-.065*Run;
+    const double Interval=Setting ? .115 : Movement==Gait::Adjust ? .125 : .17-.065*Run;
     const double Heading=FMath::Clamp(Velocity.Y/420.,-1.,1.)*72*Run;
+    const double Follow=Setting && !Holding && Speed<18 ?
+        FMath::SmoothStep(.08,.27,Swing-Duration)*Settle : 0.;
     auto Goal=[&](int Index,double Lead)
     {
         const double S=Index ? 1. : -1.;
-        const FVector Stance=FVector(-S*(4+Side*Load*13),S*(30+Load*3-Run*19+(Plant ? 4 : 0)),0)
+        const double Stagger=FMath::Lerp(4.+Side*Load*13,Side>0 ? 25. : -33.,Settle);
+        const double Width=FMath::Lerp(30+Load*3-Run*19+(Plant ? 4 : 0),Side>0 ? 27. : 19.,Settle);
+        const double StepThrough=Index==int(Side>0) ? 39*Follow : 0;
+        const FVector Stance=FVector(-S*Stagger+StepThrough,S*Width,0)
             .RotateAngleAxis(Heading,FVector::UpVector);
         return Player+Stance+Velocity*Lead;
     };
@@ -52,9 +61,10 @@ void Practice::Footwork()
     {
         const double Left=FVector::Dist2D(Feet[0].At,Goal(0,Interval*.65));
         const double Right=FVector::Dist2D(Feet[1].At,Goal(1,Interval*.65));
-        if (FMath::Max(Left,Right)<9) return;
+        if (FMath::Max(Left,Right)<(Setting ? 5 : 9)) return;
         int Index=FMath::Abs(Left-Right)<5 ? NextFoot : int(Right>Left);
-        if (Movement==Gait::Shuffle && FMath::Abs(Velocity.Y)>100)
+        if (Setting && FMath::Min(Left,Right)>8) Index=int(Side>0);
+        else if (Movement==Gait::Shuffle && FMath::Abs(Velocity.Y)>100)
         {
             const double Spread=Feet[1].At.Y-Feet[0].At.Y;
             if (Spread<50) Index=int(Velocity.Y>0);
@@ -75,11 +85,13 @@ void Practice::Footwork()
     if (F.Progress<.8)
     {
         F.End=Goal(Index,Interval*(1.48-F.Progress));
-        F.EndYaw=Heading+(Index ? 12 : -12)+Side*Load*17;
+        const bool Rear=Index==int(Side>0);
+        F.EndYaw=Heading*.6+(Index ? 12 : -12)+Side*Settle*(Rear ? 45 : 23)*(1-Follow);
     }
     F.At=FMath::Lerp(F.Start,F.End,Blend);
     F.At=Player+(F.At-Player).GetClampedToMaxSize2D(46.);
-    F.At.Z=F.Progress>=1 ? 0 : (3+Run*12)*FMath::Square(FMath::Sin(PI*F.Progress));
+    if (Setting) Movement=Gait::Adjust;
+    F.At.Z=F.Progress>=1 ? 0 : (Setting ? 6 : 4+Run*11)*FMath::Square(FMath::Sin(PI*F.Progress));
     F.Yaw=FMath::Lerp(F.StartYaw,F.EndYaw,Blend);
 }
 }

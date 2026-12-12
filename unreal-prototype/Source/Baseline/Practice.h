@@ -66,6 +66,7 @@ struct Practice
     FVector Setup{}, Carry{}, PreviousStick{};
     double Balance=1, ImpactBalance=1, SpeedAtHit=0, ContactHeight=0;
     bool IgnoreStick=false, Chase=false;
+    double StepIn=1;
     FVector Player{-1250,0,0}, Velocity{}, Aim{}, Contact{-1200,100,100}, Landing{};
     Foot Feet[2] = {Foot(-33), Foot(33)};
     int NextFoot = 1;

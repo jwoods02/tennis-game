@@ -19,6 +19,23 @@ For a wide ball, start running before holding A. Your player can carry that run 
 
 Run `./unreal-prototype/launch.command check` for the physics and movement checks and a scripted two-ball drill. The check saves frames and `Check.log` in `unreal-prototype/Saved/`. Use `controller` for the input test or `editor` to open the project with Unreal MCP on local port 18759.
 
+## Compare strokes at court level
+
+Open `unreal-prototype/Saved/Technique/index.html` after building the review. The reference and both Unreal takes share a two-second loop. Press Space to pause, then use the arrow keys to step through contact. Choose A, B or Neither and export the feedback before changing browsers. The reference timing is approximate. The one-handed examples are for comparing footwork, not matching the two-handed swing.
+
+To rebuild with Unreal 5.9, FFmpeg and uv:
+
+```sh
+cd unreal-prototype
+./launch.command technique
+uv run --with pillow Scripts/technique.py
+open Saved/Technique/index.html
+```
+
+The script expects `Djokovic Technique.mp4` and `Federer Technique.mp4` in Downloads or the repo root. Pass a folder as the first argument to use another location. The original recordings, frame sheets and feedback stay local. The selected times are specific to these edits of the recordings.
+
+Each wing has two simulated feeds, standard and low slice. The two variations change stance, hip travel and shoulder timing together. They aren't separate motion captures, and a preference doesn't tell us which individual change helped. `Saved/Technique/capture.log` records the simulated hip position, shoulder turn, foot heights, racket gap and pace. Hip motion is a visual cue, not a measurement of foot pressure.
+
 ## Play the web reference
 
 Use Node 24 or newer and pnpm. From the repository root:

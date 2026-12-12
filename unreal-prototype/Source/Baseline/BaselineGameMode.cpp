@@ -47,6 +47,7 @@ void ABaselineGameMode::BeginPlay()
     if (!bDrill) return;
     SetActorHiddenInGame(false);
     bCheck = FParse::Param(FCommandLine::Get(),TEXT("BaselineCheck"));
+    if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
     if (bCheck)
     {
         const bool Valid=Tennis::CheckPractice();
@@ -66,6 +67,8 @@ void ABaselineGameMode::BeginPlay()
         break;
     }
     Tennis::MakeBall(*BallMesh);
+    BallMesh->SetRenderInMainPass(false);
+    BallMesh->SetRenderInDepthPass(false);
     BallMesh->SetVisibility(false);
     UE_LOG(LogTemp,Display,TEXT("Baseline: practice camera %s"),*GetNameSafe(CourtCamera));
 }
@@ -101,6 +104,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!bDrill || !PC) return;
+    if (ReviewFrame>=0)
+    {
+        CaptureTechnique();
+        return;
+    }
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P)) bFrozen=!bFrozen;
     if (bFrozen)
@@ -172,6 +180,44 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         CourtCamera->SetActorLocation(FVector(-2380,Game.Player.Y*.38,825));
         CourtCamera->SetActorRotation(FRotator(-24.9,-Game.Player.Y*.005,0));
     }
+}
+
+void ABaselineGameMode::CaptureTechnique()
+{
+    constexpr int Frames=60;
+    const int Clip=ReviewFrame/Frames, Frame=ReviewFrame%Frames;
+    if (Clip>=8)
+    {
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Frame)
+    {
+        Game=Tennis::Practice{};
+        Game.StepIn=Clip%2 ? 1 : .42;
+        Game.Settings={{1+(Clip/2)%2,0,Clip>=4 ? 2 : 0,0,0,0,0,0}};
+        Game.Feed();
+        CourtCamera->SetActorLocation(FVector(-1810,0,146));
+        CourtCamera->SetActorRotation(FRotator(-5,0,0));
+        CourtCamera->GetCameraComponent()->SetFieldOfView(48);
+    }
+    const int Steps=Frame ? 8 : Game.HitFrame-240;
+    for (int i=0;i<Steps;++i)
+    {
+        if (Game.State==Tennis::Phase::Incoming && Game.Frame==Game.HitFrame-192) Game.Press();
+        if (Game.Holding && Game.ReleaseIn<=0) Game.Release();
+        Game.Tick(FVector::ZeroVector);
+    }
+    const Tennis::Pose Body(Game);
+    Tennis::DrawPlayer(*AthleteMesh,Game,Body);
+    BallMesh->SetVisibility(true);
+    BallMesh->SetWorldLocation(Game.B.P);
+    UE_LOG(LogTemp,Display,TEXT("Technique %d %d: hip %.1f %.1f %.1f turn %.1f feet %.1f %.1f gap %.1f pace %.1f"),
+        Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,
+        FVector::Dist(Body.Racket,Game.B.P),Game.Pace);
+    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
+        FString::Printf(TEXT("Technique/u%d-%02d.png"),Clip,Frame)),true,false);
+    ++ReviewFrame;
 }
 
 void ABaselineGameMode::CheckFrame()
@@ -256,6 +302,19 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     const auto& G = Mode.Game;
     const float W=Canvas->ClipX, H=Canvas->ClipY, S=FMath::Min(W/1280,H/720);
     const FLinearColor Ink(.006,.023,.034,.88), Lime(.73,1,.05), Paper(.95,.98,1);
+    const bool Review=FParse::Param(FCommandLine::Get(),TEXT("Technique"));
+    const bool Incoming=G.State==Tennis::Phase::Incoming;
+    if (Incoming || G.State==Tennis::Phase::Outgoing || (G.Landed && G.B.P.X<1820))
+    {
+        const FVector P=Project(G.B.P);
+        const int Radius=FMath::Max(3,FMath::RoundToInt(4*S));
+        for (int Row=-Radius;Row<=Radius;++Row)
+        {
+            const float Half=FMath::Sqrt(FMath::Square(Radius+.25f)-Row*Row);
+            DrawRect(Lime,P.X-Half,P.Y+Row,2*Half,1);
+        }
+    }
+    if (Review) return;
     const FString Title = G.Automatic ? FString::Printf(TEXT("%s     %d / %d in     |     X   Stop feeds"),
             G.Side>0 ? TEXT("FOREHAND") : TEXT("BACKHAND"),G.In,G.Attempts) :
         TEXT("FREE PRACTICE     |     X   Start feeds");
@@ -308,7 +367,7 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
             }
         }
     }
-    if (G.Holding || G.Landed)
+    if (G.Holding || (G.Landed && G.ResultTime>.14))
     {
         const FVector P=Project(G.Landed ? G.Landing : G.Target());
         const FLinearColor Marker=G.Landed && G.Feedback==TEXT("Out") ? FLinearColor(1,.24,.08) : Lime;
@@ -318,14 +377,6 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
             DrawLine(P.X+17*S*FMath::Cos(T),P.Y+6*S*FMath::Sin(T),
                 P.X+17*S*FMath::Cos(U),P.Y+6*S*FMath::Sin(U),Marker,2*S);
         }
-    }
-    const bool Incoming=G.State==Tennis::Phase::Incoming;
-    if (Incoming || G.State==Tennis::Phase::Outgoing)
-    {
-        const FVector P=Project(G.B.P);
-        const float Radius=FMath::Clamp(4200./(G.B.P.X+2380),3.,6.)*S;
-        for (int i=0;i<12;++i)
-            DrawLine(P.X,P.Y,P.X+Radius*FMath::Cos(i*PI/6),P.Y+Radius*FMath::Sin(i*PI/6),Lime,1.8*S);
     }
     const float X=W*.5f, Y=H-46*S;
     FString Label = TEXT("Left stick   Move     /     Hold A   Aim     /     Release   Swing");

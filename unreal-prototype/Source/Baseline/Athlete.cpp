@@ -114,14 +114,22 @@ Pose::Pose(const Practice& G)
     const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
     const double Running = G.Velocity.Size2D()/545;
     const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
-    const double Weight = Prep*.74 - (Drive*.2+Finish*.88)*Active*(.25+.75*Power);
+    const double Coil=Ease(0,.68,G.Load);
+    const double Transfer=Ease(-G.Duration*.85,.115,T);
+    const double Weight=Coil*(1-2*Transfer)*(1-Recover)*(1-Running)*G.StepIn;
+    const int Rear=Wing>0 ? 1 : 0;
+    const V Base=G.Feet[Rear].At-G.Feet[1-Rear].At;
+    const V Shift=V(Base.X,Base.Y,0)*(.23*Weight);
     const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
-    const double RunTurn = G.Velocity.Y*.115;
-    Hips = RunTurn+Wing*(38*Prep - Active*(18*Drive+41*Finish)*(.3+.7*Power));
-    Turn = RunTurn*.52+Wing*(88*Prep - Active*(6*Drive+72*Finish)*(.25+.75*Power));
+    const double RunTurn = G.Velocity.Y*.085*Ease(300,510,G.Velocity.Size2D())*(1-Coil);
+    Hips = RunTurn+Wing*((Wing<0 ? 65 : 45)*Coil*(1-Ease(-G.Duration,.04,T))
+        - Active*(10*Drive+41*Finish)*(.3+.7*Power));
+    const double Unwind=Ease(-G.Duration*.87,(Wing<0 ? .137 : .063)*G.StepIn,T);
+    Turn = RunTurn*.52+Wing*((Wing<0 ? 112 : 96)*Coil*(1-Unwind)
+        - Active*72*Finish*(.25+.75*Power));
     Look = Wing*(10*Prep-Active*16*Finish);
-    Hip = G.Player+V(2+Active*Finish*7*Power,Wing*Weight*10,
-        90-Prep*7+StepUp*.26-Running*8-12*Low-4*(1-G.Balance))+Breath;
+    Hip = G.Player+Shift+V(2+Drive*7*Power,0,
+        90-Prep*13-StepUp*.24-Running*7-12*Low-4*(1-G.Balance))+Breath;
     for (int i=0;i<2;++i)
     {
         Ankles[i] = G.Feet[i].At+Up*8;
@@ -143,7 +151,7 @@ Pose::Pose(const Practice& G)
     }
     const V Ready = Chest+V(36,22,-21);
     const double Drop = Ease(-G.Duration,-.02,T);
-    const V Back = Chest+V(Wing>0 ? -61 : -16,Wing*38,Slice ? 7 : -3-25*Drop);
+    const V Back = Chest+V(Wing>0 ? -61 : -34,Wing*38,Slice ? 7 : -3-25*Drop);
     const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),V(12,-37*Wing,Slice ? -24 : 8),Power);
     const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
     const V BackAxis = V(-.75,.53*Wing,Slice ? .85 : .98-1.45*Drop).GetSafeNormal();
