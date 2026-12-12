@@ -16,8 +16,9 @@ struct Pose
 {
     FVector Hip, Chest, Head, Hands[2], Knees[2], Elbows[2], Shoulders[2], Ankles[2];
     FVector Racket, Axis, Face;
-    double Turn, Hips, Look;
+    double Turn, Hips, Look, SupportGrip, Brace;
     explicit Pose(const Practice& Game,double Ahead=0);
+    void TransferWeight(const Practice& Game);
 };
 
 void DrawPlayer(UProceduralMeshComponent& Mesh, const Practice& Game, const Pose& Body, bool RacketOnly=false);

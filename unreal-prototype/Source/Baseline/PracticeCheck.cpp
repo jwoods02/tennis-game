@@ -11,17 +11,54 @@ bool CheckBackhandGrip()
         Practice G;
         G.Settings={{2,0,0,0,0,0,0,0}};
         G.Feed();
+        bool Joined=false,Released=false;
+        double LastGrip=0;
         for (int i=0;i<700;++i)
         {
             if (G.Frame==G.HitFrame-37-Hold && G.State==Phase::Incoming) G.Press();
             if (G.Holding && G.ReleaseIn<=0) G.Release();
             G.Tick(FVector::ZeroVector);
             const Pose P(G);
-            if (G.Side!=-1 || !P.Hands[0].Equals(P.Hands[1]+P.Axis*8,.01)) return false;
+            const double Gap=FVector::Dist(P.Hands[0],P.Hands[1]+P.Axis*8);
+            if (G.Side!=-1 || (i==0 && Gap<20) || FMath::Abs(P.SupportGrip-LastGrip)>.1)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Grip transition at %d: %.3f to %.3f gap %.2f"),i,LastGrip,P.SupportGrip,Gap);
+                return false;
+            }
+            if ((P.SupportGrip==1 || (i+1==G.HitFrame && G.State==Phase::Outgoing)) && Gap>.01)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Grip separation at %d: %.2f"),i,Gap);
+                return false;
+            }
+            Joined|=P.SupportGrip==1 && G.Frame<G.HitFrame;
+            Released|=Joined && G.State!=Phase::Incoming && Gap>20;
+            LastGrip=P.SupportGrip;
             for (int Arm=0;Arm<2;++Arm)
-                if (FVector::Dist(P.Shoulders[Arm],P.Hands[Arm])>70.01) return false;
+                if (FVector::Dist(P.Shoulders[Arm],P.Hands[Arm])>70.01)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Grip reach at %d arm %d: %.2f"),i,Arm,FVector::Dist(P.Shoulders[Arm],P.Hands[Arm]));
+                    return false;
+                }
         }
-        if (!G.Pace) return false;
+        UE_LOG(LogTemp,Display,TEXT("Grip hold %d pace %.1f joined %d released %d"),Hold,G.Pace,Joined,Released);
+        if (!G.Pace || !Joined || !Released) return false;
+    }
+    return true;
+}
+
+bool CheckFinish()
+{
+    for (int Wing : {-1,1})
+    {
+        Practice G;
+        G.Side=Wing;
+        G.Load=G.Charge=1;
+        G.Swing=G.Duration+.29;
+        const Pose Drive(G);
+        if (Drive.Hands[1].Z<=Drive.Chest.Z || (Drive.Hands[1].Y-Drive.Chest.Y)*Wing>=0) return false;
+        G.Return=Stroke::Slice;
+        const Pose Slice(G);
+        if (Slice.Hands[1].Z>=Slice.Chest.Z || Slice.SupportGrip!=0) return false;
     }
     return true;
 }
@@ -34,12 +71,18 @@ bool CheckPreparation()
     const int ContactFrame=G.HitFrame;
     while (G.Frame<ContactFrame-111) G.Tick(FVector::ZeroVector);
     const Pose Before(G);
+    UE_LOG(LogTemp,Display,TEXT("Preparation: turn %.1f racket X %.1f"),Before.Turn,Before.Racket.X-G.Player.X);
     if (G.Charge!=0 || Before.Turn>-55 || Before.Racket.X>G.Player.X) return false;
     G.Press();
     while (G.ReleaseIn>0) G.Tick(FVector::ZeroVector);
     const Pose Loaded(G);
     G.Release();
-    if (FVector::Dist(Loaded.Racket,Pose(G).Racket)>1) return false;
+    const double Jump=FVector::Dist(Loaded.Racket,Pose(G).Racket);
+    if (Jump>1)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Racket jump at release %.2f cm"),Jump);
+        return false;
+    }
     while (G.Frame<ContactFrame && G.State==Phase::Incoming) G.Tick(FVector::ZeroVector);
     const Pose Impact(G);
     for (int i=0;i<36;++i) G.Tick(FVector::ZeroVector);
@@ -179,7 +222,7 @@ bool CheckRun()
 
 bool CheckPractice()
 {
-    const bool GripOK=CheckBackhandGrip() && CheckPreparation();
+    const bool GripOK=CheckBackhandGrip() && CheckPreparation() && CheckFinish();
     UE_LOG(LogTemp,Display,TEXT("Backhand grip: %d"),GripOK);
     const bool FlightOK=CheckFlight() && GripOK;
     const bool MovingOK=CheckRunningContact();

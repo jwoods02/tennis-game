@@ -53,6 +53,7 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
         Prior.LastFace=Body.Face;
         Prior.LastAxis=Body.Axis;
     }
+    Body.TransferWeight(State);
     DrawAthlete(Body,Far);
     Prior.Valid=true;
 }
@@ -86,11 +87,12 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame,bool Far,double Bl
     const FVector Across=FRotator(0,P.Turn+90,0).Vector();
     const FVector RightTarget=P.Hip+J[10];
     const FVector Both=P.Hip+(J[10]+J[4])*.5-P.Axis*4;
-    const FVector Delta=((Backhand ? Both : RightTarget)-P.Hands[1]).GetClampedToMaxSize(48.)*(Trust*Free*(bHybrid ? .48 : .75));
+    const double ArmTrust=Trust*(1-P.Brace);
+    const FVector Delta=((Backhand ? Both : RightTarget)-P.Hands[1]).GetClampedToMaxSize(48.)*(ArmTrust*Free*(bHybrid ? .48 : .75));
     P.Hands[1]+=Delta;
     P.Racket+=Delta;
-    if ((Backhand && (!bRally || State.Return!=Tennis::Stroke::Slice)) || FVector::Dist(P.Hands[0],P.Hands[1]-Delta+P.Axis*8)<1.) P.Hands[0]+=Delta;
-    else P.Hands[0]=FMath::Lerp(P.Hands[0],P.Hip+J[4],Trust*.72);
+    const double FreeArm=Backhand ? 0. : Trust*.72;
+    P.Hands[0]=FMath::Lerp(P.Hands[0],P.Hip+J[4],FreeArm)+Delta*P.SupportGrip;
     for (int i=0;i<2;++i)
     {
         const int Base=1+6*i;
@@ -98,7 +100,7 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame,bool Far,double Bl
         P.Shoulders[i].Z+=Trust*FMath::Clamp(J[Base+1].Z-J[0].Z,-7.,7.);
         const FVector Reach=P.Hands[i]-P.Shoulders[i];
         P.Shoulders[i]+=Reach.GetSafeNormal()*FMath::Clamp(Reach.Size()-54.,0.,4.)*(1-Free);
-        P.Elbows[i]=FMath::Lerp(P.Elbows[i],P.Hip+J[Base+2],Trust*(bHybrid ? .42 : .68));
+        P.Elbows[i]=FMath::Lerp(P.Elbows[i],P.Hip+J[Base+2],ArmTrust*(bHybrid ? .42 : .68));
         if (bHybrid) continue;
         P.Knees[i]=FMath::Lerp(P.Knees[i],P.Hip+J[Base+4],Trust*.74);
         // A planted foot belongs to the simulation; only steer airborne feet.

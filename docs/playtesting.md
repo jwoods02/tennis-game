@@ -4,7 +4,13 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 ## Unreal rally checkpoint
 
-Use `7e5e3bd` as the Mac reference for the next athlete comparison. Run `./unreal-prototype/launch.command rally 1080p`, select Club and press X. Use the editor build, not the older packaged app. For the same upper-body movement, keep the four local [motion tracks](../README.md#test-motion-from-video) available.
+Run `./unreal-prototype/launch.command rally 1080p`, select Club and press X. Use the editor build, not the older packaged app. For the same upper-body movement, keep the four local [motion tracks](../README.md#test-motion-from-video) available.
+
+### Native animation after `0a640c8`
+
+James preferred the [native animation](animation.md#unreal-rally) in the 1080p rally. Keep the one-handed ready stance, the left hand joining on the backhand, the closed racket face during the drop and the firmer wrist through contact. Check the trailing step and the finish from behind, especially after a wide sprint.
+
+Power is still hard to read in the legs. Compare a controlled topspin angle with a fully loaded drive off the same feed. Also try a centre feed without moving the stick. With time to prepare, the player should make room for a forehand rather than let the ball pass through their body. These are goals for the next playtest, not behaviours verified here.
 
 ### Movement review after `98f9afc`
 

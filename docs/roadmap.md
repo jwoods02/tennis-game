@@ -4,7 +4,7 @@ Keep [the web prototype](../web-prototype/) playable while we compare engines. T
 
 ## Now: put one human athlete in the rally
 
-The [Unreal 5.9 Mac checkpoint](playtesting.md#unreal-rally-checkpoint) at `7e5e3bd` combines the rally feel James liked at `90acc05` with the revised ball, racket and camera. Keep the 1080p rally playable alongside the ball machine and the web prototype. The editor uses two skeletal mannequins. The packaged app is older and does not include them.
+The [Unreal 5.9 Mac checkpoint](playtesting.md#unreal-rally-checkpoint) at `0a640c8` is the reference for movement, weight transfer and preparation. Keep the 1080p rally playable alongside the ball machine and the web prototype. The editor uses two skeletal mannequins. The packaged app is older and does not include them.
 
 1. Fit one original human athlete to the playable rig before making a second. Check proportions, hand placement and clothing during a low backhand and a running forehand. Keep a mannequin toggle for comparison. Confirm we can package the assets and have rights to ship the motion sources.
 2. Bring over approaches, volleys and overheads from the web reference. Test the CPU's passing shots, defensive lobs and recovery alongside the human controls. Add serves and returns once points work from both the baseline and net.
@@ -19,7 +19,7 @@ The [movement review](playtesting.md#movement-review-after-98f9afc) fixed the bo
 2. **A timed shot cannot miss.** From a set position, all 1,296 returns released inside the green window landed in, at any aim, charge or stroke. No shot went out in the scripted Club points either. Aiming at the line carries no risk, so placement is not yet a decision.
 3. **Competitive is out of reach.** The scripted player lost 152 of 180 points to balls it could not reach. Check the CPU's width and pace against the 1.18 s a shot allows before blaming movement.
 4. **The ball is drawn on the HUD.** Read from the code, not tested: it can't be hidden by a player or the net, casts no real shadow and can't blur. Draw it in the scene before judging contact on a human athlete.
-5. **The skeleton is posed bone by bone.** Also read from the code: `UPoseableMeshComponent` skips the animation blueprint, so a realistic human's twist and corrective bones would not move. Bone names are looked up by string each frame and a missing bone would crash. Feed the solved pose through an animation node before fitting the first human.
+5. **The [native animation instance](animation.md#unreal-rally) still targets the mannequin.** Verify retargeting and corrective bones on one athlete before building a library of clips.
 6. **The packaged app falls back to the procedural player.** The mannequin loads from an editor-only engine plugin and the motion tracks from `Saved/`. Neither ships.
 
 ## Decide before porting

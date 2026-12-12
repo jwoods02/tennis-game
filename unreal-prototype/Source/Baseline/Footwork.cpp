@@ -88,13 +88,13 @@ void Practice::Footwork()
     const double Settle=FMath::SmoothStep(0.,.46,Load)*(1-FMath::SmoothStep(65.,160.,Speed));
     const bool Setting=Settle>.1 && Speed<160;
     const bool Down[]={Feet[0].Progress>=1,Feet[1].Progress>=1};
-    if (Setting && Swing<Duration+.1 && Speed<18 && Down[0] && Down[1]) return;
+    if (Setting && Swing<Duration+.13 && Speed<18 && Down[0] && Down[1]) return;
     const bool Plant=Movement==Gait::Plant;
     const double Interval=Setting ? .115 : Movement==Gait::Adjust || Plant ? .15 : .19+.07*Run;
     const double Stride=FMath::Lerp(34.,FootStride,Run);
     const double Heading=FMath::Clamp(Velocity.Y/420.,-1.,1.)*72*Run;
     const double Follow=Setting && !Holding && Speed<18 ?
-        FMath::SmoothStep(.01,.21,Swing-Duration)*Settle : 0.;
+        FMath::SmoothStep(.075,.24,Swing-Duration)*Settle : 0.;
     const bool MovingLoad=Holding && Chase && Speed>105 && Speed<310;
     const double Gather=MovingLoad ? FMath::SmoothStep(55.,115.,FVector::Dist2D(Setup,Player)) : 0;
     const double Trail=State==Phase::Outgoing ? FMath::Abs(RunOut)*
@@ -104,7 +104,7 @@ void Practice::Footwork()
         const double S=Index ? 1. : -1.;
         const double Stagger=FMath::Lerp(4.+Side*Load*13,Side>0 ? 21. : -28.,Settle);
         const double Width=FMath::Lerp(30+Load*3-Run*19+(Plant ? 4 : 0),Side>0 ? 27. : 20.,Settle)-Gather*12*StepIn;
-        const double StepThrough=Index==int(Side>0) ? 36*Follow : 0;
+        const double StepThrough=Index==int(Side>0) ? (18+22*Charge)*Follow : 0;
         const double Pass=S*RunOut<0 ? Trail : 0.;
         const FVector Stance=FVector(-S*Stagger+StepThrough+Pass*16,S*(Width-Pass*32),0)
             .RotateAngleAxis(Heading,FVector::UpVector);
@@ -116,6 +116,7 @@ void Practice::Footwork()
         F.Start=F.At;
         F.StartYaw=F.Yaw;
         F.Progress=0;
+        F.SwingSeconds=Interval;
         NextFoot=1-Index;
     };
     if (Down[0] && Down[1])
@@ -136,22 +137,32 @@ void Practice::Footwork()
     else for (int Index=0;Index<2;++Index)
     {
         // The body never waits for a foot. A support foot left behind pushes off into flight.
-        if (Down[Index] && FVector::DistSquared2D(Feet[Index].At,Player)>FMath::Square(FootReach)) Lift(Index);
+        if (Down[Index] && FVector::DistSquared2D(Feet[Index].At,Player)>FMath::Square(FootReach))
+        {
+            if (Speed<160) Feet[1-Index].Progress=1.-Step/Feet[1-Index].SwingSeconds;
+            Lift(Index);
+        }
     }
     for (int Index=0;Index<2;++Index)
     {
         Foot& F=Feet[Index];
         if (F.Progress>=1) continue;
-        F.Progress=FMath::Min(1.,F.Progress+Step/Interval);
+        F.Progress=FMath::Min(1.,F.Progress+Step/F.SwingSeconds);
         const double Blend=FMath::SmoothStep(0.,1.,F.Progress);
         if (F.Progress<.8)
         {
-            F.End=Goal(Index,Interval*(1.48-F.Progress));
+            const FVector Target=Goal(Index,F.SwingSeconds*(1.48-F.Progress));
+            const double Retarget=(110.+Speed)*Step;
+            F.End=F.Progress<.05 ? Target : F.End+((Target-F.End)*.22).GetClampedToMaxSize(Retarget);
             const bool Rear=Index==int(Side>0);
-            F.EndYaw=Heading*.6+(Index ? 12 : -12)+Side*Settle*(Rear ? 45 : 23)*(1-Follow);
+            const double Yaw=Heading*.6+(Index ? 12 : -12)+Side*Settle*(Rear ? 45 : 23)*(1-Follow);
+            F.EndYaw=F.Progress<.05 ? Yaw : F.EndYaw+FMath::Clamp(Yaw-F.EndYaw,-2.,2.);
         }
         F.At=FMath::Lerp(F.Start,F.End,Blend);
-        F.At=Player+(F.At-Player).GetClampedToMaxSize2D(Stride);
+        // A plant can be longer than the next stride. Don't snap the heel inward at lift-off.
+        const double LiftReach=FMath::Min(FootReach,FVector::Dist2D(F.Start,Player));
+        const double Reach=FMath::Lerp(FMath::Max(Stride,LiftReach),Stride,FMath::SmoothStep(.12,.7,F.Progress));
+        F.At=Player+(F.At-Player).GetClampedToMaxSize2D(Reach);
         F.At.Z=F.Progress>=1 ? 0 : (Setting ? 6 : 4+Run*11)*FMath::Square(FMath::Sin(PI*F.Progress));
         F.Yaw=FMath::Lerp(F.StartYaw,F.EndYaw,Blend);
     }

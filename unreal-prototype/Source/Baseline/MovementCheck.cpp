@@ -42,7 +42,12 @@ bool CheckBodyLeadsFeet()
             const FVector Expected=Body+G.Velocity*Step;
             if (InsideCourt(G.Player) && !G.Player.Equals(Expected,1.e-6)) return false;
             const bool Airborne=G.Feet[0].Progress<1 && G.Feet[1].Progress<1;
-            if (Airborne && G.Velocity.Size2D()<100 && G.Effort.Size2D()<600) return false;
+            if (Airborne && G.Velocity.Size2D()<100 && G.Effort.Size2D()<600)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Slow flight tick %d rally %d speed %.1f effort %.1f steps %.3f %.3f"),
+                    i,Rally,G.Velocity.Size2D(),G.Effort.Size2D(),G.Feet[0].Progress,G.Feet[1].Progress);
+                return false;
+            }
             const Pose Body3D(G);
             for (int Leg=0;Leg<2;++Leg)
             {
@@ -190,6 +195,37 @@ bool CheckArrival()
     return true;
 }
 
+bool CheckTransfer()
+{
+    for (int Wing : {-1,1})
+    {
+        Practice G=Runner(true);
+        G.Side=Wing;
+        G.State=Phase::Incoming;
+        G.Load=G.Charge=1;
+        G.Holding=true;
+        G.Contact=G.Player+FVector(50,Wing*90.,100);
+        for (int i=0;i<96;++i) G.Footwork();
+        const auto Rear=G.Feet[int(Wing>0)].At;
+        const auto Front=G.Feet[int(Wing<0)].At;
+        const double Loaded=Wing*(Pose(G).Hip.Y-G.Player.Y);
+        G.Holding=false;
+        G.Committed=true;
+        G.Swing=0;
+        for (;G.Swing<G.Duration+.12;G.Swing+=Step)
+        {
+            G.Footwork();
+            if (!Rear.Equals(G.Feet[int(Wing>0)].At) || !Front.Equals(G.Feet[int(Wing<0)].At)) return false;
+        }
+        const double Through=Wing*(Pose(G).Hip.Y-G.Player.Y);
+        for (;G.Swing<G.Duration+.27;G.Swing+=Step) G.Footwork();
+        const double Follow=G.Feet[int(Wing>0)].At.X-Rear.X;
+        UE_LOG(LogTemp,Display,TEXT("Transfer wing %d: loaded %.1f through %.1f step %.1f cm"),Wing,Loaded,Through,Follow);
+        if (Loaded<5 || Through>-4 || Follow<20 || !Front.Equals(G.Feet[int(Wing<0)].At)) return false;
+    }
+    return true;
+}
+
 bool CheckPreparation()
 {
     Practice Waiting=Runner(true);
@@ -273,6 +309,6 @@ bool CheckMovement()
         Feet,First,Coverage,Cadence,Arrival,PushOff,Weight);
     const bool Preparation=CheckPreparation();
     UE_LOG(LogTemp,Display,TEXT("Movement preparation: %d"),Preparation);
-    return Feet && First && Coverage && Cadence && Arrival && PushOff && Weight && Preparation;
+    return Feet && First && Coverage && Cadence && Arrival && PushOff && Weight && Preparation && CheckTransfer();
 }
 }

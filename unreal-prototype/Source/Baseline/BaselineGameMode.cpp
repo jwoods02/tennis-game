@@ -11,7 +11,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
-#include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -46,9 +46,9 @@ void ABaselineGameMode::BeginPlay()
     SetActorHiddenInGame(false);
     bCheck = FParse::Param(FCommandLine::Get(),TEXT("BaselineCheck"));
     if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
-    if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
+    if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bFixedFrames=(bCheck || bDemo) && !FParse::Param(FCommandLine::Get(),TEXT("RealTime"));
     if (ReviewFrame<0)
     {
@@ -70,12 +70,7 @@ void ABaselineGameMode::BeginPlay()
         FarMesh->RegisterComponent();
         if (Rig)
         {
-            FarRig=NewObject<UPoseableMeshComponent>(this);
-            FarRig->SetupAttachment(RootComponent);
-            FarRig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            FarRig->SetSkinnedAssetAndUpdate(Rig->GetSkinnedAsset());
-            FarRig->SetRelativeRotation(FRotator(0,180,0));
-            FarRig->RegisterComponent();
+            FarRig=CreateAthlete(Rig->GetSkeletalMeshAsset(),true);
         }
         for (int i=0;i<4;++i) LoadTrack(i,Tracks[i]);
         if (bDemo) Match.Start(Game);
@@ -347,6 +342,7 @@ void ABaselineGameMode::CaptureTechnique()
     }
     Tennis::Pose Body(Game);
     if (Capture && Clip%2) ApplyMotion(Body,Frame);
+    if (bHybrid) Body.TransferWeight(Game);
     DrawAthlete(Body);
     UE_LOG(LogTemp,Display,TEXT("Technique %d %d: hip %.1f %.1f %.1f turn %.1f feet %.1f %.1f gap %.1f pace %.1f"),
         Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,

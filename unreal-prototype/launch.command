@@ -4,6 +4,10 @@ cd "${0:A:h}"
 engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 project="$PWD/Baseline.uproject"
 mkdir -p Content Saved
+verify_pose() {
+  grep 'Evaluated athlete far=0' "$1"
+  if grep -m1 -E 'Animation (missed evaluation|mismatch)' "$1"; then exit 1; fi
+}
 case "${1:-play}" in
   rally|rallycheck)
     case "${2:-720p}" in
@@ -34,12 +38,15 @@ esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 if [[ ${1:-play} == rallycheck ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/RallyConsole.log 2>&1
+  verify_pose Saved/rallycheck.log
+  grep 'Evaluated athlete far=1' Saved/rallycheck.log
   grep 'Rally pacing:' Saved/rallycheck.log
   grep 'Rally playback:' Saved/rallycheck.log
   exit
 fi
 if [[ ${1:-play} == hybrid || ${1:-play} == audit ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/Hybrid/console.log 2>&1
+  verify_pose "Saved/Hybrid/$1.log"
   grep 'Rig loaded' "Saved/Hybrid/$1.log"
   grep 'Technique .* 30:' "Saved/Hybrid/$1.log"
   exit
@@ -69,6 +76,7 @@ if [[ ${1:-play} == technique ]]; then
 fi
 if [[ ${1:-play} == check ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/CheckConsole.log 2>&1
+  verify_pose Saved/Check.log
   grep 'Baseline:' Saved/Check.log
   grep 'Practice simulation: passed' Saved/Check.log
   grep 'Rally simulation: passed' Saved/Check.log

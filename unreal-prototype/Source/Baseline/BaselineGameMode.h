@@ -44,8 +44,8 @@ public:
     double Accumulator = 0;
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
-    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Rig;
-    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> FarRig;
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Rig;
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> FarRig;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
     bool bDemo=false;
     FString PlaytestFile;
@@ -57,6 +57,16 @@ private:
     FStrokeHistory History[2];
     void DrawRallyPlayer(bool Far);
     TArray<FTransform> BindPose;
+    struct FLimbBones
+    {
+        int Thigh,Calf,Foot,Clavicle,Upper,Lower,Hand,Thumb,ThumbTip;
+        int Fingers[4][3];
+    };
+    FLimbBones Limbs[2];
+    int PelvisBone,SpineBones[3],HeadBones[2];
+    TArray<FTransform> ExpectedPose[2];
+    int Evaluations[2]{};
+    USkeletalMeshComponent* CreateAthlete(class USkeletalMesh* Mesh,bool Far);
     void InitRig();
     void DrawAthlete(const Tennis::Pose& Body,bool Far=false);
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;

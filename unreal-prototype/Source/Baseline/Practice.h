@@ -58,7 +58,7 @@ struct Ball
 struct Foot
 {
     FVector At, Start, End;
-    double Progress = 1, Yaw, StartYaw = 0, EndYaw = 0;
+    double Progress = 1, Yaw, StartYaw = 0, EndYaw = 0, SwingSeconds=.15;
     explicit Foot(double Y) : At(-1250,Y,0), Start(At), End(At), Yaw(Y>0 ? 12 : -12) {}
 };
 

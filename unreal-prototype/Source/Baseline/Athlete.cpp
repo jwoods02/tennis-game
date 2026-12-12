@@ -121,9 +121,17 @@ Pose::Pose(const Practice& G,double Ahead)
     const double Coil=FMath::Max(Ease(0,.68,G.Load),.62*Read);
     const double UnitTurn=FMath::Max3(Coil,Ease(0,.32,G.Load)*.64,.83*Read);
     const double Transfer=Ease(-G.Duration,.09,T);
-    const double Support=(1-Recover)*(1-Running)*G.StepIn;
+    const double Support=(1-Recover)*(1-Ease(85.,470.,G.Velocity.Size2D()))*G.StepIn*G.Balance;
+    const auto PlantOffset=[&](int Leg)
+    {
+        const auto& Foot=G.Feet[Leg];
+        return FMath::Clamp(Foot.At.Y-G.Player.Y,-33.,33.)*(1-Ease(0.,5.,Foot.At.Z));
+    };
+    const int Outside=int(Wing>0);
+    const double LoadSide=PlantOffset(Outside)*.33*Coil;
+    const double StepAcross=PlantOffset(1-Outside)*(.16+.17*Power);
     const V Shift=V(-8*Coil*(1-Transfer)+11*Power*Transfer,
-        Wing*4*Coil*(1-Transfer),0)*Support;
+        FMath::Lerp(LoadSide,StepAcross,Ease(-G.Duration,.15,T)),0)*Support;
     const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
     const double RunTurn = G.Velocity.Y*.085*Ease(300,510,G.Velocity.Size2D())*(1-Coil);
     Hips = RunTurn+Wing*((Wing<0 ? 65 : 45)*Coil*(1-Ease(-G.Duration,.04,T))
@@ -157,16 +165,21 @@ Pose::Pose(const Practice& G,double Ahead)
     const double Slot=Read*(ReadyToHit ? 1-Ease(0,.32,G.ReleaseIn) : 1.);
     const double Drop = FMath::Max(.58*Slot,Ease(-G.Duration,-.02,T));
     const V Back = Chest+V((Wing>0 ? -61 : -46)+18*Slot,Wing*38,Slice ? 7 : -3-25*Drop);
-    const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),V(12,-37*Wing,Slice ? -24 : 8),Power);
+    const double Full=Ease(.08,.62,Power)*Ease(.2,.78,G.ImpactBalance);
+    const V FinishHand=Slice ? V(38,-28*Wing,-17) : V(9,-24*Wing,21);
+    const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),FinishHand,Full);
     const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
     const V BackAxis = V(-.75,.53*Wing,Slice ? .85 : .98-1.45*Drop).GetSafeNormal();
     const V HitAxis = V(.22,Wing,FMath::Clamp((G.Contact.Z-90)/90,-.7,.57)).GetSafeNormal();
-    const V EndAxis = FMath::Lerp(V(.45,.66*Wing,.6),V(-.82,-.5*Wing,-.05),Power).GetSafeNormal();
+    const V FinishAxis=Slice ? V(.26,-.86*Wing,.33) : V(-.89,-.42*Wing,-.18);
+    const V EndAxis = FMath::Lerp(V(.45,.66*Wing,.6),FinishAxis,Full).GetSafeNormal();
     const V Impact = G.Contact-HitAxis*Racquet::PalmToCenter-Front*BallRadius;
     const double Phase=FMath::Clamp(1+T/G.Duration,0.,1.);
     const double Through = Phase*Phase*(1.65-.65*Phase);
-    V Hand = FMath::Lerp(Ready,Back,Takeback);
-    V Direction = FMath::Lerp(ReadyAxis,BackAxis,Takeback);
+    // Sweep around the torso rather than cutting through it on the way back.
+    const double Arc=4*Takeback*(1-Takeback);
+    V Hand = FMath::Lerp(Ready,Back,Takeback)+V(17,19*Wing,6)*Arc;
+    V Direction = FMath::Lerp(ReadyAxis,BackAxis,Takeback)+V(0,.28*Wing,.36)*Arc;
     if (!ReadyToHit)
     {
         Hand = FMath::Lerp(FMath::Lerp(Hand,Impact,Through),End,Finish);
@@ -180,25 +193,70 @@ Pose::Pose(const Practice& G,double Ahead)
     const bool TwoHands=Wing<0 && !Slice;
     const double Lag=FMath::Sin(PI*Through)*(1-Recover);
     Direction+=V(-.35,0,-.46)*Lag;
+    // Carry the racket through impact on one tangent. Keep the earlier lag and later wrap.
+    Brace=Ease(.26,.77,Phase)*(1-Ease(.035,.135,T));
+    if (Brace>0)
+    {
+        const V Sweep=V::VectorPlaneProject(V(5.2,0,Slice ? -2. : 5.6),HitAxis);
+        const V Firm=(HitAxis+Sweep*T).GetSafeNormal();
+        Direction=FMath::Lerp(Direction.GetSafeNormal(),Firm,Brace);
+    }
     Axis = Direction.GetSafeNormal();
     const V UpperGrip=Axis*8;
-    const double Release=TwoHands ? 0. : Ease(0,.17,Takeback);
+    SupportGrip=TwoHands ? FMath::Max(Ease(.03,.46,Takeback),Ease(0,.55,Phase))*(1-Ease(.21,.49,T)) : 0.;
     for (int i=0;i<3;++i)
     {
         Hand=Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(69.9);
-        if (Release>0) break;
+        if (SupportGrip<=0) break;
         const V Limit=Shoulders[0]-UpperGrip;
-        Hand=Limit+(Hand-Limit).GetClampedToMaxSize(69.9);
+        Hand=FMath::Lerp(Hand,Limit+(Hand-Limit).GetClampedToMaxSize(69.9),SupportGrip);
     }
     Hands[1]=Hand;
-    const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active)+Up*(.64*Prep);
+    const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active)+Up*(Slice ? .64*Prep : 0.);
     Face = V::VectorPlaneProject(NormalHint,Axis).GetSafeNormal();
+    if (!Slice && T<0)
+    {
+        // Lowering the head and closing the string bed are independent rotations.
+        const V Level=(Axis^Up).GetSafeNormal()*Wing;
+        const V Down=V::VectorPlaneProject(-Up,Axis).GetSafeNormal();
+        const double Angle=FMath::DegreesToRadians(Wing>0 ? 42. : 28.);
+        const V Closed=Level*FMath::Cos(Angle)+Down*FMath::Sin(Angle);
+        const double Set=Ease(.08,.56,Takeback)*Ease(.08,.38,Wing*Axis.Y);
+        const double Square=Ease(.18,.96,Through);
+        Face=FMath::Lerp(Face,Closed,Set*(1-Square)).GetSafeNormal();
+    }
+    if (Brace>0)
+    {
+        const V Square=V::VectorPlaneProject(Front,Axis).GetSafeNormal();
+        Face=FMath::Lerp(Face,Square,Brace*.85).GetSafeNormal();
+    }
     Racket = Hands[1]+Axis*Racquet::PalmToCenter;
-    Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
+    Hands[0] = FMath::Lerp(Chest+V(24,-24,-32),Chest+V(48,31*Wing,-7),Prep);
     Hands[0] = FMath::Lerp(Hands[0],Chest+V(22,-37,-26),Active*(Finish+Drive));
-    Hands[0]=FMath::Lerp(Hand+UpperGrip,Hands[0],Release);
+    Hands[0]=FMath::Lerp(Hands[0],Hand+UpperGrip,SupportGrip);
     for (int i=0;i<2;++i)
         Elbows[i] = Joint(Shoulders[i],Hands[i],V(-.8,i?.6:-.6,-1),32,38);
+}
+
+void Pose::TransferWeight(const Practice& G)
+{
+    const double Since=G.Swing-G.Duration;
+    const bool Swinging=Since<=.64;
+    const double Plant=FMath::Clamp(G.Balance,0.,1.)*(1-Ease(120.,520.,G.Velocity.Size2D()));
+    const double Load=Ease(0.,.52,G.Load);
+    const double Push=Swinging ? Ease(-G.Duration,.12,Since) : 0.;
+    const double Through=Push*(1-Ease(.18,.52,Since))*(.4+.6*G.Charge);
+    const double Outside=Load*(1-Push);
+    // The shoulders follow the hips through the shot without moving the contact target.
+    const V Travel=V(5*Through,G.Side*(3*Outside-4*Through),-3*Outside)*Plant;
+    Chest+=Travel;
+    Head+=Travel;
+    for (int i=0;i<2;++i)
+    {
+        const V Tilt=Up*((i ? 1. : -1.)*G.Side*(3*Through-2*Outside)*Plant);
+        Shoulders[i]+=Travel+Tilt;
+        Elbows[i]+=(Travel+Tilt)*.5;
+    }
 }
 
 void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,bool RacketOnly)
