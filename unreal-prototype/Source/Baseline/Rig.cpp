@@ -70,8 +70,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const V Foot=Rest(Id(i ? TEXT("foot_r") : TEXT("foot_l")));
         const V Socket=Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
         const double Length=V::Dist(Rest(Thigh),Knee)+V::Dist(Knee,Foot)-.1;
-        const double Span=V::DistSquared2D(Center+Socket,Game.Feet[i].At);
-        Center.Z=FMath::Min(Center.Z,Game.Feet[i].At.Z+Foot.Z-Socket.Z+
+        const double Span=V::DistSquared2D(Center+Socket,P.Ankles[i]);
+        Center.Z=FMath::Min(Center.Z,P.Ankles[i].Z-8+Foot.Z-Socket.Z+
             FMath::Sqrt(FMath::Max(0.,Length*Length-Span)));
     }
     Place(Pelvis,Center,Hips);
@@ -111,7 +111,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         auto Bone=[&](const TCHAR* Base){ return Id(FName(*(FString(Base)+(i ? TEXT("_r") : TEXT("_l"))))); };
         const int Thigh=Bone(TEXT("thigh")),Foot=Bone(TEXT("foot"));
         const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
-        const V Ankle=Game.Feet[i].At+V::UpVector*Rest(Foot).Z;
+        const V Ankle=P.Ankles[i]+V::UpVector*(Rest(Foot).Z-8);
         Limb(Thigh,Bone(TEXT("calf")),Foot,Hip,Ankle,P.Knees[i],Turn(Game.Feet[i].Yaw));
         const int Clavicle=Bone(TEXT("clavicle")),Upper=Bone(TEXT("upperarm")),Hand=Bone(TEXT("hand"));
         const V Collar=P.Hip+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));

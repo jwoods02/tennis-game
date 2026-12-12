@@ -34,6 +34,8 @@ private:
     double SoundUntil = 0;
     bool bCheck = false;
     int ReviewFrame=-1;
+    TArray<FString> MotionFrames;
+    void ApplyMotion(Tennis::Pose& Body,int Frame);
     void CaptureTechnique();
     int CheckStage = 0;
     TArray<double> SimulationMs, PoseMs, FrameMs;

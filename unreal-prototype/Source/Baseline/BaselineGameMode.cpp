@@ -14,6 +14,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
+#include "Misc/FileHelper.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Baseline, "Baseline");
 
@@ -193,12 +194,14 @@ void ABaselineGameMode::CaptureTechnique()
 {
     constexpr int Frames=60;
     const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("Timing"));
-    const int Clip=Timing ? 2*(ReviewFrame/Frames)+1 : ReviewFrame/Frames, Frame=ReviewFrame%Frames;
+    const bool Capture=FParse::Param(FCommandLine::Get(),TEXT("CapturePose"));
+    const int Take=ReviewFrame/Frames, Frame=ReviewFrame%Frames;
+    const int Clip=Capture ? Take%8 : Timing ? 2*Take+1 : Take;
     struct Example { int Wing,Spin,StartY,MoveTicks,PrepareTicks; };
     constexpr Example Examples[]={
         {2,0,28,0,209}, {2,2,-32,0,182}, {2,0,80,0,111}, {1,0,-180,60,151}
     };
-    if (Clip>=8)
+    if (Capture ? Take>=16 : Clip>=8)
     {
         FPlatformMisc::RequestExit(false);
         return;
@@ -211,7 +214,7 @@ void ABaselineGameMode::CaptureTechnique()
         if (Rig)
         {
             Game.StepIn=1;
-            Rig->SetVisibility(Clip%2!=0);
+            Rig->SetVisibility(Capture || Clip%2!=0);
             AthleteMesh->ClearAllMeshSections();
         }
         Game.Settings={{Example.Wing,0,Example.Spin,0,0,0,0,0}};
@@ -221,6 +224,21 @@ void ABaselineGameMode::CaptureTechnique()
         CourtCamera->SetActorLocation(FVector(-1810,Example.MoveTicks ? -55 : 0,146));
         CourtCamera->SetActorRotation(FRotator(-5,0,0));
         CourtCamera->GetCameraComponent()->SetFieldOfView(48);
+        if (Capture)
+        {
+            const FString File=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Capture/stroke%d.csv"),Clip/2);
+            if (!FFileHelper::LoadFileToStringArray(MotionFrames,*File) || MotionFrames.Num()!=Frames)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Missing or invalid clip %s"),*File);
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            if (Take>=8)
+            {
+                CourtCamera->SetActorLocation(FVector(-1230,Clip/2==3 ? 545 : -545,140));
+                CourtCamera->SetActorRotation(FRotator(-5,Clip/2==3 ? -90 : 90,0));
+            }
+        }
     }
     const int Steps=Frame ? 8 : Game.HitFrame-240;
     for (int i=0;i<Steps;++i)
@@ -230,7 +248,8 @@ void ABaselineGameMode::CaptureTechnique()
         if (Game.Holding && Game.ReleaseIn<=0) Game.Release();
         Game.Tick(UntilPress>0 && UntilPress<=Example.MoveTicks ? FVector(0,1,0) : FVector::ZeroVector);
     }
-    const Tennis::Pose Body(Game);
+    Tennis::Pose Body(Game);
+    if (Capture && Clip%2) ApplyMotion(Body,Frame);
     DrawAthlete(Body);
     BallMesh->SetVisibility(true);
     BallMesh->SetWorldLocation(Game.B.P);
@@ -238,7 +257,7 @@ void ABaselineGameMode::CaptureTechnique()
         Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,
         FVector::Dist(Body.Racket,Game.B.P),Game.Pace);
     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-        FString::Printf(TEXT("%s/u%d-%02d.png"),Timing ? TEXT("Timing") : Rig ? TEXT("Rig") : TEXT("Technique"),Clip,Frame)),true,false);
+        FString::Printf(TEXT("%s/u%d-%02d.png"),Capture ? TEXT("Capture") : Timing ? TEXT("Timing") : Rig ? TEXT("Rig") : TEXT("Technique"),Capture ? Take : Clip,Frame)),true,false);
     ++ReviewFrame;
 }
 

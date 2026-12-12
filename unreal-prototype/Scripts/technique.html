@@ -44,7 +44,15 @@ const votes=[...document.querySelectorAll('[data-pick]')];
 const images=panels.map(()=>new Image());
 const rig=/*RIG*/;
 const timing=/*TIMING*/;
-const storage=timing?'baseline-timing-1':rig?'baseline-skeleton-1':'baseline-motion-2';
+const capture=/*CAPTURE*/;
+const storage=capture?'baseline-capture-1':timing?'baseline-timing-1':rig?'baseline-skeleton-1':'baseline-motion-2';
+if(capture){
+  const labels=document.querySelectorAll('figcaption small');
+  labels[1].textContent='Current mannequin';
+  labels[2].textContent='Vision + game constraints';
+  document.querySelector('header strong').textContent='BASELINE / 3D MOTION';
+  el('view').add(new Option('Side · Unreal only','side'));
+}
 if(timing){
   const labels=document.querySelectorAll('figcaption small');
   labels[1].textContent='Previous mannequin';
@@ -100,13 +108,14 @@ async function load(){
   const id=++version;
   play(false);ready=false;
   const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
-  const base=2*el('shot').selectedIndex;
-  key=c.name+(timing?' / timing 1':rig?' / skeleton 1':' / motion 2');
+  const base=2*el('shot').selectedIndex+(el('view').value==='side'?8:0);
+  key=c.name+(capture?' / capture 1':timing?' / timing 1':rig?' / skeleton 1':' / motion 2');
   el('poseLabel').style.display=c.poses?'flex':'none';
   entry=data[key]||{shift:0,choice:'',notes:''};
   el('title').textContent=`#${c.number} · ${c.title}`;
   el('stamp').textContent=`${c.player} · ${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
   el('hint').textContent=bh?'Follow both hands through contact. Does the rear leg extend as the hips move forward?':'Watch the feet gather, the outside foot plant and the trailing leg come through.';
+  if(capture)el('hint').textContent=(bh?'Compare the shoulder turn and elbow path. The grip and impact stay constrained.':'Tracking becomes unreliable after contact. B fades back to the game pose over five frames.')+' The side view is reconstructed, not a second recording.';
   el('notes').value=entry.notes;mark();show(22);
   el('status').textContent='Loading frames…';
   try{
@@ -124,7 +133,11 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 el('shot').onchange=load;
-el('view').onchange=()=>show(frame);
+el('view').onchange=async()=>{
+  if(!capture)return show(frame);
+  const f=frame,wasRunning=running;
+  await load();step(f);play(wasRunning);
+};
 for(const [id,dir] of [['prev',-1],['next',1]])el(id).onclick=()=>{el('shot').selectedIndex=(el('shot').selectedIndex+dir+clips.length)%clips.length;load()};
 el('play').onclick=()=>play(!running);
 el('seek').oninput=e=>step(+e.target.value);

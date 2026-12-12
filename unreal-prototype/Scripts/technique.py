@@ -10,7 +10,8 @@ from PIL import Image, ImageDraw
 root = Path(__file__).resolve().parents[1]
 rig = "--rig" in sys.argv
 timing = "--timing" in sys.argv
-out = root / ("Saved/Timing" if timing else "Saved/Rig" if rig else "Saved/Technique")
+capture = "--capture" in sys.argv
+out = root / ("Saved/Capture" if capture else "Saved/Timing" if timing else "Saved/Rig" if rig else "Saved/Technique")
 out.mkdir(parents=True, exist_ok=True)
 folder = next((Path(arg).expanduser() for arg in sys.argv[1:] if not arg.startswith("--")), Path.home() / "Downloads")
 shots = [("Djokovic", "Backhand", [69.43, 86.78, 454.04]), ("Djokovic", "Forehand", [413.57])]
@@ -35,15 +36,15 @@ for player, wing, times in shots:
         number, title = cases[len(clips)]
         clips.append(dict(player=player, wing=wing, time=t, name=name, number=number, title=title))
         joints = root / "Saved/Rig" / f"{name}.joints.json"
-        if timing and joints.exists():
+        if (timing or capture) and joints.exists():
             clips[-1]["poses"] = json.loads(joints.read_text())
 sheet.save(out / "contacts.jpg", quality=91)
 if "--references" in sys.argv:
     sys.exit()
 log = (out / "capture.log").read_text()
-if rig or timing:
+if rig or timing or capture:
     errors = re.findall(r"Rig palm \d error ([\d.]+)", log)
-    if len(errors) != 8 or max(map(float, errors)) > 1:
+    if len(errors) != (32 if capture else 8) or max(map(float, errors)) > 1:
         raise ValueError(f"Check palm targets at contact: {errors}")
 if rig and not timing:
     def trace(index):
@@ -51,7 +52,7 @@ if rig and not timing:
     for i in range(0, 8, 2):
         if len(trace(i)) != 60 or trace(i) != trace(i+1):
             raise ValueError(f"Different simulation inputs for pair {i//2}")
-for clip in range(8):
+for clip in range(16 if capture else 8):
     if timing and clip%2 == 0:
         baseline = out / f"motion{clip+1}.jpg"
         if not baseline.exists():
@@ -61,7 +62,7 @@ for clip in range(8):
                 raise ValueError(f"Invalid baseline frame sheet: {baseline}")
         (out / f"take{clip}.jpg").write_bytes(baseline.read_bytes())
         continue
-    rows = re.findall(rf"Technique {clip} 30: .*gap ([\d.]+) pace ([\d.]+)", log)
+    rows = re.findall(rf"Technique {clip%8} 30: .*gap ([\d.]+) pace ([\d.]+)", log)
     if not rows or float(rows[-1][0]) > 5 or float(rows[-1][1]) == 0:
         raise ValueError(f"Check contact in Unreal clip {clip}: {rows}")
     frames = Image.new("RGB", (6400, 2160))
@@ -69,8 +70,11 @@ for clip in range(8):
         with Image.open(out / f"u{clip}-{i:02}.png") as image:
             frames.paste(image.resize((640, 360)), (i % 10 * 640, i // 10 * 360))
     frames.save(out / f"{'take' if timing else 'motion'}{clip}.jpg", quality=93)
+    if capture and clip%2 and (out / f"motion{clip}.jpg").read_bytes() == (out / f"motion{clip-1}.jpg").read_bytes():
+        raise ValueError(f"Identical renders: {clip}")
     if timing and (out / f"take{clip}.jpg").read_bytes() == (out / f"take{clip-1}.jpg").read_bytes():
         raise ValueError(f"Both takes for clip {clip} are identical")
 template = Path(__file__).with_suffix(".html").read_text()
 (out / "motion.html").write_text(template.replace("/*CLIPS*/", json.dumps(clips))
-    .replace("/*RIG*/",json.dumps(rig)).replace("/*TIMING*/",json.dumps(timing)))
+    .replace("/*RIG*/",json.dumps(rig)).replace("/*TIMING*/",json.dumps(timing))
+    .replace("/*CAPTURE*/",json.dumps(capture)))

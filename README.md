@@ -23,6 +23,28 @@ Run `./unreal-prototype/launch.command check` for the physics and movement check
 
 The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app doesn't include the editor's AnimGenOffline mannequin. The skeleton solver is procedural, not motion capture or Motion Matching.
 
+### Test motion from video
+
+`Saved/Capture/motion.html` compares the current mannequin (A) with the same simulation driven in part by Apple Vision's 3D joint estimates (B). Choose **Side · Unreal only** to inspect depth. The reference stays at the recorded angle. No footage leaves the Mac.
+
+From `unreal-prototype`, with `Djokovic Technique.mp4` in Downloads:
+
+```sh
+uv run --with pillow Scripts/technique.py --rig --references
+swift Scripts/joints.swift Saved/Rig/Djokovic-*.jpg
+swift Scripts/pose3d.swift Saved/Rig/Djokovic-*.jpg
+python3 Scripts/retarget.py
+./launch.command capture
+uv run --with pillow Scripts/technique.py --capture
+open Saved/Capture/motion.html
+```
+
+The 2D overlay is a separate estimate. The 3D pass transforms Vision's coordinates into camera space, removes pelvis translation and smooths the result. Each local `Saved/Capture/stroke*.csv` has 60 rows at 30 Hz. Row 30 (zero-based) is the intended contact. Each row contains a blend weight followed by XYZ triples in centimetres, in the order in `Scripts/retarget.py`. Replace those files to try other estimators on the same strokes.
+
+`CapturedPose.cpp` uses these tracks only during the comparison. The drill still controls travel, planted feet, racket orientation and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
+
+### Compare timing
+
 `Saved/Timing/motion.html` compares the previous mannequin with the revised anticipation and recovery. To rebuild from `unreal-prototype`, first preserve the four original mannequin sheets from the `8a30ebb` rig review. The comparison needs those local files. Don't substitute a fresh capture of the revised player for the original.
 
 ```sh
