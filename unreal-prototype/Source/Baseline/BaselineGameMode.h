@@ -17,6 +17,8 @@ public:
     Tennis::Practice Game;
     bool bDrill = false;
     bool bFrozen = false;
+    bool bGuides = false;
+    int Selection = 0;
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
@@ -26,6 +28,7 @@ private:
     double SoundUntil = 0;
     bool bCheck = false;
     int CheckStage = 0;
+    TArray<double> SimulationMs, PoseMs, FrameMs;
     void PlayImpact(Tennis::Event Event);
     void CheckFrame();
 };

@@ -16,7 +16,7 @@ if [[ ${1:-play} == check ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/CheckConsole.log 2>&1
   grep 'Baseline:' Saved/Check.log
   grep 'Practice simulation: passed' Saved/Check.log
-  grep 'Baseline check: 1/1 in' Saved/Check.log
+  grep 'Baseline check: 2/2 in' Saved/Check.log
   exit
 fi
 open -n "$engine/Binaries/Mac/UnrealEditor.app" --args "$project" "${args[@]}"

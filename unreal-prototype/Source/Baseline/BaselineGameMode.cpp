@@ -103,7 +103,15 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (!bDrill || !PC) return;
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P)) bFrozen=!bFrozen;
-    if (bFrozen) return;
+    if (bFrozen)
+    {
+        const int Rows=int(Tennis::Setting::Count);
+        if (Pressed(EKeys::Gamepad_DPad_Up,EKeys::Up)) Selection=(Selection+Rows-1)%Rows;
+        if (Pressed(EKeys::Gamepad_DPad_Down,EKeys::Down)) Selection=(Selection+1)%Rows;
+        if (Pressed(EKeys::Gamepad_DPad_Left,EKeys::Left)) Game.Settings.Change(Tennis::Setting(Selection),-1);
+        if (Pressed(EKeys::Gamepad_DPad_Right,EKeys::Right)) Game.Settings.Change(Tennis::Setting(Selection),1);
+        return;
+    }
     FVector Stick(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY),
                   PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0);
     Stick.X += int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
@@ -112,15 +120,20 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (bCheck)
     {
         CheckFrame();
-        Stick = Game.Time>4.0 && Game.Time<4.55 ? FVector(0,1,0) : FVector::ZeroVector;
+        Stick = Game.Time>7.55 && Game.Time<8.1 ? FVector(0,1,0) : FVector::ZeroVector;
     }
     else
     {
         if (Pressed(EKeys::Gamepad_FaceButton_Left,EKeys::X)) Game.Toggle();
+        if (Pressed(EKeys::Gamepad_FaceButton_Top,EKeys::Y)) bGuides=!bGuides;
+        if (Pressed(EKeys::Gamepad_FaceButton_Right,EKeys::B))
+            Game.Settings.Change(Tennis::Setting::Return,1);
+        if (Game.Swing>.8) Game.Return=Tennis::Stroke(Game.Settings.Get(Tennis::Setting::Return));
         if (Pressed(EKeys::Gamepad_FaceButton_Bottom,EKeys::SpaceBar)) Game.Press();
         if (!PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom) && !PC->IsInputKeyDown(EKeys::SpaceBar))
             Game.Release();
     }
+    const double Start=bCheck ? FPlatformTime::Seconds() : 0;
     Accumulator += bCheck ? 1./60 : FMath::Min(DeltaSeconds,.08f);
     while (Accumulator>=Tennis::Step)
     {
@@ -142,7 +155,15 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         ImpactSound->Stop();
         SoundUntil=0;
     }
+    const double AfterSim=bCheck ? FPlatformTime::Seconds() : 0;
     Tennis::DrawPlayer(*AthleteMesh,Game,Tennis::Pose(Game));
+    if (bCheck && Game.Time>.45)
+    {
+        const double AfterPose=FPlatformTime::Seconds();
+        SimulationMs.Add((AfterSim-Start)*1000);
+        PoseMs.Add((AfterPose-AfterSim)*1000);
+        FrameMs.Add(DeltaSeconds*1000);
+    }
     BallMesh->SetVisibility(Game.State==Tennis::Phase::Incoming || Game.State==Tennis::Phase::Outgoing ||
         (Game.Landed && Game.B.P.X<1820));
     BallMesh->SetWorldLocation(Game.B.P);
@@ -156,16 +177,27 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
 void ABaselineGameMode::CheckFrame()
 {
     if (Game.Time>.6 && !Game.Automatic) Game.Toggle();
-    if (Game.Time>.95 && Game.Time<1.0 && !Game.Holding) Game.Press();
+    if (Game.State==Tennis::Phase::Incoming && Game.Frame>=84 && Game.Frame<88) Game.Press();
     if (Game.Holding && Game.ReleaseIn<.008) Game.Release();
-    constexpr double Frames[] = {.48,1.75,2.19,2.47,4.48};
-    if (CheckStage<5 && Game.Time>=Frames[CheckStage])
+    bGuides=Game.Time>4 && Game.Time<6.8;
+    constexpr double Frames[] = {.48,1.75,2.17,2.47,5.5,6.1,8.05};
+    if (!FParse::Param(FCommandLine::Get(),TEXT("NoPracticeShots")) &&
+        CheckStage<UE_ARRAY_COUNT(Frames) && Game.Time>=Frames[CheckStage])
     {
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Practice%d.png"),CheckStage++)),true,false);
     }
-    if (Game.Time>5)
+    if (Game.Time>8.5)
     {
+        auto Report=[](const TCHAR* Name,TArray<double>& Values)
+        {
+            Values.Sort();
+            UE_LOG(LogTemp,Display,TEXT("Drill profile %s: %d frames, median %.4f p95 %.4f max %.4f ms"),
+                Name,Values.Num(),Values[Values.Num()/2],Values[Values.Num()*95/100],Values.Last());
+        };
+        Report(TEXT("simulation"),SimulationMs);
+        Report(TEXT("pose"),PoseMs);
+        Report(TEXT("frame interval"),FrameMs);
         UE_LOG(LogTemp,Display,TEXT("Baseline check: %d/%d in, lateral %.0f cm"),Game.In,Game.Attempts,Game.Player.Y);
         FPlatformMisc::RequestExit(false);
     }
@@ -224,13 +256,58 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     const auto& G = Mode.Game;
     const float W=Canvas->ClipX, H=Canvas->ClipY, S=FMath::Min(W/1280,H/720);
     const FLinearColor Ink(.006,.023,.034,.88), Lime(.73,1,.05), Paper(.95,.98,1);
-    const FString Title = Mode.bFrozen ? TEXT("PAUSED    /    Menu or P to resume") :
-        G.Automatic ? FString::Printf(TEXT("FOREHAND     %d / %d in     |     X   Stop feeds"),G.In,G.Attempts) :
+    const FString Title = G.Automatic ? FString::Printf(TEXT("%s     %d / %d in     |     X   Stop feeds"),
+            G.Side>0 ? TEXT("FOREHAND") : TEXT("BACKHAND"),G.In,G.Attempts) :
         TEXT("FREE PRACTICE     |     X   Start feeds");
     DrawRect(Ink,24*S,24*S,380*S,43*S);
     DrawRect(Lime,24*S,24*S,4*S,43*S);
     DrawText(Title,Paper,42*S,36*S,nullptr,1.42*S);
-    if (Mode.bFrozen) return;
+    DrawRect(Ink,W-437*S,24*S,413*S,43*S);
+    DrawText(FString::Printf(TEXT("B   %-10s     Y   Guides     Menu / P   Feeds"),
+        G.Settings.Value(Tennis::Setting::Return)),Paper,W-421*S,36*S,nullptr,1.32*S);
+    if (Mode.bFrozen)
+    {
+        const float Left=W*.5-258*S, Top=H*.5-231*S;
+        DrawRect(Ink,Left,Top,516*S,462*S);
+        DrawText(TEXT("BALL MACHINE    /    PAUSED"),Lime,Left+26*S,Top+23*S,nullptr,1.8*S);
+        for (int i=0;i<int(Tennis::Setting::Count);++i)
+        {
+            const float RowY=Top+(73+39*i)*S;
+            const auto Key=Tennis::Setting(i);
+            if (i==Mode.Selection) DrawRect(Lime,Left+18*S,RowY-6*S,480*S,33*S);
+            const FLinearColor Color=i==Mode.Selection ? Ink : Paper;
+            DrawText(G.Settings.Label(Key),Color,Left+30*S,RowY,nullptr,1.45*S);
+            DrawText(G.Settings.Value(Key),Color,Left+257*S,RowY,nullptr,1.45*S);
+        }
+        DrawText(TEXT("D-pad / arrows   Change     Menu / P   Resume"),Paper,Left+26*S,Top+397*S,nullptr,1.4*S);
+        DrawText(TEXT("Feed changes apply from the next ball."),Paper,Left+26*S,Top+426*S,nullptr,1.25*S);
+        return;
+    }
+    if (Mode.bGuides)
+    {
+        const TCHAR* StepNames[]={TEXT("Set"),TEXT("Adjust"),TEXT("Shuffle"),TEXT("Crossover"),TEXT("Plant")};
+        const FVector Root=Project(G.Player), Motion=Project(G.Player+G.Velocity*.28);
+        DrawLine(Root.X,Root.Y,Motion.X,Motion.Y,Lime,3*S);
+        DrawRect(Ink,24*S,76*S,378*S,58*S);
+        DrawText(FString::Printf(TEXT("%s   %.1f m/s   Balance %.0f%%"),StepNames[int(G.Movement)],
+            G.Velocity.Size2D()*.01,G.Balance*100),Paper,35*S,83*S,nullptr,1.35*S);
+        DrawText(FString::Printf(TEXT("Contact %.0f cm    Run %.1f m/s"),
+            G.ContactHeight,G.SpeedAtHit*.01),Paper,35*S,108*S,nullptr,1.28*S);
+        if (G.State==Tennis::Phase::Incoming && G.Path.IsValidIndex(G.HitFrame))
+        {
+            for (int i=G.Frame;i<G.HitFrame;i+=10)
+            {
+                const FVector Point=Project(G.Path[i]);
+                DrawRect(Paper,Point.X,Point.Y,3*S,3*S);
+            }
+            for (const FVector& Point : {G.Setup,G.Contact,G.Path[G.FirstBounce]})
+            {
+                const FVector P=Project(Point);
+                DrawLine(P.X-7*S,P.Y,P.X+7*S,P.Y,Lime,2*S);
+                DrawLine(P.X,P.Y-7*S,P.X,P.Y+7*S,Lime,2*S);
+            }
+        }
+    }
     if (G.Holding || G.Landed)
     {
         const FVector P=Project(G.Landed ? G.Landing : G.Target());
@@ -255,6 +332,10 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     if (Incoming)
     {
         Label = G.Holding ? TEXT("Aim with left stick    /    Release A in green") : TEXT("Hold A to prepare");
+        if (!G.Committed && FVector::Dist2D(G.Player,G.Setup)>108)
+            Label=FMath::Abs(G.Setup.X-G.Player.X)>FMath::Abs(G.Setup.Y-G.Player.Y)
+                ? (G.Setup.X>G.Player.X ? TEXT("Move forward") : TEXT("Move back"))
+                : (G.Setup.Y>G.Player.Y ? TEXT("Move right") : TEXT("Move left"));
         if (!G.Feedback.IsEmpty()) Label=G.Feedback;
     }
     else if (!G.Feedback.IsEmpty())

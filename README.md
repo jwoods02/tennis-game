@@ -1,8 +1,25 @@
 # Baseline
 
-A singles tennis game. The [Three.js prototype](web-prototype/) is playable now and serves as the gameplay reference for engine experiments. No production engine has been chosen.
+A singles tennis game. The [native Unreal prototype](unreal-prototype/) is a groundstroke drill. The [Three.js prototype](web-prototype/) remains the reference for rallies, net play and scoring.
 
-## Play locally
+## Practise on Mac
+
+With Unreal Engine 5.9, Xcode and the Metal toolchain installed, run `./unreal-prototype/launch.command` from the repository root. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`. A packaged build opens directly from `unreal-prototype/Binaries/Mac/Baseline.app`.
+
+| Xbox | Keyboard | Action |
+| --- | --- | --- |
+| X | X | Start or stop the ball machine. It alternates forehands and backhands by default. |
+| Left stick | WASD | Move. While preparing, aim instead. Forward aims deep. |
+| Hold A, then release | Space | Load, then swing. Release in the green. |
+| B | B | Cycle topspin, flat and slice for your return. |
+| Y | Y | Show the predicted path, bounce, setup, contact, movement and balance. |
+| Menu, then D-pad | P, then arrows | Pause and configure feeds, hard court, air and return. Press Menu or P to resume. |
+
+For a wide ball, start running before holding A. Your player can carry that run into the swing. Centre the stick before aiming to avoid carrying your movement direction into the shot. Without feeds, hold left as you start loading to practise a backhand.
+
+Run `./unreal-prototype/launch.command check` for the physics and movement checks and a scripted two-ball drill. The check saves frames and `Check.log` in `unreal-prototype/Saved/`. Use `controller` for the input test or `editor` to open the project with Unreal MCP on local port 18759.
+
+## Play the web reference
 
 Use Node 24 or newer and pnpm. From the repository root:
 
@@ -13,7 +30,7 @@ pnpm --dir web-prototype dev --port 5173 --strictPort
 
 Open [localhost:5173](http://localhost:5173/). Press Space to start. Move with WASD or the arrows. Hold Space to aim with those same keys, then release in the green. Press **4** to practise volleys or **3** to start a fresh rally session.
 
-## Check the prototype
+## Check the web reference
 
 ```sh
 pnpm --dir web-prototype test
@@ -30,4 +47,4 @@ The smoke test needs the dev server on port 5173 and Google Chrome. The other ch
 - [Playtesting](docs/playtesting.md): what changed after each test and how to interpret the local logs.
 - [Engine research](docs/engine-research.md) and [roadmap](docs/roadmap.md): what to try next and how to decide.
 
-Keep each playable version self-contained at the top level. Add `unreal-prototype/` or `unity-prototype/` when an experiment starts, with its own build instructions, dependencies and ignore rules. Keep shared findings in `docs/`. A new engine should never be required to run the web game.
+Keep each playable version self-contained at the top level. Keep shared findings in `docs/`. A new engine should never be required to run the web game.

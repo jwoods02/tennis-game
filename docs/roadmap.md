@@ -2,12 +2,14 @@
 
 Keep [the web prototype](../web-prototype/) playable while we compare engines. The choice depends on whether we can produce convincing tennis and still iterate quickly with AI assistance.
 
-## Next: one convincing forehand
+## Now: judge the native groundstroke drill
 
-1. Finish the [net playtest](playtesting.md). Pin the reference build and select representative shots before translating any physics.
-2. Try Unreal in `unreal-prototype/`. First compile, package, launch, edit, test and capture a frame on the development Mac. Confirm the actual agent can operate the editor, not just that an integration exists.
-3. Build one court, one controllable player and one forehand. Start with original assets and test the [animation workflow](animation.md). Compare the same contacts in the browser.
-4. Check visual quality, responsiveness, sustained frame rate and how often James had to open the editor. The [research](engine-research.md#proof-of-concept) proposes thresholds. None are measured results.
+Unreal 5.9 builds and runs on the development Mac. The California court has one procedural player and a configurable ball machine. The [native simulation](physics.md#unreal-groundstroke-drill) intentionally differs from the browser reference.
+
+1. Playtest short adjustments, wide runs, late plants and recovery on both wings. Check whether loading during a run still leaves enough control to aim.
+2. Compare returns against flat, topspin and slice feeds. Tune one condition at a time. Keep the existing timing window as the reference.
+3. Test a rigged athlete against recorded movement before investing in more animation. Keep gameplay responsible for position and contact.
+4. Measure sustained frame time and memory on Mac and a physical iPhone before choosing mobile rendering settings. The current build targets Mac, not iOS.
 
 ## Decide before porting
 

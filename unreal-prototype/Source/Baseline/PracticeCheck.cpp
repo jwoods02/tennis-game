@@ -2,8 +2,144 @@
 
 namespace Tennis
 {
+namespace
+{
+bool CheckFlight()
+{
+    Ball Flat=Ball::Launch({1100,0,125},{-760,0,0},2200,0,{});
+    Ball Top=Flat, Under=Flat, Wind=Flat;
+    Top.Spin.Y=-215;
+    Under.Spin.Y=122;
+    Wind.Court.Wind.Y=400;
+    for (int i=0;i<95;++i)
+        for (auto* BallPtr : {&Flat,&Top,&Under,&Wind}) BallPtr->Advance();
+    if (!(Top.P.Z<Flat.P.Z && Flat.P.Z<Under.P.Z && Wind.P.Y>0 && Top.Spin.Size()<215)) return false;
+    Machine Config;
+    Config.Change(Setting::Surface,1);
+    Ball Fast,Grippy;
+    Fast.P={-810,0,4};
+    Fast.V={-1930,0,-702};
+    Fast.Court=Conditions::From(Config);
+    Grippy=Fast;
+    Config.Change(Setting::Surface,1);
+    Grippy.Court=Conditions::From(Config);
+    if (Fast.Advance()!=Event::Bounce || Grippy.Advance()!=Event::Bounce) return false;
+    return Fast.V.Size2D()>Grippy.V.Size2D() && Fast.V.Z<Grippy.V.Z &&
+        Grippy.V.Size()<1930 && Grippy.Spin.Y<0;
+}
+
+bool CheckRunningContact()
+{
+    for (int Wing : {1,-1})
+    {
+        bool Running=false;
+        const int Press=Wing>0 ? 78 : 84;
+        Practice G;
+        G.Settings={{Wing==1 ? 4 : 5,0,0,2,0,0,0,0}};
+        G.Toggle();
+        for (int Frame=0;Frame<700 && !G.Attempts;++Frame)
+        {
+            if (Frame==Press) G.Press();
+            if (G.Holding && G.ReleaseIn<=0) G.Release();
+            const auto E=G.Tick(Frame<Press ? FVector(0,Wing,0) : FVector::ZeroVector);
+            if (E!=Event::Hit) continue;
+            const double Position=G.Player.Y;
+            const double Gap=FVector::Dist(Pose(G).Racket,G.B.P);
+            for (int i=0;i<24;++i) G.Tick(FVector::ZeroVector);
+            const double Follow=Wing*(G.Player.Y-Position);
+            UE_LOG(LogTemp,Display,TEXT("Running contact: wing %d press %d speed %.0f follow %.0f gap %.1f"),
+                Wing,Press,G.SpeedAtHit,Follow,Gap);
+            Running=G.Side==Wing && G.SpeedAtHit>140 && Follow>5 && G.ImpactBalance<.95 && Gap<5;
+            break;
+        }
+        if (!Running) return false;
+    }
+    return true;
+}
+
+bool CheckMachine()
+{
+    int Failures=0,Count=0;
+    double Lowest=1000,Highest=0;
+    Practice G;
+    for (int Pace=0;Pace<3;++Pace)
+    for (int Spin=0;Spin<3;++Spin)
+    for (int Depth=0;Depth<3;++Depth)
+    for (int Arc=0;Arc<2;++Arc)
+    for (int Surface=0;Surface<3;++Surface)
+    for (int Air=0;Air<4;++Air)
+    for (int Placement : {1,2,3,4,5})
+    {
+        G.Settings={{Placement,Depth,Spin,Pace,Arc,Surface,Air,0}};
+        G.Feed();
+        ++Count;
+        if (!G.FirstBounce || G.HitFrame<=G.FirstBounce || G.Contact.Z>162 || G.Contact.Z<28)
+        {
+            if (Failures<8)
+                UE_LOG(LogTemp,Display,TEXT("Bad feed pace %d spin %d depth %d arc %d surface %d air %d: bounce %d hit %d height %.0f"),
+                    Pace,Spin,Depth,Arc,Surface,Air,G.FirstBounce,G.HitFrame,G.Contact.Z);
+            ++Failures;
+        }
+        Lowest=FMath::Min(Lowest,G.Contact.Z);
+        Highest=FMath::Max(Highest,G.Contact.Z);
+    }
+    UE_LOG(LogTemp,Display,TEXT("Machine: %d feeds, %d unreachable, heights %.1f to %.1f"),Count,Failures,Lowest,Highest);
+    return !Failures;
+}
+
+bool CheckReturns()
+{
+    int Errors=0;
+    for (int Wing=1;Wing<=2;++Wing)
+    for (int Incoming=0;Incoming<3;++Incoming)
+    for (int Shot=0;Shot<3;++Shot)
+    {
+        Practice G;
+        G.Settings={{Wing,0,Incoming,0,0,0,0,Shot}};
+        G.Toggle();
+        G.Press();
+        double Gap=1000;
+        for (int i=0;i<1000 && !G.Attempts;++i)
+        {
+            if (G.Holding && G.ReleaseIn<=0) G.Release();
+            if (G.Tick(FVector::ZeroVector)==Event::Hit)
+                Gap=FVector::Dist(Pose(G).Racket,G.B.P);
+        }
+        if (G.In!=1 || Gap>5 || G.Side!=(Wing==1 ? 1 : -1)) ++Errors;
+        UE_LOG(LogTemp,Display,TEXT("Return %d/%d/%d: %s, height %.1f, gap %.1f, clearance %.1f, pace %.0f"),
+            Wing,Incoming,Shot,*G.Feedback,G.ContactHeight,Gap,G.B.NetClearance,G.Pace);
+    }
+    return !Errors;
+}
+
+bool CheckRun()
+{
+    Practice G;
+    G.Player.Y=-300;
+    for (auto& F : G.Feet) F.At.Y-=300;
+    G.Toggle();
+    bool Carried=false;
+    for (int Frame=0;Frame<960 && !G.Attempts;++Frame)
+    {
+        if (Frame==72) G.Press();
+        if (G.Holding && G.ReleaseIn<=0) G.Release();
+        G.Tick(Frame<120 ? FVector(0,1,0) : FVector::ZeroVector);
+        if (Frame==100) Carried=G.Velocity.Y>180 && G.Load>0 && G.Aim.IsNearlyZero();
+    }
+    UE_LOG(LogTemp,Display,TEXT("Run: %s, carried %d, position %.0f, target %.0f, hit speed %.0f"),
+        *G.Feedback,Carried,G.Player.Y,G.Setup.Y,G.SpeedAtHit);
+    return Carried && G.In==1;
+}
+}
+
 bool CheckPractice()
 {
+    const bool FlightOK=CheckFlight();
+    const bool MovingOK=CheckRunningContact();
+    UE_LOG(LogTemp,Display,TEXT("Ball forces %d running contact %d"),FlightOK,MovingOK);
+    const bool MachineOK=CheckMachine();
+    const bool ReturnsOK=CheckReturns();
+    const bool RunOK=CheckRun();
     struct Case
     {
         double ReleaseIn, StartY, Direction;
@@ -66,6 +202,6 @@ bool CheckPractice()
         }
     }
     UE_LOG(LogTemp,Display,TEXT("Movement: last run from %.1f to %.1f cm"),LastTurnY,G.Player.Y);
-    return LastTurnY-G.Player.Y > 200;
+    return LastTurnY-G.Player.Y > 200 && MachineOK && ReturnsOK && RunOK && FlightOK && MovingOK;
 }
 }

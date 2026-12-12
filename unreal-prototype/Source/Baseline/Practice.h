@@ -12,17 +12,38 @@ constexpr double Sideline = 411.5;
 
 enum class Phase { Free, Incoming, Outgoing, Result };
 enum class Event { None, Bounce, Net, Hit, Miss };
+enum class Stroke { Topspin, Flat, Slice };
+enum class Gait { Set, Adjust, Shuffle, Cross, Plant };
+enum class Setting { Placement, Depth, Spin, Pace, Flight, Surface, Air, Return, Count };
+struct Machine
+{
+    int Values[int(Setting::Count)] = {0,0,0,0,0,0,0,0};
+    int Get(Setting Key) const { return Values[int(Key)]; }
+    void Change(Setting Key, int Delta);
+    const TCHAR* Label(Setting Key) const;
+    const TCHAR* Value(Setting Key) const;
+};
+
+struct Conditions
+{
+    double Friction=.58, Restitution=.76, Traction=1, Density=1.20;
+    FVector Wind{};
+    static Conditions From(const Machine& Config);
+};
 bool CheckPractice();
 
 struct Ball
 {
     FVector P = FVector::ZeroVector;
     FVector V = FVector::ZeroVector;
-    double Spin = 0;
+    FVector Spin{};
+    Conditions Court;
     int Bounces = 0;
-    static Ball Launch(FVector From, FVector To, double Speed, double Spin);
+    static Ball Launch(FVector From, FVector To, double Speed, double Rotation, const Conditions& Court);
     Event Advance();
-    double Arrival(double X, FVector& Contact) const;
+    FVector Bounce{};
+    double NetClearance = 0;
+    void Fly(double Seconds);
 };
 
 struct Foot
@@ -36,6 +57,15 @@ struct Practice
 {
     Phase State = Phase::Free;
     Ball B;
+    Machine Settings;
+    FRandomStream Random{182};
+    Stroke Return = Stroke::Topspin;
+    Gait Movement = Gait::Set;
+    TArray<FVector> Path;
+    int Frame=0, HitFrame=0, FirstBounce=0, Side=1, FeedNumber=0;
+    FVector Setup{}, Carry{}, PreviousStick{};
+    double Balance=1, ImpactBalance=1, SpeedAtHit=0, ContactHeight=0;
+    bool IgnoreStick=false, Chase=false;
     FVector Player{-1250,0,0}, Velocity{}, Aim{}, Contact{-1200,100,100}, Landing{};
     Foot Feet[2] = {Foot(-33), Foot(33)};
     int NextFoot = 1;
@@ -46,6 +76,10 @@ struct Practice
     FString Feedback;
     FVector Target() const;
     void Feed();
+    void Predict();
+    void Plan();
+    void Move(FVector Stick);
+    Event Strike();
     void Toggle();
     void Press();
     void Release();

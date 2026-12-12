@@ -1,6 +1,12 @@
 # Gameplay
 
-## Controls
+## Unreal practice
+
+See [the Mac controls](../README.md#practise-on-mac). Try the same backhand against flat, topspin and slice feeds before changing the court. Then try a wide ball. Compare holding A while standing still with starting a run and holding A on the way. The latter should let you prepare without stopping. Try reversing direction after contact: the first step should slow the run before you can push back.
+
+Use Y to check how the predicted bounce, contact and foot position differ. The direction of the incoming ball relative to the player determines the wing. B chooses the return spin separately from the machine's incoming spin.
+
+## Web controls
 
 | Input | Action |
 | --- | --- |

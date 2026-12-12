@@ -28,6 +28,19 @@ struct Surface
     TArray<V> Vertices, Normals;
     TArray<int32> Indices;
     TArray<FColor> Colors;
+    bool BuildTopology=true;
+
+    void BeginFrame(bool FirstFrame)
+    {
+        Vertices.Reset();
+        Normals.Reset();
+        BuildTopology=FirstFrame;
+        if (FirstFrame)
+        {
+            Colors.Reset();
+            Indices.Reset();
+        }
+    }
 
     void Loft(V A,V B,V Facing,uint32 RGB,std::initializer_list<Ring> Profile,int N=16,double Wrinkle=0)
     {
@@ -48,13 +61,14 @@ struct Surface
             for (int i=0;i<N;++i)
             {
                 const double Angle = 2*PI*i/N, C = FMath::Cos(Angle), S = FMath::Sin(Angle);
-                const double Ripple = Wrinkle*FMath::Sin(7*Angle+3*R.T)*FMath::Sin(13*R.T+S);
+                const double Ripple = Wrinkle ? Wrinkle*FMath::Sin(7*Angle+3*R.T)*FMath::Sin(13*R.T+S) : 0;
                 const V Radial = Forward*(C*R.Depth)+Across*(S*R.Width);
                 Vertices.Add(Center+Radial*(1+Ripple));
                 const V Around = Across*(C*R.Width)-Forward*(S*R.Depth);
                 const V Along = (B-A)*(Next.T-Prev.T)+Forward*((Next.Depth-Prev.Depth)*C+Next.Offset-Prev.Offset)
                     +Across*((Next.Width-Prev.Width)*S);
                 Normals.Add((Around^Along).GetSafeNormal());
+                if (!BuildTopology) continue;
                 Colors.Add(Color);
                 if (It==First) continue;
                 const int I=Base+i, J=Base+(i+1)%N;
@@ -94,16 +108,20 @@ Pose::Pose(const Practice& G)
     const double Finish = Ease(0,.29,T), Recover = Ease(.29,.64,T);
     const double Active = ReadyToHit ? 0. : 1-Recover;
     const double Prep = G.Load*(1-Ease(-G.Duration,0,T));
+    const double Wing=G.Side;
+    const double Low=FMath::Clamp((95-G.Contact.Z)/65,0.,1.)*FMath::Max(Prep,Active);
+    const bool Slice=G.Return==Stroke::Slice;
     const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
     const double Running = G.Velocity.Size2D()/545;
     const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
     const double Weight = Prep*.74 - (Drive*.2+Finish*.88)*Active*(.25+.75*Power);
     const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
     const double RunTurn = G.Velocity.Y*.115;
-    Hips = RunTurn+38*Prep - Active*(18*Drive+41*Finish)*(.3+.7*Power);
-    Turn = RunTurn*.52+88*Prep - Active*(6*Drive+72*Finish)*(.25+.75*Power);
-    Look = 10*Prep-Active*16*Finish;
-    Hip = G.Player+V(2+Active*Finish*7*Power,Weight*10,90-Prep*7+StepUp*.26-Running*8)+Breath;
+    Hips = RunTurn+Wing*(38*Prep - Active*(18*Drive+41*Finish)*(.3+.7*Power));
+    Turn = RunTurn*.52+Wing*(88*Prep - Active*(6*Drive+72*Finish)*(.25+.75*Power));
+    Look = Wing*(10*Prep-Active*16*Finish);
+    Hip = G.Player+V(2+Active*Finish*7*Power,Wing*Weight*10,
+        90-Prep*7+StepUp*.26-Running*8-12*Low-4*(1-G.Balance))+Breath;
     for (int i=0;i<2;++i)
     {
         Ankles[i] = G.Feet[i].At+Up*8;
@@ -111,7 +129,10 @@ Pose::Pose(const Practice& G)
         const double Reach = FMath::Square(89.)-V::DistSquared2D(Socket,Ankles[i]);
         Hip.Z = FMath::Min(Hip.Z,Ankles[i].Z+FMath::Sqrt(FMath::Max(0.,Reach)));
     }
-    Chest = Hip + V(9+Running*4+Drive*3,4*Prep,48+2*Drive)+G.Velocity*.012;
+    const double Across=Wing<0 ? Drive : 0;
+    const double ReachLean=Drive*FMath::Clamp((G.Contact.Y-G.Player.Y)*Wing-(Wing>0 ? 99 : 81),0.,20.);
+    Chest = Hip + V(9+Running*4+Drive*3+Low*7,Wing*(4*Prep+10*Low+12*Across+ReachLean*.66),
+        48+2*Drive-7*Low-2*Across-4*(1-G.Balance))+G.Velocity*.012;
     Head = Chest + V(6,1,22)+Breath*.45;
     for (int i=0;i<2;++i)
     {
@@ -122,12 +143,12 @@ Pose::Pose(const Practice& G)
     }
     const V Ready = Chest+V(36,22,-21);
     const double Drop = Ease(-G.Duration,-.02,T);
-    const V Back = Chest+V(-61,38,-3-25*Drop);
-    const V End = Chest+FMath::Lerp(V(49,17,-12),V(12,-37,8),Power);
+    const V Back = Chest+V(Wing>0 ? -61 : -16,Wing*38,Slice ? 7 : -3-25*Drop);
+    const V End = Chest+FMath::Lerp(V(49,17*Wing,-12),V(12,-37*Wing,Slice ? -24 : 8),Power);
     const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
-    const V BackAxis = V(-.75,.53,.98-1.45*Drop).GetSafeNormal();
-    const V HitAxis = V(.22,1,.22).GetSafeNormal();
-    const V EndAxis = FMath::Lerp(V(.45,.66,.6),V(-.82,-.5,-.05),Power).GetSafeNormal();
+    const V BackAxis = V(-.75,.53*Wing,Slice ? .85 : .98-1.45*Drop).GetSafeNormal();
+    const V HitAxis = V(.22,Wing,FMath::Clamp((G.Contact.Z-90)/90,-.7,.57)).GetSafeNormal();
+    const V EndAxis = FMath::Lerp(V(.45,.66*Wing,.6),V(-.82,-.5*Wing,-.05),Power).GetSafeNormal();
     const V Impact = G.Contact-HitAxis*50-Front*3.35;
     const double Through = FMath::Square(FMath::Clamp(1+T/G.Duration,0.,1.));
     V Hand = FMath::Lerp(Ready,Back,G.Load);
@@ -136,9 +157,9 @@ Pose::Pose(const Practice& G)
     {
         Hand = FMath::Lerp(FMath::Lerp(Hand,Impact,Through),End,Finish);
         Hand.X += (8+28*Power)*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
-        Hand.Z -= (4+9*Power)*FMath::Sin(PI*Through);
+        Hand.Z -= (Slice ? -9 : 4+9*Power)*FMath::Sin(PI*Through);
         Direction = FMath::Lerp(FMath::Lerp(Direction,HitAxis,Through),EndAxis,Finish);
-        Direction += V(1.16,0,1.35)*Power*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
+        Direction += V(1.16,0,Slice ? .22 : 1.35)*Power*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
         Hand = FMath::Lerp(Hand,Ready,Recover);
         Direction = FMath::Lerp(Direction,ReadyAxis,Recover);
     }
@@ -149,13 +170,17 @@ Pose::Pose(const Practice& G)
     Racket = Hands[1]+Axis*50;
     Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
     Hands[0] = FMath::Lerp(Hands[0],Chest+V(22,-37,-26),Active*(Finish+Drive));
+    if (Wing<0 && !Slice)
+        Hands[0]=FMath::Lerp(Hands[0],Hands[1]+Axis*8,FMath::Max(G.Load,Active));
     for (int i=0;i<2;++i)
         Elbows[i] = Joint(Shoulders[i],Hands[i],V(-.8,i?.6:-.6,-1),32,38);
 }
 
 void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
 {
-    Surface M;
+    // Only the pose changes. The vertex order, colours and triangle indices are fixed.
+    static thread_local Surface M;
+    M.BeginFrame(!Mesh.GetNumSections());
     const V Forward = Yaw(P.Turn), Face = Yaw(P.Look), Side = Yaw(P.Look+90);
     const V H = P.Hip, C = P.Chest, Head = P.Head;
     M.Loft(H-Up*10,H+Up*11,Yaw(P.Hips),Shorts,
