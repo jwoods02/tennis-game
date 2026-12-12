@@ -100,7 +100,7 @@ struct Surface
 };
 }
 
-Pose::Pose(const Practice& G)
+Pose::Pose(const Practice& G,double Ahead)
 {
     const bool ReadyToHit = G.Swing>G.Duration+.64;
     const double T = ReadyToHit ? -G.Duration : G.Swing-G.Duration;
@@ -115,7 +115,9 @@ Pose::Pose(const Practice& G)
     const bool Slice=G.Return==Stroke::Slice;
     const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
     const double Running = G.Velocity.Size2D()/545;
-    const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
+    const double Flight = FMath::Min(G.Feet[0].At.Z,G.Feet[1].At.Z);
+    const double MidStance = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z)-Flight;
+    const V Thrust = G.Effort.GetClampedToMaxSize2D(2300.);
     const double Coil=FMath::Max(Ease(0,.68,G.Load),.62*Read);
     const double UnitTurn=FMath::Max3(Coil,Ease(0,.32,G.Load)*.64,.83*Read);
     const double Transfer=Ease(-G.Duration,.09,T);
@@ -130,8 +132,8 @@ Pose::Pose(const Practice& G)
     Turn = RunTurn*.52+Wing*((Wing<0 ? 112 : 96)*UnitTurn*(1-Unwind)
         - Active*72*Finish*(.25+.75*Power));
     Look = Wing*(10*Prep-Active*16*Finish);
-    Hip = G.Player+Shift+V(2,0,
-        90-Prep*13-StepUp*.24-Running*7-12*Low-4*(1-G.Balance))+Breath;
+    Hip = G.Player+G.Velocity*Ahead+Shift+V(2,0,
+        90-Prep*13-MidStance*.24+Flight*.35-Running*7-12*Low-4*(1-G.Balance)-Thrust.Size2D()*.0016)+Breath;
     for (int i=0;i<2;++i)
     {
         Ankles[i] = G.Feet[i].At+Up*8;
@@ -142,7 +144,7 @@ Pose::Pose(const Practice& G)
     const double Across=Wing<0 ? Drive : 0;
     const double ReachLean=Drive*FMath::Clamp((G.Contact.Y-G.Player.Y)*Wing-(Wing>0 ? 99 : 81),0.,20.);
     Chest = Hip + V(9+Running*4+Drive*3+Low*7,Wing*(4*Prep+10*Low+12*Across+ReachLean*.66),
-        48+2*Drive-7*Low-2*Across-4*(1-G.Balance))+G.Velocity*.012;
+        48+2*Drive-7*Low-2*Across-4*(1-G.Balance))+G.Velocity*.005+Thrust*.0038;
     Head = Chest + V(6,1,22)+Breath*.45;
     for (int i=0;i<2;++i)
     {

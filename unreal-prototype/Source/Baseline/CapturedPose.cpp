@@ -1,11 +1,39 @@
 #include "BaselineGameMode.h"
 #include "Athlete.h"
+#include "Misc/FileHelper.h"
+
+bool ABaselineGameMode::LoadTrack(int Stroke,TArray<FMotionFrame>& Frames) const
+{
+    const FString File=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Capture/stroke%d.csv"),Stroke);
+    TArray<FString> Lines;
+    Frames.Reset();
+    if (!FFileHelper::LoadFileToStringArray(Lines,*File) || Lines.Num()!=60)
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Using game pose: missing track %s"),*File);
+        return false;
+    }
+    for (const FString& Line : Lines)
+    {
+        TArray<FString> Fields;
+        Line.ParseIntoArray(Fields,TEXT(","),false);
+        FMotionFrame& Row=Frames.AddDefaulted_GetRef();
+        if (Fields.Num()!=40) continue;
+        Row.Weight=FMath::Clamp(FCString::Atod(*Fields[0]),0.,1.);
+        Row.Valid=true;
+        for (int i=0;i<13;++i)
+        {
+            Row.Joints[i]=FVector(FCString::Atod(*Fields[1+3*i]),FCString::Atod(*Fields[2+3*i]),FCString::Atod(*Fields[3+3*i]));
+            if (Row.Joints[i].ContainsNaN() || Row.Joints[i].Size()>180) Row.Valid=false;
+        }
+    }
+    return true;
+}
 
 void ABaselineGameMode::DrawRallyPlayer(bool Far)
 {
     const auto& State=Far ? Match.Opponent : Game;
     auto& Prior=History[int(Far)];
-    Tennis::Pose Body(State);
+    Tennis::Pose Body(State,Accumulator);
     const double Since=State.Swing-State.Duration;
     const bool Preparing=State.State==Tennis::Phase::Incoming && !State.Committed && Since>.64;
     if (Preparing && State.ReleaseIn>.55)
@@ -14,7 +42,9 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
     if (Preparing && (Prior.Clip==3)!=(State.Side>0))
         Prior.Clip=State.Side>0 ? 3 : 0;
     const double T=Preparing ? -State.ReleaseIn-Tennis::Windup : Since;
-    const double Blend=FMath::SmoothStep(-1.,-.58,T)*(1-FMath::SmoothStep(.32,.63,T));
+    const double Intent=Preparing && State.Assist ?
+        FMath::Max(FMath::SmoothStep(0.,.18,State.Load),State.Side*State.Anticipation) : 1.;
+    const double Blend=Intent*FMath::SmoothStep(-1.,-.58,T)*(1-FMath::SmoothStep(.32,.63,T));
     const int Frame=FMath::Clamp(FMath::RoundToInt(30+30*T),0,59);
     if (Blend>0 && Tracks[Prior.Clip].Num()==60)
         ApplyMotion(Body,Frame,Far,Blend);
@@ -31,17 +61,11 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame,bool Far,double Bl
 {
     auto& Prior=History[int(Far)];
     const auto& State=Far ? Match.Opponent : Game;
-    TArray<FString> Fields;
-    (bRally ? Tracks[Prior.Clip] : MotionFrames)[Frame].ParseIntoArray(Fields,TEXT(","),false);
-    if (Fields.Num()!=40) return;
-    const double Weight=Blend*FMath::Clamp(FCString::Atod(*Fields[0]),0.,1.);
+    const FMotionFrame& Row=(bRally ? Tracks[Prior.Clip] : MotionFrames)[Frame];
+    if (!Row.Valid) return;
+    const double Weight=Blend*Row.Weight;
     if (Weight==0 && !bHybrid) return;
-    FVector J[13];
-    for (int i=0;i<13;++i)
-    {
-        J[i]=FVector(FCString::Atod(*Fields[1+3*i]),FCString::Atod(*Fields[2+3*i]),FCString::Atod(*Fields[3+3*i]));
-        if (J[i].ContainsNaN() || J[i].Size()>180) return;
-    }
+    const FVector* J=Row.Joints;
     // The camera loses the running player's far side after impact.
     const bool Backhand=State.Side<0;
     const double Trust=Weight*(Backhand ? 1. : 1-FMath::SmoothStep(29.,34.,double(Frame)));

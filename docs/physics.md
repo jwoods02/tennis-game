@@ -24,7 +24,37 @@ The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/
 
 Rallies use a wider reach and timing window than the drill. The game blends incoming pace and racket speed with a target speed for the chosen stroke. For a low pickup, it tests the first part of the flight and can reduce speed to clear the net. This is shot assistance, not a change to gravity or the bounce. The CPU uses flat shots, topspin and slice. It doesn't lob in baseline rallies.
 
+### Movement
+
+[Footwork.cpp](../unreal-prototype/Source/Baseline/Footwork.cpp) moves the body first and draws the feet from that motion. The feet never move or slow the body. A support foot left more than 52 cm behind lifts, so a sprint has a flight phase. [MovementCheck.cpp](../unreal-prototype/Source/Baseline/MovementCheck.cpp) fails if the body's position stops matching its velocity, if a planted foot slides, or if the first step covers different ground depending on which foot leads.
+
+| | Rally | Drill |
+| --- | --- | --- |
+| Push from rest | 2,180 cm/s², falling to 680 at a sprint | 1,000 cm/s², falling to 653 |
+| Top speed | 640 cm/s, 98% of it after 0.48 s | 545 cm/s, 98% of it after 0.65 s |
+| Ground covered | 193 cm in 0.5 s, 513 cm in 1 s | 114 cm in 0.5 s, 377 cm in 1 s |
+| Stop from top speed | 90 cm in 0.29 s | 162 cm in 0.60 s |
+| Full reversal | 0.76 s | Not measured |
+
+`check` holds the rally and drill figures within about 4%. They are gameplay tuning, not measurements of athletes. A 2,180 cm/s² first step is about twice a sprinter's start, by my estimate rather than a cited figure. The rally needs it because the median shot in James's logs left 1.18 s to cover 2.9 m. Change the figures with a playtest, then update the test.
+
+At a sprint the feet land 5.3 times a second and both are off the ground for 22% of the time. The chest leans about 7 cm into a push and sits back under braking, and the hips sink under load. These are drawn from the simulated acceleration. They don't change where the player goes.
+
+When the player holds A with time in hand, the run slows at one steady rate that ends at the setup point at least 250 ms before contact. Without that time it holds speed and brakes at 2,250 cm/s² as late as it can. The first 250 ms of push after the 240 ms plant rises from 70% to full strength.
+
+The simulation steps 240 times a second. The player, ball and camera are drawn at the time left over after the last whole step, so motion stays even when a frame isn't a whole number of steps. The camera follows 38% of the player's sideways position through a critically damped spring.
+
+### Ball stress checks
+
+[StressCheck.cpp](../unreal-prototype/Source/Baseline/StressCheck.cpp) launches 360 balls from 50 to 137 km/h with spin from 3,800 rpm of backspin to 5,700 rpm of topspin. Energy never rises in flight or at a bounce, friction never reverses the slip at the contact point, and the bounce point moves by less than 0.1 cm when the tick lands at a different moment. The target solver integrates in steps of 1/60 s while flight uses 1/240 s, so a slow, heavily spun ball can land up to 7.5 cm from its target.
+
+At 94 km/h, a slice arrives at 10.7° and keeps 80% of its horizontal pace. A flat ball arrives at 15.8° and keeps 71%. Topspin of 2,400 rpm arrives at 20.9°, keeps 78% and rises to 105 cm after the bounce against 66 cm for the flat ball. Lift stops growing once the ball's surface speed reaches about half its air speed, so extra spin beyond that changes the bounce, not the flight.
+
+The same file hits 2,160 returns across every stroke, charge, aim and feed. A release inside the green window landed in every time, including at full width. Only releases 150 ms out with a full-width aim went out. See the [roadmap](roadmap.md#decide-before-adding-more-realism) for what that means for risk.
+
 ### Performance checks
+
+`./unreal-prototype/launch.command rallycheck 1080p -RealTime` reported a 16.67 ms median frame interval on an Apple M6 at 60 frames a second, with four simulation steps in 1,032 of 1,043 frames. Uncapped, the same editor build ran the 1080p rally at a 6.9 ms median and 8.9 ms at the 95th percentile. At that rate 1,575 frames ran two simulation steps and 795 ran one, which is why the player and ball are drawn between steps. These are single runs of the editor build, not a packaged app or a long session.
 
 Run a packaged Mac development build with `-BaselineCheck -NoPracticeShots -windowed -ResX=1280 -ResY=720 -stdout -FullStdOutLogOutput`. Check `Practice simulation: passed` and `Baseline check: 2/2 in` before using the `Drill profile` lines. Each scripted frame simulates four ticks. Simulation time includes input-independent game updates and impact effects. Pose time includes CPU mesh submission, not GPU rendering. The frame interval is the engine's delta, not display latency.
 

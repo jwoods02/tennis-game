@@ -6,6 +6,12 @@ namespace
 {
 FVector Reverse(FVector V) { return {-V.X,-V.Y,V.Z}; }
 
+FVector Recovery(const Practice& P)
+{
+    const FVector Home=FVector(-1220,P.Aim.Y*95,0)-P.Player;
+    return P.Swing-P.Duration>.3 ? (Home/95).GetClampedToMaxSize(1.) : FVector::ZeroVector;
+}
+
 Ball Opposite(Ball B)
 {
     B.P=Reverse(B.P);
@@ -98,8 +104,7 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     }
     Practice& Receiver=FarReceiving ? Opponent : Near;
     Practice& Sender=FarReceiving ? Near : Opponent;
-    const FVector Home=FVector(-1220,Sender.Aim.Y*95,0)-Sender.Player;
-    const FVector Recover=Sender.Swing-Sender.Duration>.3 ? (Home/95).GetClampedToMaxSize(1.) : FVector::ZeroVector;
+    const FVector Recover=Recovery(Sender);
     Near.Assist=!Demo;
     const bool Club=Level==0 && FarReceiving;
     Opponent.RunCap=Level==0 ? 510 : 640;
@@ -108,7 +113,7 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     {
         const FVector Gap=Receiver.Setup-Receiver.Player;
         const int Reaction=Club ? 72 : 42;
-        Stick=Receiver.Frame<Reaction ? FVector::ZeroVector : (Gap/75).GetClampedToMaxSize(1.);
+        Stick=Receiver.Frame<Reaction ? Recovery(Receiver) : (Gap/75).GetClampedToMaxSize(1.);
         if (Receiver.HitFrame && Receiver.Frame>=Reaction && Receiver.ReleaseIn<(Club ? .39 : .57) && Receiver.ReleaseIn>0 &&
             !Receiver.Committed && !Receiver.Holding)
         {
@@ -163,12 +168,13 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
 
 static bool CheckRunningLoad()
 {
-    struct Run { FVector Start, Velocity, Goal; int Frames, Release; };
+    struct Run { FVector Start, Velocity, Goal; int Frames, Release; int Wing=-1; };
     // Positions and velocities at load from three marked backhands. Foot phase is approximate.
     const Run Cases[]={
         {{-1250,-83,0},{0,-438,0},{-1234,-258,0},120,76},
         {{-1328,-62,0},{-23,-320,0},{-1361,-256,0},89,32},
-        {{-1348,238,0},{-210,589,0},{-1327,183,0},122,84}
+        {{-1348,238,0},{-210,589,0},{-1327,183,0},122,84},
+        {{-1248,220,0},{0,640,0},{-1270,193,0},57,36,1}
     };
     for (const Run& R : Cases)
     {
@@ -180,9 +186,9 @@ static bool CheckRunningLoad()
         G.Velocity=R.Velocity;
         G.PreviousStick=R.Velocity.GetSafeNormal2D();
         G.Setup=R.Goal;
-        G.Side=-1;
+        G.Side=R.Wing;
         G.HitFrame=R.Frames;
-        G.Contact=R.Goal+FVector(50,-81,60);
+        G.Contact=R.Goal+FVector(50,R.Wing>0 ? 99 : -81,60);
         G.Press();
         for (;G.Frame<G.HitFrame;++G.Frame)
         {
@@ -198,7 +204,8 @@ static bool CheckRunningLoad()
         UE_LOG(LogTemp,Display,TEXT("Load check: carry %.0f assist %.0f gap %.0f cm: %s"),G.CarryDistance,
             G.AssistDistance,FVector::Dist2D(G.Player,G.Setup),Hit ? TEXT("hit") : *G.MissReason);
         if (G.AssistDistance>AdjustmentLimit+.01 || (R.Velocity.Y<0 && (!Hit || G.CarryDistance<100))) return false;
-        if (R.Velocity.Y>0 && (Hit || G.MissReason!=TEXT("Move left"))) return false;
+        if (R.Wing>0 && !Hit) return false;
+        if (R.Wing<0 && R.Velocity.Y>0 && (Hit || G.MissReason!=TEXT("Move left"))) return false;
     }
     Practice Cross;
     Cross.Rallying=Cross.Assist=true;

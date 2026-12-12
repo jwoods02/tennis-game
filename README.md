@@ -10,9 +10,11 @@ Run `./unreal-prototype/launch.command rally` and press X. Each point starts wit
 
 Both players use C's stabilised joint solver. With the four local tracks from **Test motion from video**, they also blend in the captured movement around contact. Missing tracks fall back to the game pose. The packaged Mac app predates rally mode.
 
-`./unreal-prototype/launch.command check` tests the drill and rally simulation. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
+`./unreal-prototype/launch.command check` tests the drill, rally, movement and stress simulations. It fails if any of the four doesn't pass. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
-Hold A while running to keep your momentum and use the stick to aim. Your player brakes as they reach the ball. The game can adjust your position by up to 56 cm in the last 380 ms before contact. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. Centre the stick to stop. There’s no automatic return to the middle.
+Add `-FramesFrom=16.2 -FramesTo=17.35` after the resolution to save every frame between those game times to `unreal-prototype/Saved/Frames/`. Add `-RealTime` to run at the display's pace instead of a fixed 60 frames a second. The `Rally pacing` line then reports the frame interval and how many simulation steps each frame ran.
+
+Hold A while running to keep your momentum and use the stick to aim. With time in hand, your player eases off over the remaining distance and sets their feet at least a quarter of a second before contact. A late arrival still brakes hard. The game can adjust your position by up to 56 cm in the last 380 ms before contact. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. The first push out of a shot has 70% of its usual strength and returns to full over the next quarter of a second. Centre the stick to stop. There’s no automatic return to the middle.
 
 From a wide position, aim across the court and release in the green for a shorter, wider angle. Press Menu or P and use left or right on **CPU level** to switch from Club to Competitive. Club reacts later, covers less ground and aims farther inside the lines.
 
@@ -37,7 +39,7 @@ With Unreal Engine 5.9, Xcode and the Metal toolchain installed, run `./unreal-p
 
 For a wide ball, start running before holding A. Your player can carry that run into the swing. Centre the stick before aiming to avoid carrying your movement direction into the shot. Without feeds, hold left as you start loading to practise a backhand.
 
-Run `./unreal-prototype/launch.command check` for the physics and movement checks and a scripted two-ball drill. The check saves frames and `Check.log` in `unreal-prototype/Saved/`. Use `controller` for the input test or `editor` to open the project with Unreal MCP on local port 18759.
+Run `./unreal-prototype/launch.command check` for the physics, movement and stress checks and a scripted two-ball drill. The check saves frames and `Check.log` in `unreal-prototype/Saved/`. Use `controller` for the input test or `editor` to open the project with Unreal MCP on local port 18759.
 
 ## Compare strokes at court level
 

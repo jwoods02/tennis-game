@@ -8,6 +8,13 @@
 
 namespace Tennis { struct Pose; }
 
+struct FMotionFrame
+{
+    double Weight=0;
+    FVector Joints[13];
+    bool Valid=false;
+};
+
 struct FStrokeHistory
 {
     FVector LastFace{}, LastAxis{};
@@ -34,6 +41,7 @@ public:
     bool bFrozen = false;
     bool bGuides = false;
     int Selection = 0;
+    double Accumulator = 0;
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Rig;
@@ -45,7 +53,7 @@ private:
     double NextSample=0;
     void Record(const TCHAR* Kind,bool Far,FVector Stick);
     Tennis::Event PlayStep(FVector Stick);
-    TArray<FString> Tracks[4];
+    TArray<FMotionFrame> Tracks[4];
     FStrokeHistory History[2];
     void DrawRallyPlayer(bool Far);
     TArray<FTransform> BindPose;
@@ -53,12 +61,16 @@ private:
     void DrawAthlete(const Tennis::Pose& Body,bool Far=false);
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
-    double Accumulator = 0;
     double SoundUntil = 0;
+    double CameraY = 0, CameraSpeed = 0;
+    bool bCameraSet = false;
+    bool LoadTrack(int Stroke,TArray<FMotionFrame>& Frames) const;
     bool bCheck = false;
+    bool bFixedFrames = false;
+    int StepsPerFrame[9]{};
     int ReviewFrame=-1;
     bool bHybrid=false;
-    TArray<FString> MotionFrames;
+    TArray<FMotionFrame> MotionFrames;
     void ApplyMotion(Tennis::Pose& Body,int Frame,bool Far=false,double Blend=1);
     void CaptureTechnique();
     int CheckStage = 0;

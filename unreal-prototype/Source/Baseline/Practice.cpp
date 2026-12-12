@@ -58,6 +58,7 @@ void Practice::PlanRally()
 {
     double Best=1.e9;
     const int Previous=HitFrame;
+    const int PreviousWing=Side;
     for (int i=FMath::Max(FirstBounce+1,Frame+2);i<Path.Num()-1;i+=2)
     {
         const FVector P=Path[i];
@@ -72,7 +73,7 @@ void Practice::PlanRally()
             const double Height=FMath::Abs(P.Z-102);
             const double Score=.36*Travel+3*Rush+.62*Height+1.6*FMath::Max(0.,Height-32)
                 +2*FMath::Max(0.,FMath::Abs(Goal.Y)-490)
-                +(Previous ? .45*FMath::Abs(i-Previous)+(Wing==Side ? 0 : 15) : 0);
+                +(Previous ? .45*FMath::Abs(i-Previous)+(Wing==PreviousWing ? 0 : 15) : 0);
             if (Score>=Best) continue;
             Best=Score;
             HitFrame=i;
@@ -281,7 +282,8 @@ Event Practice::Tick(FVector Stick)
         const double Lead=ReleaseIn+Windup;
         const double Read=FMath::SmoothStep(0.,.46,.96-Lead);
         const double Room=1-FMath::SmoothStep(170.,355.,FVector::Dist2D(Setup,Player));
-        const double TargetTurn=Side*Read*Room;
+        const double Intent=Assist && !Holding ? FMath::SmoothStep(65.,210.,Side*Velocity.Y) : 1.;
+        const double TargetTurn=Side*Read*Room*Intent;
         Anticipation+=FMath::Clamp(TargetTurn-Anticipation,-Step*4,Step*4);
     }
     else if (!Committed && Swing>Duration+.26)

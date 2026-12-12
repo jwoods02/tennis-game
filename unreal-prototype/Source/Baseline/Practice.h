@@ -10,6 +10,9 @@ constexpr double Green = .078;
 constexpr double AdjustmentLimit = 56;
 constexpr double AdjustmentWindow = .38;
 constexpr double PlantTime = .24;
+constexpr double SetTime = .25;
+constexpr double FootStride = 46;
+constexpr double FootReach = 52;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 constexpr double BallRadius = 3.35;
@@ -35,6 +38,8 @@ struct Conditions
     static Conditions From(const Machine& Config);
 };
 bool CheckPractice();
+bool CheckMovement();
+bool CheckStress();
 
 struct Ball
 {
@@ -72,7 +77,7 @@ struct Practice
     bool IgnoreStick=false, Chase=false;
     double StepIn=1;
     double Anticipation=0, RunOut=0;
-    FVector Player{-1250,0,0}, Velocity{}, Aim{}, Contact{-1200,100,100}, Landing{};
+    FVector Player{-1250,0,0}, Velocity{}, Effort{}, Aim{}, Contact{-1200,100,100}, Landing{};
     Foot Feet[2] = {Foot(-33), Foot(33)};
     int NextFoot = 1;
     double Time = 0, Load = 0, Charge = 0, Swing = 1, ResultTime = 0;

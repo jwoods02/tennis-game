@@ -17,7 +17,6 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
-#include "Misc/FileHelper.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Baseline, "Baseline");
 
@@ -50,6 +49,7 @@ void ABaselineGameMode::BeginPlay()
     if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
+    bFixedFrames=(bCheck || bDemo) && !FParse::Param(FCommandLine::Get(),TEXT("RealTime"));
     if (ReviewFrame<0)
     {
         const FString Folder=FPaths::ProjectSavedDir()/TEXT("Playtests");
@@ -77,12 +77,7 @@ void ABaselineGameMode::BeginPlay()
             FarRig->SetRelativeRotation(FRotator(0,180,0));
             FarRig->RegisterComponent();
         }
-        for (int i=0;i<4;++i)
-        {
-            const FString File=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Capture/stroke%d.csv"),i);
-            if (!FFileHelper::LoadFileToStringArray(Tracks[i],*File) || Tracks[i].Num()!=60)
-                UE_LOG(LogTemp,Warning,TEXT("Using game pose: missing track %s"),*File);
-        }
+        for (int i=0;i<4;++i) LoadTrack(i,Tracks[i]);
         if (bDemo) Match.Start(Game);
     }
     if (bCheck)
@@ -90,6 +85,8 @@ void ABaselineGameMode::BeginPlay()
         const bool Valid=Tennis::CheckPractice();
         UE_LOG(LogTemp,Display,TEXT("Rally simulation: %s"),Tennis::CheckRally() ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Practice simulation: %s"),Valid ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Movement simulation: %s"),Tennis::CheckMovement() ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Stress simulation: %s"),Tennis::CheckStress() ? TEXT("passed") : TEXT("failed"));
     }
     for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
     {
@@ -207,10 +204,13 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         }
     }
     const double Start=bCheck ? FPlatformTime::Seconds() : 0;
-    Accumulator += bCheck || bDemo ? 1./60 : FMath::Min(DeltaSeconds,.08f);
+    const double Elapsed=bFixedFrames ? 1./60 : FMath::Min(DeltaSeconds,.08f);
+    Accumulator += Elapsed;
+    int Steps=0;
     while (Accumulator>=Tennis::Step)
     {
         Accumulator -= Tennis::Step;
+        ++Steps;
         const auto Event = PlayStep(Stick);
         if (Event!=Tennis::Event::None)
         {
@@ -237,20 +237,31 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         if (bDemo)
         {
             constexpr double Times[]={.65,1.35,2.15,3.4,5.3,7.5,10.,13.,16.};
-            if (FParse::Param(FCommandLine::Get(),TEXT("SwingFrames")) && Game.Time>1.43 && Game.Time<1.83)
+            float From=1.43f,To=1.83f;
+            const bool Window=FParse::Value(FCommandLine::Get(),TEXT("FramesFrom="),From) &&
+                FParse::Value(FCommandLine::Get(),TEXT("FramesTo="),To);
+            if ((Window || FParse::Param(FCommandLine::Get(),TEXT("SwingFrames"))) && Game.Time>From && Game.Time<To)
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-                    FString::Printf(TEXT("Swing%d.png"),FMath::RoundToInt32(Game.Time*60))),true,false);
+                    FString::Printf(TEXT("%s%d.png"),Window ? TEXT("Frames/Frame") : TEXT("Swing"),FMath::RoundToInt32(Game.Time*60))),true,false);
             if (CheckStage<UE_ARRAY_COUNT(Times) && Game.Time>=Times[CheckStage])
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
                     FString::Printf(TEXT("Rally%d.png"),CheckStage++)),true,false);
+            ++StepsPerFrame[FMath::Min(Steps,8)];
+            FrameMs.Add(DeltaSeconds*1000);
             if (Game.Time>18)
             {
+                FrameMs.Sort();
+                FString Counts;
+                for (int i=0;i<=8;++i)
+                    if (StepsPerFrame[i]) Counts+=FString::Printf(TEXT(" %d:%d"),i,StepsPerFrame[i]);
+                UE_LOG(LogTemp,Display,TEXT("Rally pacing: %d frames, interval median %.2f p95 %.2f max %.2f ms, simulation steps per frame%s"),
+                    FrameMs.Num(),FrameMs[FrameMs.Num()/2],FrameMs[FrameMs.Num()*95/100],FrameMs.Last(),*Counts);
                 UE_LOG(LogTemp,Display,TEXT("Rally playback: longest %d, points %d"),Match.Longest,Match.Played);
                 FPlatformMisc::RequestExit(false);
             }
         }
     }
-    else DrawAthlete(Tennis::Pose(Game));
+    else DrawAthlete(Tennis::Pose(Game,Accumulator));
     if (bCheck && Game.Time>.45)
     {
         const double AfterPose=FPlatformTime::Seconds();
@@ -260,7 +271,16 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     if (CourtCamera)
     {
-        CourtCamera->SetActorLocation(FVector(-2380,Game.Player.Y*.38,825));
+        // A critically damped follow keeps a hard first step from shaking the whole court.
+        const double Target=(Game.Player.Y+Game.Velocity.Y*Accumulator)*.38;
+        constexpr double Stiffness=9;
+        const double Offset=bCameraSet ? CameraY-Target : 0.;
+        const double Carry=(CameraSpeed+Stiffness*Offset)*Elapsed;
+        const double Decay=FMath::Exp(-Stiffness*Elapsed);
+        CameraSpeed=bCameraSet ? (CameraSpeed-Stiffness*Carry)*Decay : 0.;
+        CameraY=Target+(Offset+Carry)*Decay;
+        bCameraSet=true;
+        CourtCamera->SetActorLocation(FVector(-2380,CameraY,825));
         // Track sideways without rotating subpixel service lines through the pixel grid.
         CourtCamera->SetActorRotation(FRotator(bRally ? -24.2 : -24.9,0,0));
     }
@@ -304,10 +324,9 @@ void ABaselineGameMode::CaptureTechnique()
         CourtCamera->GetCameraComponent()->SetFieldOfView(48);
         if (Capture)
         {
-            const FString File=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Capture/stroke%d.csv"),Clip/2);
-            if (!FFileHelper::LoadFileToStringArray(MotionFrames,*File) || MotionFrames.Num()!=Frames)
+            if (!LoadTrack(Clip/2,MotionFrames))
             {
-                UE_LOG(LogTemp,Error,TEXT("Missing or invalid clip %s"),*File);
+                UE_LOG(LogTemp,Error,TEXT("Missing or invalid clip %d"),Clip/2);
                 FPlatformMisc::RequestExit(false);
                 return;
             }
@@ -424,7 +443,11 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     const bool Review=FParse::Param(FCommandLine::Get(),TEXT("Technique"));
     const bool Incoming=G.State==Tennis::Phase::Incoming;
     if (Incoming || G.State==Tennis::Phase::Outgoing || (G.Landed && G.B.P.X<1820))
-        DrawBall(G.B.P);
+    {
+        FVector Shown=G.B.P+G.B.V*Mode.Accumulator;
+        Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
+        DrawBall(Shown);
+    }
     if (Review) return;
     auto Caption=[&](const FString& Text,FLinearColor Color,float Left,float Top,float Size,bool Center=false)
     {

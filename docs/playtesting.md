@@ -6,7 +6,37 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 Use `7e5e3bd` as the Mac reference for the next athlete comparison. Run `./unreal-prototype/launch.command rally 1080p`, select Club and press X. Use the editor build, not the older packaged app. For the same upper-body movement, keep the four local [motion tracks](../README.md#test-motion-from-video) available.
 
-### What to preserve on screen
+### Movement review after `98f9afc`
+
+James approved the revised 1080p rally after a second pass on preparation. Stay neutral on centre feeds until the player holds A or builds lateral momentum towards the stroke. Check both the procedural pose and the captured upper body. When a sprint would carry the player through the ball, brake harder within the existing 56 cm adjustment budget. The running-load regression includes that forehand and a wrong-direction miss that should still miss.
+
+James reported that movement and weight still felt off. His six rally logs showed why. In 99 of 2,566 movement samples the player travelled at least 8 cm less than their speed implied, mostly while accelerating. The foot solver was holding the body within 46 cm of the planted foot. Depending on which foot stepped first, a start could stop the player dead for 58 ms and cost 18 cm. The same clamp cut short the carry through a plant.
+
+The body now leads and the feet follow. See [movement](physics.md#movement) for the model. Other changes in the same review:
+
+- **Acceleration:** the first step is as strong as before, then the push fades towards a sprint. Top speed arrives after 0.48 s, not 0.32 s.
+- **Arriving:** with time in hand the player slows steadily into the setup instead of sprinting and stopping dead.
+- **Leaving:** the push out of a shot builds over a quarter of a second.
+- **Body:** longer strides with a flight phase, a lean into each push and a camera that eases after the player.
+- **CPU:** it keeps recovering until it reacts to your shot. It used to stop the moment you made contact.
+
+A scripted stand-in plays Club by hand in `check`. It reacts after 200 to 275 ms, presses A 300 to 650 ms before the release and releases 50 ms early on average, like the logged sessions. It measures how the court plays, not how it feels.
+
+| Build | Balls out of reach | Points won |
+| --- | --- | --- |
+| `98f9afc` | 2.6% of 2,765 shots | 100 of 229 |
+| Foot solver fixed, nothing else | 1.4% of 2,812 shots | 94 of 193 |
+| This review | 2.2% of 3,710 shots | 113 of 291 |
+
+The fix alone made Club easier, so the gentler acceleration spends that gain. Three or four seeded runs of 60 to 90 points each give these figures. Treat the difference between 2.2% and 2.6%, and between the win rates, as noise.
+
+Check these first, in this order:
+
+1. Start a run in each direction from a standstill. Both should leave at once.
+2. Sprint wide and hold A early. The player should glide into the setup. Compare with pressing A late.
+3. Hit on the run, then reverse. The plant carries about 15 cm further than before at the same speed, and the first steps back are softer. Say if recovery feels late.
+4. Watch the court while you change direction. It should no longer jump with each first step.
+
 
 James preferred the visibility and camera changes at `7e5e3bd`. The final session was a visual check, not a difficulty test: six of seven points ended without a swing.
 

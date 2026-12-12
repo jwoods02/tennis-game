@@ -12,7 +12,7 @@ case "${1:-play}" in
       *) echo "Usage: launch.command $1 [720p|1080p]" >&2; exit 1 ;;
     esac
     args=(/Game/Academy/California -game -Rally -windowed "${display[@]}" -nosplash "-abslog=$PWD/Saved/$1.log")
-    if [[ $1 == rallycheck ]]; then args+=(-RallyCheck -unattended); fi ;;
+    if [[ $1 == rallycheck ]]; then args+=(-RallyCheck -unattended "${@:3}"); fi ;;
   hybrid|audit) mkdir -p Saved/Hybrid
     args=(/Game/Academy/California -game -Rig -Technique -CapturePose -HybridReview -windowed -ResX=960 -ResY=540 -nosplash -unattended "-abslog=$PWD/Saved/Hybrid/${1}.log")
     if [[ $1 == audit ]]; then args+=(-AuditOnly); fi ;;
@@ -34,6 +34,7 @@ esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 if [[ ${1:-play} == rallycheck ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/RallyConsole.log 2>&1
+  grep 'Rally pacing:' Saved/rallycheck.log
   grep 'Rally playback:' Saved/rallycheck.log
   exit
 fi
@@ -71,6 +72,8 @@ if [[ ${1:-play} == check ]]; then
   grep 'Baseline:' Saved/Check.log
   grep 'Practice simulation: passed' Saved/Check.log
   grep 'Rally simulation: passed' Saved/Check.log
+  grep 'Movement simulation: passed' Saved/Check.log
+  grep 'Stress simulation: passed' Saved/Check.log
   grep 'Baseline check: 2/2 in' Saved/Check.log
   exit
 fi
