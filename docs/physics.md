@@ -14,7 +14,7 @@ The return is assisted. Timing, balance, movement, contact height and incoming v
 
 The [ITF rules](https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf) specify a 23.77 m court, 8.23 m wide for singles and 10.97 m for doubles. The California court includes both sets of lines. The net is 91.4 cm high at centre and 107 cm at the posts. A standard Type 2 ball is 6.54–6.86 cm across. The game uses 6.70 cm.
 
-[BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) projects the same radius used for bounces, line calls and contact. The ball looks smaller at the far baseline. The white seam is a visual cue, not a spin indicator. The shadow uses the scale at court level and spreads and fades with height.
+[BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) projects the regulation ball, then adds a visibility adjustment to the image only. At 1080p, a 3 px ball appears about 6 px across and an 8 px ball about 10 px. This preserves perspective without losing the ball at the far baseline. The white seam is a visual cue, not a spin indicator. The shadow uses the scale at court level and spreads and fades with height.
 
 The adult racket uses [Babolat's published 27-inch specifications](https://babolat.com/gb/pure-drive-gen11-unstrung/100-101552.html) as a size reference: 68.5 cm long, 645 cm² inside the frame, 16 mains and 19 crosses. The head is an ellipse. [Athlete.h](../unreal-prototype/Source/Baseline/Athlete.h) derives the distance from palm to string centre from the grip, frame and head dimensions, so the animation and rendered racket share the same contact point.
 

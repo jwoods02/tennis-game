@@ -1,5 +1,6 @@
 #include "BaselineGameMode.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
@@ -60,7 +61,10 @@ void AControllerCheckHUD::DrawBall(FVector Position)
     const FVector Ground=Project(Foot);
     const float Height=FMath::Clamp(float(Position.Z-Tennis::BallRadius)/215.f,0.f,1.f);
     // The transparent border of the felt texture isn't part of the ball.
-    const float Diameter=FVector::Dist2D(Center,Project(Position+Radius))*Size/TexelRadius;
+    const float Projected=2.f*FVector::Dist2D(Center,Project(Position+Radius));
+    const float Visibility=5.5f*FMath::Min(Canvas->ClipX/1920.f,Canvas->ClipY/1080.f);
+    const float Visible=FMath::Sqrt(Projected*Projected+Visibility*Visibility);
+    const float Diameter=Visible*Size/(2.f*TexelRadius);
     const float Width=FVector::Dist2D(Ground,Project(Foot+Radius))*Size/TexelRadius*(1.18f+.74f*Height);
     const float Depth=Width*FMath::Abs((Eye-Foot).GetSafeNormal().Z);
     DrawTexture(BallShadow,Ground.X-Width*.5f,Ground.Y-Depth*.5f,Width,Depth,0,0,1,1,

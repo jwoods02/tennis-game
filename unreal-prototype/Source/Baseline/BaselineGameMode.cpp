@@ -261,7 +261,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (CourtCamera)
     {
         CourtCamera->SetActorLocation(FVector(-2380,Game.Player.Y*.38,825));
-        CourtCamera->SetActorRotation(FRotator(bRally ? -24.2 : -24.9,-Game.Player.Y*.005,0));
+        // Track sideways without rotating subpixel service lines through the pixel grid.
+        CourtCamera->SetActorRotation(FRotator(bRally ? -24.2 : -24.9,0,0));
     }
 }
 
