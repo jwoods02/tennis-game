@@ -11,7 +11,51 @@ import {
   dt,
   intercept,
 } from './court.ts'
-import { accelerate, Opponent, strike } from './rally.ts'
+import { accelerate, Opponent, strike, setupDepth } from './rally.ts'
+
+test('adjustment steps retreat for depth, advance for a falling ball and stop near contact', () => {
+  const deep = launch({ x: 0, y: 1, z: -11 }, 0, 11, 'Topspin', 26)
+  const short = launch({ x: 0, y: 1, z: -11 }, 0, 6, 'Topspin', 17)
+  assert.ok(setupDepth(deep, 0, 12.25) > 12.8)
+  assert.ok(setupDepth(short, 0, 12.25) < 12.25)
+  assert.equal(setupDepth(intercept(deep, 11.4).ball, 0, 12.25), 12.25)
+})
+test('a sitter rewards a committed, balanced swing with pace, not a riskier target', () => {
+  const p = intercept(
+    launch({ x: 0, y: 0.48, z: -12 }, 1, 7.8, 'Topspin', 18),
+    11.7,
+  ).ball
+  const hit = (seconds, charge = 1, timing = 0, x = 0.23) =>
+    strike(p, x, 1, -1, charge, timing, { aimSeconds: seconds })
+  const drive = hit(0.5)
+  assert.equal(drive.feedback, 'Power drive')
+  assert.ok(drive.pace > 35)
+  assert.ok(drive.contact.width < side - 0.6)
+  for (const control of [
+    hit(0.1),
+    hit(0.5, 0.4),
+    hit(0.5, 1, 0.09),
+    hit(0.5, 1, 0, -0.22),
+  ]) {
+    assert.ok(control.pace < drive.pace - 6)
+    assert.ok(control.contact.width < side)
+  }
+  assert.ok(hit(0.5, 1, 0.155).contact.width > side)
+  assert.equal(hit(0.1).contact.width, drive.contact.width)
+  const bot = new Opponent()
+  bot.x = -2
+  bot.read(drive.ball, () => 0.5)
+  for (let i = 0; i < 250; i++) {
+    const reply = bot.update(drive.ball, true, 0.23, 0)
+    if (reply) {
+      assert.equal(reply, 'miss')
+      assert.equal(drive.ball.bounces, 1)
+      return
+    }
+    assert.notEqual(step(drive.ball), 'net')
+  }
+  assert.fail('expected opponent to attempt a return')
+})
 
 test('a deep drive forces a higher, slower, more central reply on either side', () => {
   for (const side of [-1, 1]) {

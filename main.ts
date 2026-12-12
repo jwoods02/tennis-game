@@ -10,7 +10,14 @@ import {
   type Ball,
 } from './court.ts'
 import { aim, mark, pose, draw, opponentPose, rallyView } from './view.ts'
-import { accelerate, Opponent, strike, windowSize } from './rally.ts'
+import {
+  accelerate,
+  Opponent,
+  strike,
+  windowSize,
+  setupDepth,
+  playerAim,
+} from './rally.ts'
 import * as log from './playtest.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -68,6 +75,9 @@ let reach = 1,
   offset = -0.55,
   load = 0,
   timing = 0,
+  aimSeconds = 0,
+  aimSide = 0,
+  preferredZ = z,
   assist = 0,
   stepLift = 0,
   stepSide = 1,
@@ -93,7 +103,7 @@ function untilContact(b: Ball) {
 }
 function ready() {
   phase = 'run'
-  ax = az = load = assist = charge = 0
+  ax = az = load = assist = charge = aimSeconds = aimSide = 0
 }
 const status = el('status')
 function start() {
@@ -161,9 +171,11 @@ addEventListener('keydown', (e) => {
   if (directions.has(e.code)) heldAim = ''
   if (e.code === 'Space' && ball && !outgoing && !result && phase === 'run') {
     phase = 'load'
+    preferredZ = setupDepth(ball, x, z)
     log.respond('load')
     log.record('load', {
       human: human(),
+      preferredZ,
       remainingMs: untilContact(ball) * 1000,
     })
     assist = 0.56
@@ -224,7 +236,11 @@ function tick() {
   const moving = phase === 'run' && !(mode === 3 && result) && !grace
   if (ball && !result)
     log.clock(moving ? dx : 0, moving ? dz : 0, !outgoing && phase === 'run')
-  const velocity = accelerate(vx, vz, moving ? dx : 0, moving ? dz : 0)
+  const adjust =
+    phase === 'load' && ball && untilContact(ball) > 0.23
+      ? clamp((preferredZ - z) * 1.6, -0.46, 0.46)
+      : 0
+  const velocity = accelerate(vx, vz, moving ? dx : 0, moving ? dz : adjust)
   vx = velocity.vx
   vz = velocity.vz
   x = clamp(x + vx * dt, -6, 6)
@@ -273,6 +289,9 @@ function tick() {
   if (!outgoing && !result) {
     if (phase === 'load') {
       load += dt
+      if (dx !== aimSide) aimSeconds = 0
+      aimSide = dx
+      if (dx) aimSeconds += dt
       charge = clamp(load / 0.75, 0, 1)
       ax += clamp(dx - ax, -dt * 5, dt * 5)
       az += clamp(dz - az, -dt * 5, dt * 5)
@@ -310,13 +329,14 @@ function tick() {
         finish('Out of reach · Move before loading')
         return
       }
-      const shot = strike(ball, x, ax, az, charge, timing)
+      const shot = strike(ball, x, ax, az, charge, timing, { aimSeconds })
       const { pace } = shot
       feedback = shot.feedback
       ball = shot.ball
       log.flight('human', ball, human(), cpu(), rival.z, {
         feedback,
         contact: shot.contact,
+        aimMs: aimSeconds * 1000,
         aim: [ax, az],
         timingMs: timing * 1000,
         charge,
@@ -384,7 +404,7 @@ function frame(now: number) {
     el('needle').style.left = `${progress * 100}%`
   }
   mark.visible = markAge < 0.55
-  const shot = target(x, z, ax, az, 'Topspin')
+  const shot = target(x, z, playerAim(ax), az, 'Topspin')
   aim.position.set(shot.x, 0.017, shot.z)
   const swing =
     phase === 'swing'

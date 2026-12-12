@@ -25,6 +25,37 @@ export function contactDifficulty(ball: Ball) {
   const pace = clamp((Math.hypot(ball.vx, ball.vz) - 9) / 9, 0, 1)
   return clamp(Math.max(low, high) * 0.74 + rising * (0.28 + 0.35 * pace), 0, 1)
 }
+export function setupDepth(ball: Ball, x: number, z: number) {
+  const current = intercept(ball, z - 0.55)
+  if (current.time < 0.28 || !Number.isFinite(current.time)) return z
+  const limit = Math.min(1.25, (current.time - 0.2) * 2.8)
+  let best = z,
+    cost = Infinity
+  for (let i = -6; i <= 6; i++) {
+    const candidate = clamp(z + (limit * i) / 6, 8.5, 13.1)
+    const hit = intercept(ball, candidate - 0.55)
+    if (!Number.isFinite(hit.time) || hit.ball.bounces !== 1 || hit.time < 0.22)
+      continue
+    const b = hit.ball
+    const outside = Math.max(0, 0.99 - b.y, b.y - 1.4)
+    const stretch = Math.max(0, Math.abs(b.x - x) - 1.45)
+    const falling = clamp(-b.vy - 0.5, 0, 3)
+    const score =
+      contactDifficulty(b) +
+      outside * 0.85 +
+      stretch * 0.42 +
+      falling * 0.13 +
+      Math.abs(candidate - z) * 0.085
+    if (score < cost) {
+      cost = score
+      best = candidate
+    }
+  }
+  return best
+}
+
+export const playerAim = (axis: number) => axis * (3.36 / 3.78)
+
 export function strike(
   ball: Ball,
   playerX: number,
@@ -32,11 +63,18 @@ export function strike(
   az: number,
   charge: number,
   timing: number,
+  player?: { aimSeconds: number },
 ) {
   const facing = Math.sign(ball.vz)
   const gap = ball.x - playerX
   const difficulty = contactDifficulty(ball)
-  const shot = target(ball.x, ball.z * facing, ax, az, 'Topspin')
+  const shot = target(
+    ball.x,
+    ball.z * facing,
+    player ? playerAim(ax) : ax,
+    az,
+    'Topspin',
+  )
   const stretch = clamp((Math.abs(gap) - 1.08) / 0.45, 0, 1)
   const cramped = clamp((0.62 - Math.abs(gap)) / 0.62, 0, 1)
   const green = windowSize(charge)
@@ -47,31 +85,49 @@ export function strike(
     0,
     1,
   )
+  const commitment = player
+    ? clamp((player.aimSeconds - 0.12) / 0.25, 0, 1) * Math.abs(ax)
+    : 0
+  const timingDrift = player ? error * (0.15 + 0.85 * Math.abs(error)) : error
   const drift =
     Math.sign(gap) *
-    (error * (0.95 + 1.55 * charge) + stretch * 0.65 - cramped * 0.5)
+    (timingDrift * (0.95 + 1.55 * charge) + stretch * 0.65 - cramped * 0.5)
+  const opportunity =
+    clamp((ball.y - 0.9) / 0.35, 0, 1) *
+    clamp((1.8 - ball.y) / 0.22, 0, 1) *
+    clamp((15 - Math.hypot(ball.vx, ball.vz)) / 4, 0, 1) *
+    clamp((3.6 - Math.abs(ball.vy)) / 1.7, 0, 1)
+  const attack =
+    commitment *
+    opportunity *
+    clamp((charge - 0.55) / 0.35, 0, 1) *
+    clamp(1 - stretch * 2 - cramped * 2 - Math.abs(error) * 4, 0, 1)
   const feedback =
-    error !== 0
-      ? timing < 0
-        ? 'Early'
-        : 'Late'
-      : stretch > 0.45
-        ? 'Stretched'
-        : cramped > 0.55
-          ? 'Jammed'
-          : difficulty > 0.58
-            ? 'Defensive'
-            : 'Clean'
-  const width = (shot.x + drift) * (1 - 0.72 * difficulty)
+    attack > 0.48
+      ? 'Power drive'
+      : error !== 0
+        ? timing < 0
+          ? 'Early'
+          : 'Late'
+        : stretch > 0.45
+          ? 'Stretched'
+          : cramped > 0.55
+            ? 'Jammed'
+            : difficulty > 0.58
+              ? 'Defensive'
+              : 'Clean'
+  const width = (shot.x + drift) * (1 - 0.72 * difficulty * (1 - attack))
   const depth =
     (shot.z + penalty * 3) * (1 - 0.68 * difficulty) - 7.6 * 0.68 * difficulty
   const drive = shot.speed * (0.77 + 0.28 * charge) * (1 - 0.14 * penalty)
   // Bound flight time on low-power digs so a defensive reply isn't a sky lob.
   const distance = Math.hypot(width - ball.x, depth * facing - ball.z)
-  const pace = Math.max(
+  const normal = Math.max(
     Math.min(drive, distance / 1.16),
     drive * (1 - 0.3 * difficulty),
   )
+  const pace =
+    normal + attack * Math.max(0, Math.min(37, distance / 0.61) - normal)
   return {
     feedback,
     pace,
@@ -80,6 +136,7 @@ export function strike(
       verticalSpeed: ball.vy,
       incomingKmh: Math.hypot(ball.vx, ball.vz) * 3.6,
       difficulty,
+      attack,
       width,
       depth: depth * facing,
     },
