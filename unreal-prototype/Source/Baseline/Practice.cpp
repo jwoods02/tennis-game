@@ -135,7 +135,8 @@ Event Practice::Tick(FVector Stick)
         Charge = FMath::Min(1.,Charge+Step/.68);
         Aim = FMath::Lerp(Aim, Stick, .075);
     }
-    if (Swing > .53) Load = FMath::Clamp(Load+(Holding ? 3.7 : -5)*Step,0.,1.);
+    if (Holding) Load = Charge;
+    else if (Swing > Duration+.29) Load = FMath::Max(0., Load-Step*3);
     const bool Locked = Swing < Duration+.16;
     FVector Desired = Holding || Grace>0 || Locked ? FVector::ZeroVector : Stick*545;
     if (State==Phase::Incoming && Holding && ReleaseIn>-.05)
@@ -216,29 +217,43 @@ Event Practice::Tick(FVector Stick)
 void Practice::Footwork()
 {
     const double Speed = Velocity.Size2D();
-    const double Interval = FMath::Clamp(.21-Speed*.00018,.108,.21);
-    for (Foot& F : Feet)
+    const double Run = FMath::SmoothStep(95.,400.,Speed);
+    const double Interval = .17-.063*Run;
+    const double Heading = FMath::Clamp(Velocity.Y/420.,-1.,1.)*70*Run;
+    auto Goal = [&](int Index, double Lead)
     {
-        if (F.Progress>=1) continue;
-        F.Progress = FMath::Min(1.,F.Progress+Step/Interval);
-        F.At = FMath::Lerp(F.Start,F.End,FMath::SmoothStep(0.,1.,F.Progress));
-        F.At.Z = (5+Speed*.016)*FMath::Sin(PI*F.Progress);
-        return;
-    }
-    for (int i=0;i<2;++i)
+        const double S = Index ? 1. : -1.;
+        const FVector Stance = FVector(-S*(4+Load*13),S*(30+Load*3-Run*19),0)
+            .RotateAngleAxis(Heading,FVector::UpVector);
+        return Player+Stance+Velocity*Lead;
+    };
+    if (Feet[0].Progress>=1 && Feet[1].Progress>=1)
     {
-        const int Index = (NextFoot+i)%2;
+        const double Left = FVector::Dist2D(Feet[0].At,Goal(0,Interval*.65));
+        const double Right = FVector::Dist2D(Feet[1].At,Goal(1,Interval*.65));
+        if (FMath::Max(Left,Right)<10) return;
+        const int Index = FMath::Abs(Left-Right)<5 ? NextFoot : int(Right>Left);
         Foot& F = Feet[Index];
-        const double Side = Index ? 1 : -1;
-        const double Run = FMath::SmoothStep(100.,470.,Speed);
-        const FVector Stance(-Side*(6+Load*17+Run*9),Side*(33+Load*5-Run*27),0);
-        FVector Goal = Player + Stance + Velocity*Interval*1.55;
-        if (FVector::Dist2D(Goal,F.At)<14) continue;
         F.Start = F.At;
-        F.End = Goal;
+        F.StartYaw = F.Yaw;
         F.Progress = 0;
         NextFoot = 1-Index;
-        break;
     }
+    const int Index = 1-NextFoot;
+    Foot& F = Feet[Index];
+    const FVector Anchor = Feet[NextFoot].At;
+    // A planted foot limits travel until the other shoe takes the weight.
+    Player = Anchor+(Player-Anchor).GetClampedToMaxSize2D(42.);
+    F.Progress = FMath::Min(1.,F.Progress+Step/Interval);
+    const double Blend = FMath::SmoothStep(0.,1.,F.Progress);
+    if (F.Progress<.8)
+    {
+        F.End = Goal(Index,Interval*(1.48-F.Progress));
+        F.EndYaw = Heading+(Index ? 12 : -12)+Load*17;
+    }
+    F.At = FMath::Lerp(F.Start,F.End,Blend);
+    F.At = Player+(F.At-Player).GetClampedToMaxSize2D(42.);
+    F.At.Z = F.Progress>=1 ? 0 : (3+Run*12)*FMath::Square(FMath::Sin(PI*F.Progress));
+    F.Yaw = FMath::Lerp(F.StartYaw,F.EndYaw,Blend);
 }
 }

@@ -56,6 +56,7 @@ void ABaselineGameMode::BeginPlay()
     {
         if (It->GetAutoActivatePlayerIndex()!=0) continue;
         CourtCamera = *It;
+        CourtCamera->GetCameraComponent()->SetFieldOfView(56);
         auto& Settings = CourtCamera->GetCameraComponent()->PostProcessSettings;
         Settings.bOverride_AutoExposureBias = true;
         Settings.AutoExposureBias = -.85f;
@@ -147,8 +148,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     BallMesh->SetWorldLocation(Game.B.P);
     if (CourtCamera)
     {
-        CourtCamera->SetActorLocation(FVector(-1860,Game.Player.Y*.76,395));
-        CourtCamera->SetActorRotation(FRotator(-17.5,-Game.Player.Y*.016,0));
+        CourtCamera->SetActorLocation(FVector(-2380,Game.Player.Y*.38,825));
+        CourtCamera->SetActorRotation(FRotator(-24.9,-Game.Player.Y*.005,0));
     }
 }
 
@@ -245,7 +246,7 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
     if (Incoming || G.State==Tennis::Phase::Outgoing)
     {
         const FVector P=Project(G.B.P);
-        const float Radius=FMath::Clamp(3000./(G.B.P.X+1860),3.,6.)*S;
+        const float Radius=FMath::Clamp(4200./(G.B.P.X+2380),3.,6.)*S;
         for (int i=0;i<12;++i)
             DrawLine(P.X,P.Y,P.X+Radius*FMath::Cos(i*PI/6),P.Y+Radius*FMath::Sin(i*PI/6),Lime,1.8*S);
     }

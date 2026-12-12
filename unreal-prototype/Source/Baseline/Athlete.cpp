@@ -90,35 +90,44 @@ Pose::Pose(const Practice& G)
 {
     const bool ReadyToHit = G.Swing>G.Duration+.64;
     const double T = ReadyToHit ? -G.Duration : G.Swing-G.Duration;
+    const double Power = G.Charge;
     const double Finish = Ease(0,.29,T), Recover = Ease(.29,.64,T);
     const double Active = ReadyToHit ? 0. : 1-Recover;
     const double Prep = G.Load*(1-Ease(-G.Duration,0,T));
     const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
     const double Running = G.Velocity.Size2D()/545;
     const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
-    const double Weight = Prep*.74 - (Drive*.2+Finish*.88)*Active;
+    const double Weight = Prep*.74 - (Drive*.2+Finish*.88)*Active*(.25+.75*Power);
     const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
-    Hips = 37*Prep - Active*(18*Drive+41*Finish);
-    Turn = 74*Prep - Active*(6*Drive+72*Finish);
+    const double RunTurn = G.Velocity.Y*.115;
+    Hips = RunTurn+38*Prep - Active*(18*Drive+41*Finish)*(.3+.7*Power);
+    Turn = RunTurn*.52+88*Prep - Active*(6*Drive+72*Finish)*(.25+.75*Power);
     Look = 10*Prep-Active*16*Finish;
-    Hip = G.Player+V(2+Active*Finish*9,Weight*12,91-Prep*6+StepUp*.24-Running*5)+Breath;
+    Hip = G.Player+V(2+Active*Finish*7*Power,Weight*10,90-Prep*7+StepUp*.26-Running*8)+Breath;
+    for (int i=0;i<2;++i)
+    {
+        Ankles[i] = G.Feet[i].At+Up*8;
+        const V Socket = Hip+Yaw(Hips+90)*(i ? 10 : -10);
+        const double Reach = FMath::Square(89.)-V::DistSquared2D(Socket,Ankles[i]);
+        Hip.Z = FMath::Min(Hip.Z,Ankles[i].Z+FMath::Sqrt(FMath::Max(0.,Reach)));
+    }
     Chest = Hip + V(9+Running*4+Drive*3,4*Prep,48+2*Drive)+G.Velocity*.012;
     Head = Chest + V(6,1,22)+Breath*.45;
     for (int i=0;i<2;++i)
     {
         const double S = i ? 1 : -1;
-        Ankles[i] = G.Feet[i].At+Up*8;
         const V Socket = Hip+Yaw(Hips+90)*S*10;
-        Knees[i] = Joint(Socket,Ankles[i],Yaw(S*29+Hips*.5),46,45);
+        Knees[i] = Joint(Socket,Ankles[i],Yaw(S*24+Hips*.75),46,45);
         Shoulders[i] = Chest+Yaw(Turn+90)*S*20;
     }
     const V Ready = Chest+V(36,22,-21);
-    const V Back = Chest+V(-47,38,-13-16*Ease(-G.Duration,-.02,T));
-    const V End = Chest+V(12,-37,8);
+    const double Drop = Ease(-G.Duration,-.02,T);
+    const V Back = Chest+V(-61,38,-3-25*Drop);
+    const V End = Chest+FMath::Lerp(V(49,17,-12),V(12,-37,8),Power);
     const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
-    const V BackAxis = V(-.82,.41,.55-1.03*Ease(-G.Duration,-.03,T)).GetSafeNormal();
+    const V BackAxis = V(-.75,.53,.98-1.45*Drop).GetSafeNormal();
     const V HitAxis = V(.22,1,.22).GetSafeNormal();
-    const V EndAxis = V(-.82,-.5,-.05).GetSafeNormal();
+    const V EndAxis = FMath::Lerp(V(.45,.66,.6),V(-.82,-.5,-.05),Power).GetSafeNormal();
     const V Impact = G.Contact-HitAxis*50-Front*3.35;
     const double Through = FMath::Square(FMath::Clamp(1+T/G.Duration,0.,1.));
     V Hand = FMath::Lerp(Ready,Back,G.Load);
@@ -126,16 +135,16 @@ Pose::Pose(const Practice& G)
     if (!ReadyToHit)
     {
         Hand = FMath::Lerp(FMath::Lerp(Hand,Impact,Through),End,Finish);
-        Hand.X += 36*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
-        Hand.Z -= 13*FMath::Sin(PI*Through);
+        Hand.X += (8+28*Power)*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
+        Hand.Z -= (4+9*Power)*FMath::Sin(PI*Through);
         Direction = FMath::Lerp(FMath::Lerp(Direction,HitAxis,Through),EndAxis,Finish);
-        Direction += V(1.16,0,1.35)*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
+        Direction += V(1.16,0,1.35)*Power*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
         Hand = FMath::Lerp(Hand,Ready,Recover);
         Direction = FMath::Lerp(Direction,ReadyAxis,Recover);
     }
     Hands[1] = Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(70);
     Axis = Direction.GetSafeNormal();
-    const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active);
+    const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active)+Up*(.64*Prep);
     Face = V::VectorPlaneProject(NormalHint,Axis).GetSafeNormal();
     Racket = Hands[1]+Axis*50;
     Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
@@ -169,7 +178,7 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
         M.Oval(Head+Side*S*7.9-Up*2,{1.7,1.4,3.1},Face,Skin);
         M.Oval(Head+Face*9.6+Side*S*3.5,{.65,1.5,.55},Face,Hair);
         const V Socket = H+Yaw(P.Hips+90)*S*10, K=P.Knees[i], A=P.Ankles[i];
-        const V Toe = Yaw(12*S+P.Hips*.6);
+        const V Toe = Yaw(G.Feet[i].Yaw);
         M.Loft(Socket,K,Toe,Skin,{{.32,10,8.6},{.65,9.1,7.8},{.87,7,5.9},{1,6,5.6}});
         M.Loft(Socket+Up*4,K,Toe,Shorts,{{0,12,10},{.22,14,11.5},{.55,12,10.6},
             {.68,12.4,10.7},{.7,10,9}},20,.038);

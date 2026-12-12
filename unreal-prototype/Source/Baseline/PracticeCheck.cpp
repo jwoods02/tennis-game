@@ -17,6 +17,7 @@ bool CheckPractice()
     {
         Practice G;
         G.Player.Y=Shot.StartY;
+        for (Foot& F : G.Feet) F.At.Y+=Shot.StartY;
         G.Toggle();
         G.Press();
         bool Hit=false;
@@ -38,17 +39,33 @@ bool CheckPractice()
 
     Practice G;
     G.Press();
-    for (int i=0;i<120;++i) G.Tick(FVector::ZeroVector);
-    if (Pose(G).Turn<60) return false;
+    for (int i=0;i<16;++i) G.Tick(FVector::ZeroVector);
+    const Pose Tap(G);
+    for (int i=0;i<154;++i) G.Tick(FVector::ZeroVector);
+    const Pose Full(G);
+    UE_LOG(LogTemp,Display,TEXT("Wind-up: %.1f to %.1f degrees, racket travel %.1f cm"),
+        Tap.Turn, Full.Turn, Tap.Racket.X-Full.Racket.X);
+    if (Tap.Turn>15 || Full.Turn<85 || Tap.Racket.X-Full.Racket.X<90) return false;
     G.Release();
     for (int i=0;i<240;++i) G.Tick(FVector::ZeroVector);
     if (G.Attempts || FMath::Abs(Pose(G).Turn)>1) return false;
-    for (int i=0;i<360;++i)
+    double LastTurnY=0;
+    for (int i=0;i<1200;++i)
     {
+        if (i==960) LastTurnY=G.Player.Y;
         const FVector A=G.Feet[0].At, B=G.Feet[1].At;
-        G.Tick(FVector(0,i<180 ? 1 : -1,0));
+        const FVector Directions[] = {{0,1,0},{0,-1,0},{.7,.7,0},{-1,0,0},{0,-1,0}};
+        G.Tick(Directions[i/240]);
         if (!G.Feet[0].At.Equals(A) && !G.Feet[1].At.Equals(B)) return false;
+        const Pose Body(G);
+        for (int Leg=0;Leg<2;++Leg)
+        {
+            const FVector Socket=Body.Hip+FRotator(0,Body.Hips+90,0).Vector()*(Leg ? 10 : -10);
+            if (FMath::Abs(FVector::Dist(Socket,Body.Knees[Leg])-46)>.01 ||
+                FMath::Abs(FVector::Dist(Body.Knees[Leg],Body.Ankles[Leg])-45)>.01) return false;
+        }
     }
-    return G.Velocity.Y<0;
+    UE_LOG(LogTemp,Display,TEXT("Movement: last run from %.1f to %.1f cm"),LastTurnY,G.Player.Y);
+    return LastTurnY-G.Player.Y > 200;
 }
 }
