@@ -10,24 +10,41 @@ try {
   await page.waitForSelector('canvas')
   const status = page.locator('#status')
   const keyboard = page.keyboard
-  await keyboard.down('Space')
-  await keyboard.down('ArrowLeft')
-  await page.getByText('Topspin · In', { exact: true }).waitFor()
-  await keyboard.up('ArrowLeft')
-  await keyboard.up('Space')
-  await keyboard.down('f')
-  await page.getByText('Backhand · Flat', { exact: true }).waitFor()
-  await page.getByText('Flat · In', { exact: true }).waitFor()
-  await keyboard.up('f')
-  await keyboard.down('c')
-  await page.getByText('Slice · In', { exact: true }).waitFor()
-  assert.equal(await page.locator('#stats').textContent(), '3 / 3 in')
+  await keyboard.press('Space')
+  async function load() {
+    await page.locator('#meter').waitFor({state:'hidden'})
+    await page.waitForFunction(() => {
+      if (!document.querySelector('#meter').hidden) return true
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+    })
+  }
+  async function releaseAt(percent) {
+    await page.waitForFunction((p) => {
+      if (parseFloat(document.querySelector('#needle').style.left) < p)
+        return false
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+      return true
+    }, percent)
+  }
+  await load()
+  await keyboard.down('a')
+  await releaseAt(65)
+  await keyboard.up('a')
+  await page.getByText('Clean · In', { exact: true }).waitFor()
+  await load()
+  await releaseAt(10)
+  await page.getByText(/Too early/).waitFor()
+  await load()
+  await page.getByText(/Too late/).waitFor()
+  assert.equal(await page.locator('#stats').textContent(), '1 / 3 in')
   await keyboard.press('2')
   await page.getByText(/Out of reach/).waitFor()
   await keyboard.press('p')
   assert.match(await status.textContent(), /Paused/)
   assert.deepEqual(errors, [])
-  console.log('Chrome: three returns, wide miss and pause passed')
+  console.log(
+    'Chrome: aimed return, early and late misses, wide miss and pause passed',
+  )
 } finally {
   await browser.close()
 }
