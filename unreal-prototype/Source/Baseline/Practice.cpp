@@ -4,7 +4,10 @@ namespace Tennis
 {
 FVector Practice::Target() const
 {
-    return Rallying ? FVector(930+Aim.X*165,Aim.Y*332,0) : FVector(925+Aim.X*215,Aim.Y*350,0);
+    if (!Rallying) return {925+Aim.X*215,Aim.Y*350,0};
+    const double Cross=Assist ? FMath::SmoothStep(50.,290.,-Contact.Y*Aim.Y) : 0.;
+    const double Angle=Cross*FMath::SmoothStep(.45,.95,FMath::Abs(Aim.Y));
+    return {930+Aim.X*165-Angle*155,Aim.Y*(332+Angle*48),0};
 }
 
 void Practice::Predict()
@@ -149,7 +152,7 @@ void Practice::Press()
     Charge=0;
     Aim=FVector::ZeroVector;
     Return=Stroke(Settings.Get(Setting::Return));
-    IgnoreStick=PreviousStick.Size2D()>.4;
+    IgnoreStick=!Rallying && PreviousStick.Size2D()>.4;
     const FVector Gap=Setup-Player;
     Chase=State==Phase::Incoming && (Gap.Size2D()<108 ||
         (Velocity.Size2D()>85 && (Velocity|Gap.GetSafeNormal2D())>Velocity.Size2D()*.58));
@@ -157,7 +160,8 @@ void Practice::Press()
     if (Rallying)
     {
         Chase=true;
-        Carry=PreviousStick;
+        UnassistedVelocity=Velocity;
+        CarryDistance=0;
     }
 }
 
@@ -199,8 +203,10 @@ Event Practice::Strike()
         (Stretch>27 || Reach.Z>162 || FMath::Abs(Reach.X-50)>23);
     if (B.Bounces!=1 || Outside || Reach.Z<28)
     {
+        const bool Wide=FMath::Abs(Reach.Y)>149 || Reach.Y*Side<15;
         MissReason=Reach.Z>175 ? TEXT("Too high") : Reach.Z<28 ? TEXT("Too low") :
-            FMath::Abs(Reach.X-50)>38 ? TEXT("Wrong depth") : TEXT("Out of reach");
+            Wide ? (Reach.Y>0 ? TEXT("Move right") : TEXT("Move left")) :
+            Reach.X>50 ? TEXT("Move forward") : TEXT("Move back");
         Finish(TEXT("Move into position"));
         return Event::Miss;
     }
@@ -218,6 +224,12 @@ Event Practice::Strike()
     const double Brush=Slice ? -1 : Return==Stroke::Flat ? .22 : 1;
     const double Rotation=Brush*(92+Control*(75+Charge*94));
     FVector To=Target();
+    if (Assist)
+    {
+        const double Quality=Timing*FMath::Clamp(1.-Stretch/105.,0.,1.);
+        To.Y=FMath::Lerp(Aim.Y*304,To.Y,Quality);
+        To.X=FMath::Lerp(930+Aim.X*165,To.X,Quality);
+    }
     To.Y+=Error*(Rallying ? 620*(1-Timing) : 620)*Side;
     To.X-=100*(1-Control);
     const FVector Normal=(To-B.P).GetSafeNormal2D();

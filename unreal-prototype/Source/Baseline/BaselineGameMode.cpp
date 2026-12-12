@@ -158,11 +158,12 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     if (bFrozen)
     {
-        const int Rows=int(Tennis::Setting::Count);
+        const int Rows=int(Tennis::Setting::Count)+int(bRally);
         if (Pressed(EKeys::Gamepad_DPad_Up,EKeys::Up)) Selection=(Selection+Rows-1)%Rows;
         if (Pressed(EKeys::Gamepad_DPad_Down,EKeys::Down)) Selection=(Selection+1)%Rows;
-        if (Pressed(EKeys::Gamepad_DPad_Left,EKeys::Left)) Game.Settings.Change(Tennis::Setting(Selection),-1);
-        if (Pressed(EKeys::Gamepad_DPad_Right,EKeys::Right)) Game.Settings.Change(Tennis::Setting(Selection),1);
+        const int Delta=int(Pressed(EKeys::Gamepad_DPad_Right,EKeys::Right))-int(Pressed(EKeys::Gamepad_DPad_Left,EKeys::Left));
+        if (Delta && bRally && Selection==0) Match.Level=1-Match.Level;
+        else if (Delta) Game.Settings.Change(Tennis::Setting(Selection-int(bRally)),Delta);
         return;
     }
     FVector Stick(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY),
@@ -457,14 +458,15 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
         const float Left=W*.5-258*S, Top=H*.5-231*S;
         DrawRect(Ink,Left,Top,516*S,462*S);
         DrawText(Mode.bRally ? TEXT("RALLY    /    PAUSED") : TEXT("BALL MACHINE    /    PAUSED"),Lime,Left+26*S,Top+23*S,nullptr,1.8*S);
-        for (int i=0;i<int(Tennis::Setting::Count);++i)
+        for (int i=0;i<int(Tennis::Setting::Count)+int(Mode.bRally);++i)
         {
-            const float RowY=Top+(73+39*i)*S;
-            const auto Key=Tennis::Setting(i);
+            const float RowY=Top+(73+(Mode.bRally ? 35 : 39)*i)*S;
+            const bool Level=Mode.bRally && i==0;
+            const auto Key=Tennis::Setting(i-int(Mode.bRally));
             if (i==Mode.Selection) DrawRect(Lime,Left+18*S,RowY-6*S,480*S,33*S);
             const FLinearColor Color=i==Mode.Selection ? Ink : Paper;
-            DrawText(G.Settings.Label(Key),Color,Left+30*S,RowY,nullptr,1.45*S);
-            DrawText(G.Settings.Value(Key),Color,Left+257*S,RowY,nullptr,1.45*S);
+            DrawText(Level ? TEXT("CPU level") : G.Settings.Label(Key),Color,Left+30*S,RowY,nullptr,1.45*S);
+            DrawText(Level ? Mode.Match.LevelName() : G.Settings.Value(Key),Color,Left+257*S,RowY,nullptr,1.45*S);
         }
         DrawText(TEXT("D-pad / arrows   Change     Menu / P   Resume"),Paper,Left+26*S,Top+397*S,nullptr,1.4*S);
         DrawText(TEXT("Feed changes apply from the next ball."),Paper,Left+26*S,Top+426*S,nullptr,1.25*S);

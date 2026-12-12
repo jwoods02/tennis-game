@@ -80,7 +80,7 @@ struct Practice
     bool Holding = false, Automatic = false, Committed = false, Landed = false;
     bool Rallying=false;
     bool Assist=false, Rescued=false;
-    double AssistDistance=0;
+    double AssistDistance=0, CarryDistance=0, RunCap=640;
     FVector ReadFrom{}, UnassistedVelocity{};
     FString MissReason;
     FString Feedback;
@@ -101,6 +101,8 @@ struct Practice
 
 struct Rally
 {
+    int Level=0;
+    const TCHAR* LevelName() const { return Level==0 ? TEXT("Club") : TEXT("Competitive"); }
     Practice Opponent;
     int Points[2]{}, Games[2]{}, Hits=0, Played=0, Longest=0;
     bool FarReceiving=false, Started=false;

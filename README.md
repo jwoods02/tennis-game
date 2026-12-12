@@ -10,13 +10,15 @@ Both players use C's stabilised joint solver. With the four local tracks from **
 
 `./unreal-prototype/launch.command check` tests the drill and rally simulation. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
-Once you start loading, the game can adjust your position by up to 56 cm in the last 380 ms before contact. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. Centre the stick to stop. There’s no automatic return to the middle.
+Hold A while running to keep your momentum and use the stick to aim. Your player brakes as they reach the ball. The game can adjust your position by up to 56 cm in the last 380 ms before contact. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. Centre the stick to stop. There’s no automatic return to the middle.
+
+From a wide position, aim across the court and release in the green for a shorter, wider angle. Press Menu or P and use left or right on **CPU level** to switch from Club to Competitive. Club reacts later, covers less ground and aims farther inside the lines.
 
 ### Review a playtest
 
 Press D-pad down or M during play to mark a moment for review. Run `python3 unreal-prototype/Scripts/playtest.py` for the latest human rally or add `--point 3` for the third point. No export is needed. Pass a `.jsonl` path to inspect an older session, a drill or an automated run.
 
-Each run writes its own local file under `unreal-prototype/Saved/Playtests/`. `rally-`, `drill-` and `auto-` distinguish sessions. The game logs inputs, CPU decisions, contacts, bounces and results, with movement samples about every 100 ms during play. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. On a shot, `actor` is the hitter. On a bounce in a rally it is the receiver. `assistCm` counts the final adjustment beyond the player's own braking motion.
+Each run writes its own local file under `unreal-prototype/Saved/Playtests/`. `rally-`, `drill-` and `auto-` distinguish sessions. The game logs inputs, CPU decisions, contacts, bounces and results, with movement samples about every 100 ms during play. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. On a shot, `actor` is the hitter. On a bounce in a rally it is the receiver. `carryCm` estimates travel from the existing run. `assistCm` counts the final adjustment beyond that run.
 
 ## Practise on Mac
 
