@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Baseline — Practice court</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #123531;
+      color: #fffef3;
+      font: 500 15px system-ui;
+      overflow: hidden;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    footer,
+    #status,
+    #start {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    header {
+      inset: 0 0 auto;
+      padding: 22px 3%;
+      background: linear-gradient(#071f27ab, transparent);
+      text-shadow: 0 1px 5px #17363280;
+    }
+    strong {
+      font: bold italic 29px Georgia;
+      letter-spacing: -1.5px;
+    }
+    small {
+      font: bold 11px system-ui;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+    }
+    #stats {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    footer,
+    #status,
+    #start {
+      left: 50%;
+      transform: translateX(-50%);
+      background: #092e2df2;
+      white-space: nowrap;
+      border-radius: 14px;
+      padding: 14px 20px;
+      box-shadow: 0 4px 24px #00242030;
+    }
+    footer {
+      bottom: 2%;
+      font-size: 13px;
+      gap: 20px;
+    }
+    kbd {
+      font: bold 12px system-ui;
+      display: inline-block;
+      background: #ffffff20;
+      border: 1px solid #ffffff45;
+      border-radius: 5px;
+      padding: 3px 7px;
+      margin-right: 4px;
+    }
+    #status {
+      top: 10%;
+      font-weight: 650;
+      color: #e3ff89;
+      padding: 8px 18px;
+      border-radius: 30px;
+    }
+    #status:empty,
+    [hidden] {
+      display: none !important;
+    }
+    #start {
+      bottom: 17%;
+      flex-direction: column;
+      gap: 10px;
+      padding: 22px 32px;
+    }
+    button {
+      background: #d8fc68;
+      color: #123531;
+      font: bold 16px system-ui;
+      border: 0;
+      padding: 12px 26px;
+      border-radius: 25px;
+      cursor: pointer;
+    }
+    #start span {
+      font-size: 14px;
+    }
+    @media (max-width: 850px) {
+      footer {
+        white-space: normal;
+        width: 96%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 5px 12px;
+      }
+      header {
+        gap: 8px;
+        font-size: 12px;
+      }
+      small {
+        display: none;
+      }
+      #start {
+        white-space: normal;
+        width: 90%;
+        text-align: center;
+      }
+    }
+  </style>
+  <header>
+    <strong>Baseline</strong><small>Practice court</small
+    ><span id="mode">1 · Steady feed</span><span id="stats">0 / 0 in</span>
+  </header>
+  <div id="status" role="status"></div>
+  <section id="start">
+    <button>Start practice · Space</button
+    ><span>Hold Space through contact. Use the arrows to move the target.</span>
+  </section>
+  <footer>
+    <span><kbd>WASD</kbd> Move</span><span><kbd>← ↑ ↓ →</kbd> Aim</span
+    ><span><kbd>Space</kbd> Topspin</span><span><kbd>F</kbd> Flat</span
+    ><span><kbd>C</kbd> Slice</span><span><kbd>1 / 2</kbd> Feed</span
+    ><span><kbd>P</kbd> Pause</span>
+  </footer>
+  <script type="module" src="/main.ts"></script>
+</html>
