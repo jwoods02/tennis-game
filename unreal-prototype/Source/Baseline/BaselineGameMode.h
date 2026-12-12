@@ -8,6 +8,16 @@
 
 namespace Tennis { struct Pose; }
 
+struct FStrokeHistory
+{
+    FVector LastFace{}, LastAxis{};
+    FQuat LastWrist[2]{};
+    FQuat ArmRotation[2][2]{};
+    double LastPelvisHeight=0;
+    bool Valid=false;
+    int Clip=0;
+};
+
 UCLASS()
 class ABaselineGameMode : public AGameModeBase
 {
@@ -17,6 +27,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     Tennis::Practice Game;
+    Tennis::Rally Match;
+    bool bRally=false;
     bool bDrill = false;
     bool bFrozen = false;
     bool bGuides = false;
@@ -24,9 +36,15 @@ public:
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
     UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Rig;
+    UPROPERTY() TObjectPtr<class UPoseableMeshComponent> FarRig;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
+    bool bDemo=false;
+    TArray<FString> Tracks[4];
+    FStrokeHistory History[2];
+    void DrawRallyPlayer(bool Far);
     TArray<FTransform> BindPose;
     void InitRig();
-    void DrawAthlete(const Tennis::Pose& Body);
+    void DrawAthlete(const Tennis::Pose& Body,bool Far=false);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
@@ -35,12 +53,8 @@ private:
     bool bCheck = false;
     int ReviewFrame=-1;
     bool bHybrid=false;
-    FVector LastFace, LastAxis;
-    FQuat LastWrist[2];
-    FQuat ArmRotation[2][2];
-    double LastPelvisHeight=0;
     TArray<FString> MotionFrames;
-    void ApplyMotion(Tennis::Pose& Body,int Frame);
+    void ApplyMotion(Tennis::Pose& Body,int Frame,bool Far=false,double Blend=1);
     void CaptureTechnique();
     int CheckStage = 0;
     TArray<double> SimulationMs, PoseMs, FrameMs;

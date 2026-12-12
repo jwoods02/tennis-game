@@ -12,7 +12,7 @@ constexpr double Sideline = 411.5;
 
 enum class Phase { Free, Incoming, Outgoing, Result };
 enum class Event { None, Bounce, Net, Hit, Miss };
-enum class Stroke { Topspin, Flat, Slice };
+enum class Stroke { Topspin, Flat, Slice, Loop };
 enum class Gait { Set, Adjust, Shuffle, Cross, Plant };
 enum class Setting { Placement, Depth, Spin, Pace, Flight, Surface, Air, Return, Count };
 struct Machine
@@ -75,6 +75,7 @@ struct Practice
     double ReleaseIn = 0, Error = 0, Grace = 0, Pace = 0, Duration = Windup;
     int In = 0, Attempts = 0;
     bool Holding = false, Automatic = false, Committed = false, Landed = false;
+    bool Rallying=false;
     FString Feedback;
     FVector Target() const;
     void Feed();
@@ -89,4 +90,19 @@ struct Practice
     void Footwork();
     void Finish(const TCHAR* Message);
 };
+
+struct Rally
+{
+    Practice Opponent;
+    int Points[2]{}, Games[2]{}, Hits=0, Played=0, Longest=0;
+    bool FarReceiving=false, Started=false;
+    double Restart=0, ReleaseAt=0;
+    FVector Placement{};
+    FRandomStream Random{491};
+    void Start(Practice& Near);
+    Event Tick(Practice& Near,FVector Stick,bool Demo);
+    void Award(int Winner);
+    FString Score() const;
+};
+bool CheckRally();
 }

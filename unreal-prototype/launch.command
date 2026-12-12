@@ -5,6 +5,9 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 project="$PWD/Baseline.uproject"
 mkdir -p Content Saved
 case "${1:-play}" in
+  rally|rallycheck)
+    args=(/Game/Academy/California -game -Rally -windowed -ResX=1280 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/$1.log")
+    if [[ $1 == rallycheck ]]; then args+=(-RallyCheck -unattended); fi ;;
   hybrid|audit) mkdir -p Saved/Hybrid
     args=(/Game/Academy/California -game -Rig -Technique -CapturePose -HybridReview -windowed -ResX=960 -ResY=540 -nosplash -unattended "-abslog=$PWD/Saved/Hybrid/${1}.log")
     if [[ $1 == audit ]]; then args+=(-AuditOnly); fi ;;
@@ -21,9 +24,14 @@ case "${1:-play}" in
   check) args=(/Game/Academy/California -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -BaselineCheck "-abslog=$PWD/Saved/Check.log") ;;
   controller) args=(/Engine/Maps/Entry -game -windowed -ResX=960 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/Controller.log") ;;
   editor) args=(-ModelContextProtocolStartServer -ModelContextProtocolPort=18759) ;;
-  *) echo "Usage: launch.command [play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
+  *) echo "Usage: launch.command [rally|rallycheck|play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
 esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+if [[ ${1:-play} == rallycheck ]]; then
+  "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/RallyConsole.log 2>&1
+  grep 'Rally playback:' Saved/rallycheck.log
+  exit
+fi
 if [[ ${1:-play} == hybrid || ${1:-play} == audit ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/Hybrid/console.log 2>&1
   grep 'Rig loaded' "Saved/Hybrid/$1.log"
@@ -57,6 +65,7 @@ if [[ ${1:-play} == check ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/CheckConsole.log 2>&1
   grep 'Baseline:' Saved/Check.log
   grep 'Practice simulation: passed' Saved/Check.log
+  grep 'Rally simulation: passed' Saved/Check.log
   grep 'Baseline check: 2/2 in' Saved/Check.log
   exit
 fi

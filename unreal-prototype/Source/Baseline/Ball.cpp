@@ -32,7 +32,7 @@ const MenuRow Rows[] = {
     {TEXT("Flight"),3,{TEXT("Drive"),TEXT("High"),TEXT("Random")}},
     {TEXT("Court"),3,{TEXT("Hard"),TEXT("Fast hard"),TEXT("Grippy hard")}},
     {TEXT("Air"),4,{TEXT("Still"),TEXT("Crosswind"),TEXT("Headwind"),TEXT("Altitude")}},
-    {TEXT("Your shot"),3,{TEXT("Topspin"),TEXT("Flat"),TEXT("Slice")}}
+    {TEXT("Your shot"),4,{TEXT("Topspin"),TEXT("Flat"),TEXT("Slice"),TEXT("High loop")}}
 };
 static_assert(UE_ARRAY_COUNT(Rows)==int(Setting::Count));
 }

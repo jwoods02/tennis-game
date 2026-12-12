@@ -1,12 +1,40 @@
 #include "BaselineGameMode.h"
 #include "Athlete.h"
 
-void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame)
+void ABaselineGameMode::DrawRallyPlayer(bool Far)
 {
+    const auto& State=Far ? Match.Opponent : Game;
+    auto& Prior=History[int(Far)];
+    Tennis::Pose Body(State);
+    const double Since=State.Swing-State.Duration;
+    const bool Preparing=State.State==Tennis::Phase::Incoming && !State.Committed && Since>.64;
+    if (Preparing && State.ReleaseIn>.55)
+        Prior.Clip=State.Side>0 ? 3 : State.Contact.Z<78 ? 1 :
+            FVector::Dist2D(State.Player,State.Setup)>105 ? 2 : 0;
+    if (Preparing && (Prior.Clip==3)!=(State.Side>0))
+        Prior.Clip=State.Side>0 ? 3 : 0;
+    const double T=Preparing ? -State.ReleaseIn-Tennis::Windup : Since;
+    const double Blend=FMath::SmoothStep(-1.,-.58,T)*(1-FMath::SmoothStep(.32,.63,T));
+    const int Frame=FMath::Clamp(FMath::RoundToInt(30+30*T),0,59);
+    if (Blend>0 && Tracks[Prior.Clip].Num()==60)
+        ApplyMotion(Body,Frame,Far,Blend);
+    else
+    {
+        Prior.LastFace=Body.Face;
+        Prior.LastAxis=Body.Axis;
+    }
+    DrawAthlete(Body,Far);
+    Prior.Valid=true;
+}
+
+void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame,bool Far,double Blend)
+{
+    auto& Prior=History[int(Far)];
+    const auto& State=Far ? Match.Opponent : Game;
     TArray<FString> Fields;
-    MotionFrames[Frame].ParseIntoArray(Fields,TEXT(","),false);
+    (bRally ? Tracks[Prior.Clip] : MotionFrames)[Frame].ParseIntoArray(Fields,TEXT(","),false);
     if (Fields.Num()!=40) return;
-    const double Weight=FMath::Clamp(FCString::Atod(*Fields[0]),0.,1.);
+    const double Weight=Blend*FMath::Clamp(FCString::Atod(*Fields[0]),0.,1.);
     if (Weight==0 && !bHybrid) return;
     FVector J[13];
     for (int i=0;i<13;++i)
@@ -15,7 +43,7 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame)
         if (J[i].ContainsNaN() || J[i].Size()>180) return;
     }
     // The camera loses the running player's far side after impact.
-    const bool Backhand=Game.Side<0;
+    const bool Backhand=State.Side<0;
     const double Trust=Weight*(Backhand ? 1. : 1-FMath::SmoothStep(29.,34.,double(Frame)));
     const double Free=FMath::SmoothStep(0.,7.,double(FMath::Abs(Frame-30)));
     const auto Yaw=[&](int Left,double Current,double Amount)
@@ -37,7 +65,7 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame)
     const FVector Delta=((Backhand ? Both : RightTarget)-P.Hands[1]).GetClampedToMaxSize(48.)*(Trust*Free*(bHybrid ? .48 : .75));
     P.Hands[1]+=Delta;
     P.Racket+=Delta;
-    if (Backhand || FVector::Dist(P.Hands[0],P.Hands[1]-Delta+P.Axis*8)<1.) P.Hands[0]+=Delta;
+    if ((Backhand && (!bRally || State.Return!=Tennis::Stroke::Slice)) || FVector::Dist(P.Hands[0],P.Hands[1]-Delta+P.Axis*8)<1.) P.Hands[0]+=Delta;
     else P.Hands[0]=FMath::Lerp(P.Hands[0],P.Hip+J[4],Trust*.72);
     for (int i=0;i<2;++i)
     {
@@ -55,15 +83,15 @@ void ABaselineGameMode::ApplyMotion(Tennis::Pose& P,int Frame)
         P.Ankles[i]+=FVector(Offset.X,Offset.Y,0).GetClampedToMaxSize(16.)*(Trust*Lift);
     }
     if (!bHybrid) return;
-    if (Frame && Frame!=30)
+    if ((bRally ? Prior.Valid : Frame!=0) && Frame!=30)
     {
         // Transport the string bed around the shaft without a roll flip near vertical.
-        const FQuat Rotation=FQuat::FindBetweenNormals(LastAxis,P.Axis);
-        const FVector Transported=Rotation.RotateVector(LastFace);
+        const FQuat Rotation=FQuat::FindBetweenNormals(Prior.LastAxis,P.Axis);
+        const FVector Transported=Rotation.RotateVector(Prior.LastFace);
         const double Roll=FMath::Atan2((Transported^P.Face)|P.Axis,Transported|P.Face);
         const double Limit=.28+.18*(1-Free);
         P.Face=FQuat(P.Axis,FMath::Clamp(Roll,-Limit,Limit)).RotateVector(Transported);
     }
-    LastFace=P.Face;
-    LastAxis=P.Axis;
+    Prior.LastFace=P.Face;
+    Prior.LastAxis=P.Axis;
 }

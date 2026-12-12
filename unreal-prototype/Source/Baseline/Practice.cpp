@@ -119,6 +119,11 @@ void Practice::Press()
     Chase=State==Phase::Incoming && (Gap.Size2D()<108 ||
         (Velocity.Size2D()>85 && (Velocity|Gap.GetSafeNormal2D())>Velocity.Size2D()*.58));
     Carry=Velocity;
+    if (Rallying)
+    {
+        Chase=true;
+        Carry=Gap.GetSafeNormal2D()*545;
+    }
 }
 
 void Practice::Release()
@@ -172,7 +177,8 @@ Event Practice::Strike()
     const double RacketSpeed=(870+Charge*1320*Control)*(Slice?.76:1.)+(Velocity|Normal)*.28;
     const double Rebound=.36*Closing+1.36*RacketSpeed;
     const double MinimumFlight=(Slice ? .91 : Return==Stroke::Flat ? .65 : .7)+.15*Difficulty;
-    const double Speed=FMath::Clamp(Rebound,1330.,FMath::Max(1330.,FVector::Dist2D(B.P,To)/MinimumFlight));
+    const double Speed=Return==Stroke::Loop ? FVector::Dist2D(B.P,To)/1.64 :
+        FMath::Clamp(Rebound,1330.,FMath::Max(1330.,FVector::Dist2D(B.P,To)/MinimumFlight));
     const FVector Tangent=FVector::UpVector^Normal;
     const FVector IncomingSlip=FVector::VectorPlaneProject(B.V+(B.Spin^(-Normal*3.35)),Normal);
     const FVector IncomingSpin=B.Spin;
@@ -220,6 +226,7 @@ Event Practice::Tick(FVector Stick)
         if (ResultTime>1.35 && Automatic) Feed();
         return Event::None;
     }
+    if (Rallying && State==Phase::Outgoing) return Event::None;
     const Event E=B.Advance();
     if (E==Event::Net)
     {
@@ -239,6 +246,11 @@ Event Practice::Tick(FVector Stick)
         return E;
     }
     ++Frame;
+    if (Rallying && (!HitFrame || !FirstBounce || Frame>HitFrame+12 || B.Bounces>=2))
+    {
+        if (B.Bounces>=2 || B.P.X < -1750 || Frame>960) return Event::Miss;
+        return E;
+    }
     if (!Holding && Swing>.8 && Frame%12==0 && ReleaseIn>.3) Plan();
     ReleaseIn=(HitFrame-Frame)*Step-Windup;
     if (Committed && Frame>=HitFrame) return Strike();

@@ -1,6 +1,14 @@
 # Baseline
 
-A singles tennis game. The [native Unreal prototype](unreal-prototype/) is a groundstroke drill. The [Three.js prototype](web-prototype/) remains the reference for rallies, net play and scoring.
+A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU and a separate groundstroke drill. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
+
+## Rally against the CPU on Mac
+
+Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move with the left stick, then hold A to let your player chase the predicted contact while you aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
+
+Both players use C's stabilised joint solver. With the four local tracks from **Test motion from video**, they also blend in the captured movement around contact. Missing tracks fall back to the game pose. The packaged Mac app predates rally mode.
+
+`./unreal-prototype/launch.command check` tests the drill and rally simulation. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
 ## Practise on Mac
 
@@ -11,7 +19,7 @@ With Unreal Engine 5.9, Xcode and the Metal toolchain installed, run `./unreal-p
 | X | X | Start or stop the ball machine. It alternates forehands and backhands by default. |
 | Left stick | WASD | Move. While preparing, aim instead. Forward aims deep. |
 | Hold A, then release | Space | Load, then swing. Release in the green. |
-| B | B | Cycle topspin, flat and slice for your return. |
+| B | B | Cycle topspin, flat, slice and high loop for your return. |
 | Y | Y | Show the predicted path, bounce, setup, contact, movement and balance. |
 | Menu, then D-pad | P, then arrows | Pause and configure feeds, hard court, air and return. Press Menu or P to resume. |
 
@@ -41,11 +49,11 @@ open Saved/Capture/motion.html
 
 The 2D overlay is a separate estimate. The 3D pass transforms Vision's coordinates into camera space, removes pelvis translation and smooths the result. Each local `Saved/Capture/stroke*.csv` has 60 rows at 30 Hz. Row 30 (zero-based) is the intended contact. Each row contains a blend weight followed by XYZ triples in centimetres, in the order in `Scripts/retarget.py`. Replace those files to try other estimators on the same strokes.
 
-`CapturedPose.cpp` uses these tracks only during the comparison. The drill still controls travel, planted feet, racket orientation and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
+`CapturedPose.cpp` uses these tracks in comparisons and rallies. The simulation still controls travel, planted feet and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
 
 ### Compare the stabilised hybrid
 
-After extracting the four 3D tracks above, run `./launch.command hybrid` and `uv run --with pillow Scripts/technique.py --hybrid`. Open `Saved/Hybrid/motion.html`. A is the game pose, B is the original Vision blend and C keeps the Vision torso and arm cues but uses the game's footsteps, a knee direction based on stance and limited wrist and racket roll. C is a review option only.
+After extracting the four 3D tracks above, run `./launch.command hybrid` and `uv run --with pillow Scripts/technique.py --hybrid`. Open `Saved/Hybrid/motion.html`. A is the game pose, B is the original Vision blend and C keeps the Vision torso and arm cues but uses the game's footsteps, a knee direction based on stance and limited wrist and racket roll.
 
 `./launch.command audit` skips screenshots. Run `python3 Scripts/check_motion.py Saved/Hybrid/audit.log` to check the solved bones. The script reports abrupt frame changes in the controls and rejects C if it crosses the review limits, moves a foot away from its game position or changes the racket orientation at contact. The limits flag frames to inspect, not biomechanical guarantees.
 

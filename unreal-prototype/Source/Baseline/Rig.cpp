@@ -42,23 +42,27 @@ void ABaselineGameMode::InitRig()
 #endif
 }
 
-void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
+void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
 {
-    const bool Enabled=Rig && Rig->IsVisible();
-    Tennis::DrawPlayer(*AthleteMesh,Game,P,Enabled);
+    auto* Mesh=Far ? FarRig.Get() : Rig.Get();
+    auto& State=Far ? Match.Opponent : Game;
+    auto& Prior=History[int(Far)];
+    const bool ContinuePose=bRally ? Prior.Valid : ReviewFrame%60!=0;
+    const bool Enabled=Mesh && Mesh->IsVisible();
+    Tennis::DrawPlayer(Far ? *FarMesh : *AthleteMesh,State,P,Enabled);
     if (!Enabled) return;
-    const auto& Skeleton=Rig->GetSkinnedAsset()->GetRefSkeleton();
+    const auto& Skeleton=Mesh->GetSkinnedAsset()->GetRefSkeleton();
     auto Id=[&](FName Name){ return Skeleton.FindBoneIndex(Name); };
     auto Rest=[&](int Index){ return BindPose[Index].GetLocation(); };
     TArray<FTransform,TInlineAllocator<128>> Global;
     TBitArray<TInlineAllocator<4>> Driven(false,BindPose.Num());
     Global.Append(BindPose);
     const int Pelvis=Id(TEXT("pelvis"));
-    Rig->SetWorldLocation(Game.Player);
+    Mesh->SetWorldLocation(Far ? -State.Player : State.Player);
     auto Place=[&](int Index,V Position,Q Rotation)
     {
         Driven[Index]=true;
-        Global[Index].SetLocation(Position-Game.Player);
+        Global[Index].SetLocation(Position-State.Player);
         Global[Index].SetRotation(Rotation*BindPose[Index].GetRotation());
     };
     const Q Hips=Turn(P.Hips);
@@ -76,8 +80,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
     }
     if (bHybrid)
     {
-        if (ReviewFrame%60) Center.Z=FMath::Min(Center.Z,LastPelvisHeight+1.8);
-        LastPelvisHeight=Center.Z;
+        if (ContinuePose) Center.Z=FMath::Min(Center.Z,Prior.LastPelvisHeight+1.8);
+        Prior.LastPelvisHeight=Center.Z;
     }
     Place(Pelvis,Center,Hips);
     const V Spine=P.Chest-P.Hip;
@@ -110,8 +114,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         {
             if (!bHybrid || Arm<0) return Aim(Bind,Current);
             // A shortest arc from the bind pose can reverse roll near 180 degrees.
-            Q& Rotation=ArmRotation[Arm][Segment];
-            if (ReviewFrame%60==0) Rotation=Aim(Bind,Current);
+            Q& Rotation=Prior.ArmRotation[Arm][Segment];
+            if (!ContinuePose) Rotation=Aim(Bind,Current);
             else Rotation=Aim(Rotation.RotateVector(Bind),Current)*Rotation;
             Rotation.Normalize();
             return Rotation;
@@ -128,8 +132,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
         const V Ankle=P.Ankles[i]+V::UpVector*(Rest(Foot).Z-8);
         const int Calf=Bone(TEXT("calf"));
-        const V KneePole=bHybrid ? Hip+Turn(Game.Feet[i].Yaw*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
-        Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,Turn(Game.Feet[i].Yaw));
+        const V KneePole=bHybrid ? Hip+Turn(State.Feet[i].Yaw*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
+        Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,Turn(State.Feet[i].Yaw));
         const int Clavicle=Bone(TEXT("clavicle")),Upper=Bone(TEXT("upperarm")),Hand=Bone(TEXT("hand"));
         const V Collar=P.Hip+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
         Place(Clavicle,Collar,Aim(Rest(Upper)-Rest(Clavicle),P.Shoulders[i]-Collar));
@@ -141,9 +145,9 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
             FRotationMatrix::MakeFromYX(Across,Fingers).ToQuat().Inverse() : Aim(Fingers,Reach);
         if (bHybrid)
         {
-            if (ReviewFrame%60)
+            if (ContinuePose)
             {
-                const Q Previous=LastWrist[i];
+                const Q Previous=Prior.LastWrist[i];
                 if (Holding)
                 {
                     const Q Aligned=Aim(Previous.RotateVector(Across),P.Axis)*Previous;
@@ -151,7 +155,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
                 }
                 else Wrist=Q::Slerp(Previous,Wrist,.35);
             }
-            LastWrist[i]=Wrist;
+            Prior.LastWrist[i]=Wrist;
         }
         const V Curl=(Across^Fingers).GetSafeNormal()*(i ? -1. : 1.);
         const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Holding ? 2.7 : 0.));
@@ -167,7 +171,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
                     const int Joint=Bone(*FString::Printf(TEXT("%s_0%d"),Finger,j+1));
                     const V Position=Global[Parent].TransformPosition(Skeleton.GetRefBonePose()[Joint].GetLocation());
                     const Q Bend(Across.GetSafeNormal(),FMath::DegreesToRadians(Angles[j]*(i ? -1. : 1.)));
-                    Place(Joint,Game.Player+Position,Wrist*Bend);
+                    Place(Joint,State.Player+Position,Wrist*Bend);
                     Parent=Joint;
                 }
             }
@@ -195,13 +199,13 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         }
     }
     // Uncontrolled bones inherit the animated parent, not its bind transform.
-    auto& Local=Rig->BoneSpaceTransforms;
+    auto& Local=Mesh->BoneSpaceTransforms;
     Local[0]=Global[0];
     for (int i=1;i<Global.Num();++i)
     {
         const int Parent=Skeleton.GetParentIndex(i);
         Local[i]=Driven[i] ? Global[i].GetRelativeTransform(Global[Parent]) : Skeleton.GetRefBonePose()[i];
     }
-    Rig->MarkRefreshTransformDirty();
-    Rig->RefreshBoneTransforms();
+    Mesh->MarkRefreshTransformDirty();
+    Mesh->RefreshBoneTransforms();
 }
