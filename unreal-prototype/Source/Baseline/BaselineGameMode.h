@@ -34,6 +34,11 @@ private:
     double SoundUntil = 0;
     bool bCheck = false;
     int ReviewFrame=-1;
+    bool bHybrid=false;
+    FVector LastFace, LastAxis;
+    FQuat LastWrist[2];
+    FQuat ArmRotation[2][2];
+    double LastPelvisHeight=0;
     TArray<FString> MotionFrames;
     void ApplyMotion(Tennis::Pose& Body,int Frame);
     void CaptureTechnique();

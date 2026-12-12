@@ -15,6 +15,13 @@ figcaption{display:flex;justify-content:space-between;margin-bottom:8px}input{ac
 footer{margin-top:24px;padding-top:20px;border-top:1px solid #3c4946}textarea{flex:1;min-width:220px}
 output{font:15px monospace;min-width:90px}#status{margin-left:auto}label{display:flex;gap:7px;align-items:center}
 @media(max-width:850px){article{grid-template-columns:1fr 1fr}figure:first-child{grid-column:span 2;width:60%;margin:auto}}
+article.hybrid{grid-template-columns:repeat(2,1fr);max-width:min(100%,110vh);margin:10px auto}
+article.hybrid figure:first-child{width:100%;grid-column:auto}
+article.hybrid figcaption{margin-bottom:3px}
+body:has(article.hybrid) main{padding:12px 3vw}
+body:has(article.hybrid) h1{font-size:22px;margin-top:8px}
+body:has(article.hybrid) p{margin:5px 0}
+body:has(article.hybrid) footer{margin-top:8px;padding-top:8px}
 </style>
 <main>
 <header><strong>BASELINE &nbsp; / &nbsp; STROKE REVIEW</strong>
@@ -39,19 +46,32 @@ output{font:15px monospace;min-width:90px}#status{margin-left:auto}label{display
 <script>
 const clips=/*CLIPS*/;
 const el=id=>document.getElementById(id);
+const hybrid=/*HYBRID*/;
+if(hybrid){
+  const grid=document.querySelector('article');
+  grid.classList.add('hybrid');
+  grid.insertAdjacentHTML('beforeend','<figure><figcaption>Unreal C <small>Stabilised hybrid</small></figcaption><canvas width="640" height="360"></canvas></figure>');
+  const neither=document.querySelector('[data-pick=Neither]');
+  neither.insertAdjacentHTML('beforebegin','<button data-pick="C">C</button>');
+  neither.textContent=neither.dataset.pick='None';
+}
 const panels=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'));
 const votes=[...document.querySelectorAll('[data-pick]')];
 const images=panels.map(()=>new Image());
 const rig=/*RIG*/;
 const timing=/*TIMING*/;
 const capture=/*CAPTURE*/;
-const storage=capture?'baseline-capture-1':timing?'baseline-timing-1':rig?'baseline-skeleton-1':'baseline-motion-2';
+const storage=hybrid?'baseline-hybrid-1':capture?'baseline-capture-1':timing?'baseline-timing-1':rig?'baseline-skeleton-1':'baseline-motion-2';
 if(capture){
   const labels=document.querySelectorAll('figcaption small');
   labels[1].textContent='Current mannequin';
   labels[2].textContent='Vision + game constraints';
   document.querySelector('header strong').textContent='BASELINE / 3D MOTION';
   el('view').add(new Option('Side · Unreal only','side'));
+  if(hybrid){
+    document.querySelector('header strong').textContent='BASELINE / MOVEMENT REVIEW';
+    el('view').add(new Option('Legs · Unreal only','legs'));
+  }
 }
 if(timing){
   const labels=document.querySelectorAll('figcaption small');
@@ -90,9 +110,13 @@ function show(f){
   if(!ready)return;
   panels.forEach((ctx,i)=>{
     const n=Math.max(0,Math.min(59,frame+(i?0:entry.shift)));
-    const zoom=i>0 && el('view').selectedIndex===1;
-    const x=zoom?(el('shot').selectedIndex===3?236:145):0;
-    ctx.drawImage(images[i],n%10*640+x,Math.floor(n/10)*360+(zoom?67:0),zoom?320:640,zoom?180:360,0,0,640,360);
+    const legs=el('view').value==='legs';
+    const zoom=i>0 && (el('view').selectedIndex===1||legs);
+    const moving=el('shot').selectedIndex===3;
+    const x=zoom?(moving?96:(legs?165:145)):0;
+    const width=zoom?(moving?448:320):640;
+    const y=zoom?(legs?(moving?108:164):67):0;
+    ctx.drawImage(images[i],n%10*640+x,Math.floor(n/10)*360+y,width,width*9/16,0,0,640,360);
     if(!i&&el('pose').checked)trace(ctx,clips[el('shot').selectedIndex].poses?.[n]||[]);
   });
 }
@@ -109,18 +133,21 @@ async function load(){
   play(false);ready=false;
   const c=clips[el('shot').selectedIndex],bh=c.wing==='Backhand';
   const base=2*el('shot').selectedIndex+(el('view').value==='side'?8:0);
-  key=c.name+(capture?' / capture 1':timing?' / timing 1':rig?' / skeleton 1':' / motion 2');
+  key=c.name+(hybrid?' / hybrid 1':capture?' / capture 1':timing?' / timing 1':rig?' / skeleton 1':' / motion 2');
   el('poseLabel').style.display=c.poses?'flex':'none';
   entry=data[key]||{shift:0,choice:'',notes:''};
   el('title').textContent=`#${c.number} · ${c.title}`;
   el('stamp').textContent=`${c.player} · ${Math.floor(c.time/60)}:${(c.time%60).toFixed(2).padStart(5,'0')}`;
   el('hint').textContent=bh?'Follow both hands through contact. Does the rear leg extend as the hips move forward?':'Watch the feet gather, the outside foot plant and the trailing leg come through.';
   if(capture)el('hint').textContent=(bh?'Compare the shoulder turn and elbow path. The grip and impact stay constrained.':'Tracking becomes unreliable after contact. B fades back to the game pose over five frames.')+' The side view is reconstructed, not a second recording.';
+  if(hybrid)el('hint').textContent=bh?'Watch the racket face at contact and the knees as the player recovers.':'Watch the trailing foot after contact. B and C fade back to game motion as tracking is lost.';
   el('notes').value=entry.notes;mark();show(22);
   el('status').textContent='Loading frames…';
   try{
     const prefix=timing?'take':'motion';
-    await Promise.all([c.name,prefix+base,prefix+(base+1)].map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
+    const sources=[c.name,prefix+base,prefix+(base+1)];
+    if(hybrid)sources.push('motion'+(16+base/2));
+    await Promise.all(sources.map((name,i)=>{images[i].src=name+'.jpg';return images[i].decode()}));
     if(id!==version)return;
     ready=true;show(frame);el('status').textContent='';play(true);
   }catch{if(id===version)el('status').textContent='Missing frames. Rebuild the review from the source videos.'}

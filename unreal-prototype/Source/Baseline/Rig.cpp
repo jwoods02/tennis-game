@@ -69,10 +69,15 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const V Knee=Rest(Id(i ? TEXT("calf_r") : TEXT("calf_l")));
         const V Foot=Rest(Id(i ? TEXT("foot_r") : TEXT("foot_l")));
         const V Socket=Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
-        const double Length=V::Dist(Rest(Thigh),Knee)+V::Dist(Knee,Foot)-.1;
+        const double Length=V::Dist(Rest(Thigh),Knee)+V::Dist(Knee,Foot)-(bHybrid ? 2. : .1);
         const double Span=V::DistSquared2D(Center+Socket,P.Ankles[i]);
         Center.Z=FMath::Min(Center.Z,P.Ankles[i].Z-8+Foot.Z-Socket.Z+
             FMath::Sqrt(FMath::Max(0.,Length*Length-Span)));
+    }
+    if (bHybrid)
+    {
+        if (ReviewFrame%60) Center.Z=FMath::Min(Center.Z,LastPelvisHeight+1.8);
+        LastPelvisHeight=Center.Z;
     }
     Place(Pelvis,Center,Hips);
     const V Spine=P.Chest-P.Hip;
@@ -91,7 +96,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const int Index=Id(Name);
         Place(Index,P.Hip+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Turn(P.Look));
     }
-    auto Limb=[&](int A,int B,int C,V Start,V Target,V Pole,Q EndRotation)
+    auto Limb=[&](int A,int B,int C,V Start,V Target,V Pole,Q EndRotation,int Arm=-1)
     {
         const V AB=Rest(B)-Rest(A), BC=Rest(C)-Rest(B);
         const double L=AB.Size(), M=BC.Size();
@@ -101,8 +106,18 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const V Joint=Start+Direction*X+V::VectorPlaneProject(Pole-Start,Direction).GetSafeNormal()*
             FMath::Sqrt(FMath::Max(0.,L*L-X*X));
         const V End=Start+Direction*D;
-        Place(A,Start,Aim(AB,Joint-Start));
-        Place(B,Joint,Aim(BC,End-Joint));
+        auto Orient=[&](int Segment,V Bind,V Current)
+        {
+            if (!bHybrid || Arm<0) return Aim(Bind,Current);
+            // A shortest arc from the bind pose can reverse roll near 180 degrees.
+            Q& Rotation=ArmRotation[Arm][Segment];
+            if (ReviewFrame%60==0) Rotation=Aim(Bind,Current);
+            else Rotation=Aim(Rotation.RotateVector(Bind),Current)*Rotation;
+            Rotation.Normalize();
+            return Rotation;
+        };
+        Place(A,Start,Orient(0,AB,Joint-Start));
+        Place(B,Joint,Orient(1,BC,End-Joint));
         Place(C,End,EndRotation);
         return End;
     };
@@ -112,7 +127,9 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const int Thigh=Bone(TEXT("thigh")),Foot=Bone(TEXT("foot"));
         const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
         const V Ankle=P.Ankles[i]+V::UpVector*(Rest(Foot).Z-8);
-        Limb(Thigh,Bone(TEXT("calf")),Foot,Hip,Ankle,P.Knees[i],Turn(Game.Feet[i].Yaw));
+        const int Calf=Bone(TEXT("calf"));
+        const V KneePole=bHybrid ? Hip+Turn(Game.Feet[i].Yaw*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
+        Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,Turn(Game.Feet[i].Yaw));
         const int Clavicle=Bone(TEXT("clavicle")),Upper=Bone(TEXT("upperarm")),Hand=Bone(TEXT("hand"));
         const V Collar=P.Hip+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
         Place(Clavicle,Collar,Aim(Rest(Upper)-Rest(Clavicle),P.Shoulders[i]-Collar));
@@ -120,11 +137,25 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         const V Across=Rest(Bone(TEXT("index_01")))-Rest(Bone(TEXT("pinky_01")));
         const V Reach=(P.Hands[i]-P.Elbows[i]).GetSafeNormal();
         const bool Holding=i || V::Dist(P.Hands[0],P.Hands[1]+P.Axis*8)<1.;
-        const Q Wrist=Holding ? FRotationMatrix::MakeFromYX(P.Axis,Reach).ToQuat()*
+        Q Wrist=Holding ? FRotationMatrix::MakeFromYX(P.Axis,Reach).ToQuat()*
             FRotationMatrix::MakeFromYX(Across,Fingers).ToQuat().Inverse() : Aim(Fingers,Reach);
+        if (bHybrid)
+        {
+            if (ReviewFrame%60)
+            {
+                const Q Previous=LastWrist[i];
+                if (Holding)
+                {
+                    const Q Aligned=Aim(Previous.RotateVector(Across),P.Axis)*Previous;
+                    Wrist=Q::Slerp(Aligned,Wrist,FMath::Min(1.,.32/FMath::Max(.001,Aligned.AngularDistance(Wrist))));
+                }
+                else Wrist=Q::Slerp(Previous,Wrist,.35);
+            }
+            LastWrist[i]=Wrist;
+        }
         const V Curl=(Across^Fingers).GetSafeNormal()*(i ? -1. : 1.);
         const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Holding ? 2.7 : 0.));
-        const V End=Limb(Upper,Bone(TEXT("lowerarm")),Hand,P.Shoulders[i],P.Hands[i]-Palm,P.Elbows[i],Wrist);
+        const V End=Limb(Upper,Bone(TEXT("lowerarm")),Hand,P.Shoulders[i],P.Hands[i]-Palm,P.Elbows[i],Wrist,i);
         if (Holding)
         {
             for (const TCHAR* Finger : {TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")})
@@ -147,6 +178,21 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P)
         }
         if (ReviewFrame>=0 && ReviewFrame%60==30)
             UE_LOG(LogTemp,Display,TEXT("Rig palm %d error %.2f cm"),i,V::Dist(End+Palm,P.Hands[i]));
+        if (ReviewFrame>=0 && FParse::Param(FCommandLine::Get(),TEXT("HybridReview")))
+        {
+            FString Sample;
+            auto Vector=[&](V Value){ Sample+=FString::Printf(TEXT(" %.5f %.5f %.5f"),Value.X,Value.Y,Value.Z); };
+            for (int Index : {Thigh,Calf,Foot,Upper,Bone(TEXT("lowerarm")),Hand})
+            {
+                Vector(Global[Index].GetLocation()+Game.Player);
+                const Q Rot=Global[Index].GetRotation();
+                Vector(V(Rot.X,Rot.Y,Rot.Z));
+                Sample+=FString::Printf(TEXT(" %.6f"),Rot.W);
+            }
+            Vector(P.Axis);
+            Vector(P.Face);
+            UE_LOG(LogTemp,Display,TEXT("MotionSample %d %d %.3f%s"),ReviewFrame,i,Game.Feet[i].At.Z,*Sample);
+        }
     }
     // Uncontrolled bones inherit the animated parent, not its bind transform.
     auto& Local=Rig->BoneSpaceTransforms;

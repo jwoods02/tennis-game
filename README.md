@@ -43,6 +43,12 @@ The 2D overlay is a separate estimate. The 3D pass transforms Vision's coordinat
 
 `CapturedPose.cpp` uses these tracks only during the comparison. The drill still controls travel, planted feet, racket orientation and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
 
+### Compare the stabilised hybrid
+
+After extracting the four 3D tracks above, run `./launch.command hybrid` and `uv run --with pillow Scripts/technique.py --hybrid`. Open `Saved/Hybrid/motion.html`. A is the game pose, B is the original Vision blend and C keeps the Vision torso and arm cues but uses the game's footsteps, a knee direction based on stance and limited wrist and racket roll. C is a review option only.
+
+`./launch.command audit` skips screenshots. Run `python3 Scripts/check_motion.py Saved/Hybrid/audit.log` to check the solved bones. The script reports abrupt frame changes in the controls and rejects C if it crosses the review limits, moves a foot away from its game position or changes the racket orientation at contact. The limits flag frames to inspect, not biomechanical guarantees.
+
 ### Compare timing
 
 `Saved/Timing/motion.html` compares the previous mannequin with the revised anticipation and recovery. To rebuild from `unreal-prototype`, first preserve the four original mannequin sheets from the `8a30ebb` rig review. The comparison needs those local files. Don't substitute a fresh capture of the revised player for the original.

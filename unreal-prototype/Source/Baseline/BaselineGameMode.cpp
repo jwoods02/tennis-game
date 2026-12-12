@@ -195,13 +195,15 @@ void ABaselineGameMode::CaptureTechnique()
     constexpr int Frames=60;
     const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("Timing"));
     const bool Capture=FParse::Param(FCommandLine::Get(),TEXT("CapturePose"));
+    const bool Compare=FParse::Param(FCommandLine::Get(),TEXT("HybridReview"));
     const int Take=ReviewFrame/Frames, Frame=ReviewFrame%Frames;
-    const int Clip=Capture ? Take%8 : Timing ? 2*Take+1 : Take;
+    bHybrid=Compare && Take>=16;
+    const int Clip=bHybrid ? (Take%4)*2+1 : Capture ? Take%8 : Timing ? 2*Take+1 : Take;
     struct Example { int Wing,Spin,StartY,MoveTicks,PrepareTicks; };
     constexpr Example Examples[]={
         {2,0,28,0,209}, {2,2,-32,0,182}, {2,0,80,0,111}, {1,0,-180,60,151}
     };
-    if (Capture ? Take>=16 : Clip>=8)
+    if (Capture ? Take>=(Compare ? 24 : 16) : Clip>=8)
     {
         FPlatformMisc::RequestExit(false);
         return;
@@ -233,7 +235,7 @@ void ABaselineGameMode::CaptureTechnique()
                 FPlatformMisc::RequestExit(false);
                 return;
             }
-            if (Take>=8)
+            if (bHybrid ? Take>=20 : Take>=8)
             {
                 CourtCamera->SetActorLocation(FVector(-1230,Clip/2==3 ? 545 : -545,140));
                 CourtCamera->SetActorRotation(FRotator(-5,Clip/2==3 ? -90 : 90,0));
@@ -256,8 +258,10 @@ void ABaselineGameMode::CaptureTechnique()
     UE_LOG(LogTemp,Display,TEXT("Technique %d %d: hip %.1f %.1f %.1f turn %.1f feet %.1f %.1f gap %.1f pace %.1f"),
         Clip,Frame,Body.Hip.X,Body.Hip.Y,Body.Hip.Z,Body.Turn,Game.Feet[0].At.Z,Game.Feet[1].At.Z,
         FVector::Dist(Body.Racket,Game.B.P),Game.Pace);
-    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-        FString::Printf(TEXT("%s/u%d-%02d.png"),Capture ? TEXT("Capture") : Timing ? TEXT("Timing") : Rig ? TEXT("Rig") : TEXT("Technique"),Capture ? Take : Clip,Frame)),true,false);
+    const TCHAR* Folder=Compare ? TEXT("Hybrid") : Capture ? TEXT("Capture") : Timing ? TEXT("Timing") : Rig ? TEXT("Rig") : TEXT("Technique");
+    if (!FParse::Param(FCommandLine::Get(),TEXT("AuditOnly")))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("%s/u%d-%02d.png"),Folder,Capture ? Take : Clip,Frame)),true,false);
     ++ReviewFrame;
 }
 
