@@ -6,5 +6,6 @@ public class Baseline : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
+        PrivateDependencyModuleNames.Add("ProceduralMeshComponent");
     }
 }

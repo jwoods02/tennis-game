@@ -1,0 +1,227 @@
+#include "Athlete.h"
+#include "ProceduralMeshComponent.h"
+
+namespace Tennis
+{
+namespace
+{
+using V = FVector;
+const V Up(0,0,1), Front(1,0,0), Right(0,1,0);
+V Yaw(double Degrees) { return Front.RotateAngleAxis(Degrees,Up); }
+double Ease(double A, double B, double T) { return FMath::SmoothStep(A,B,T); }
+
+V Joint(V A, V B, V Pole, double Upper, double Lower)
+{
+    const V Axis = (B-A).GetSafeNormal();
+    const double D = FMath::Clamp((B-A).Size(),5.,Upper+Lower-.1);
+    const double Mid = .5*(D+(Upper*Upper-Lower*Lower)/D);
+    return A+Axis*Mid+V::VectorPlaneProject(Pole,Axis).GetSafeNormal()*
+        FMath::Sqrt(FMath::Max(0.,Upper*Upper-Mid*Mid));
+}
+
+struct Ring { double T, Depth, Width, Offset = 0; };
+constexpr uint32 Skin=0xc18260, Shirt=0xf1f3f2, Seam=0xb1bfc5, Shorts=0x192c47,
+    Hair=0x271b18, Sole=0x36404a, Sock=0xe9eaea, Accent=0x32aca9, Frame=0x162233;
+
+struct Surface
+{
+    TArray<V> Vertices, Normals;
+    TArray<int32> Indices;
+    TArray<FColor> Colors;
+
+    void Loft(V A,V B,V Facing,uint32 RGB,std::initializer_list<Ring> Profile,int N=16,double Wrinkle=0)
+    {
+        const V Axis = (B-A).GetSafeNormal();
+        V Across = (Axis^Facing).GetSafeNormal();
+        if (Across.IsNearlyZero()) Across = (Axis^Right).GetSafeNormal();
+        const V Forward = Across^Axis;
+        const FColor Swatch((RGB>>16)&255,(RGB>>8)&255,RGB&255,184);
+        const FColor Color = FLinearColor::FromSRGBColor(Swatch).ToFColor(false);
+        const Ring* First = Profile.begin();
+        for (auto It=First; It!=Profile.end(); ++It)
+        {
+            const Ring& R = *It;
+            const Ring& Prev = It==First ? R : *(It-1);
+            const Ring& Next = It+1==Profile.end() ? R : *(It+1);
+            const V Center = FMath::Lerp(A,B,R.T)+R.Offset*Forward;
+            const int Base = Vertices.Num();
+            for (int i=0;i<N;++i)
+            {
+                const double Angle = 2*PI*i/N, C = FMath::Cos(Angle), S = FMath::Sin(Angle);
+                const double Ripple = Wrinkle*FMath::Sin(7*Angle+3*R.T)*FMath::Sin(13*R.T+S);
+                const V Radial = Forward*(C*R.Depth)+Across*(S*R.Width);
+                Vertices.Add(Center+Radial*(1+Ripple));
+                const V Around = Across*(C*R.Width)-Forward*(S*R.Depth);
+                const V Along = (B-A)*(Next.T-Prev.T)+Forward*((Next.Depth-Prev.Depth)*C+Next.Offset-Prev.Offset)
+                    +Across*((Next.Width-Prev.Width)*S);
+                Normals.Add((Around^Along).GetSafeNormal());
+                Colors.Add(Color);
+                if (It==First) continue;
+                const int I=Base+i, J=Base+(i+1)%N;
+                Indices.Append({I-N,I,J-N,J-N,I,J});
+            }
+        }
+    }
+
+    void Tube(V A,V B,double R,uint32 Color,int N=8)
+    {
+        Loft(A,B,Up,Color,{{0,R,R},{1,R,R}},N);
+    }
+
+    void Oval(V Center,V Size,V Direction,uint32 Color)
+    {
+        const double X=Size.X,Y=Size.Y;
+        Loft(Center-Up*Size.Z,Center+Up*Size.Z,Direction,Color,
+            {{0,.03,.03},{.08,.54*X,.54*Y},{.26,.88*X,.88*Y},{.5,X,Y},
+             {.74,.88*X,.88*Y},{.92,.54*X,.54*Y},{1,.03,.03}},12);
+    }
+
+    void Apply(UProceduralMeshComponent& Mesh)
+    {
+        if (!Mesh.GetNumSections())
+            Mesh.CreateMeshSection(0,Vertices,Indices,Normals,{},Colors,{},false);
+        else
+            Mesh.UpdateMeshSection(0,Vertices,Normals,{},Colors,{});
+    }
+};
+}
+
+Pose::Pose(const Practice& G)
+{
+    const bool ReadyToHit = G.Swing>G.Duration+.64;
+    const double T = ReadyToHit ? -G.Duration : G.Swing-G.Duration;
+    const double Finish = Ease(0,.29,T), Recover = Ease(.29,.64,T);
+    const double Active = ReadyToHit ? 0. : 1-Recover;
+    const double Prep = G.Load*(1-Ease(-G.Duration,0,T));
+    const double Drive = Ease(-G.Duration,.055,T)*(1-Finish);
+    const double Running = G.Velocity.Size2D()/545;
+    const double StepUp = FMath::Max(G.Feet[0].At.Z,G.Feet[1].At.Z);
+    const double Weight = Prep*.74 - (Drive*.2+Finish*.88)*Active;
+    const V Breath = Up*(.7*FMath::Sin(G.Time*3.7));
+    Hips = 37*Prep - Active*(18*Drive+41*Finish);
+    Turn = 74*Prep - Active*(6*Drive+72*Finish);
+    Look = 10*Prep-Active*16*Finish;
+    Hip = G.Player+V(2+Active*Finish*9,Weight*12,91-Prep*6+StepUp*.24-Running*5)+Breath;
+    Chest = Hip + V(9+Running*4+Drive*3,4*Prep,48+2*Drive)+G.Velocity*.012;
+    Head = Chest + V(6,1,22)+Breath*.45;
+    for (int i=0;i<2;++i)
+    {
+        const double S = i ? 1 : -1;
+        Ankles[i] = G.Feet[i].At+Up*8;
+        const V Socket = Hip+Yaw(Hips+90)*S*10;
+        Knees[i] = Joint(Socket,Ankles[i],Yaw(S*29+Hips*.5),46,45);
+        Shoulders[i] = Chest+Yaw(Turn+90)*S*20;
+    }
+    const V Ready = Chest+V(36,22,-21);
+    const V Back = Chest+V(-47,38,-13-16*Ease(-G.Duration,-.02,T));
+    const V End = Chest+V(12,-37,8);
+    const V ReadyAxis = V(.56,.33,.74).GetSafeNormal();
+    const V BackAxis = V(-.82,.41,.55-1.03*Ease(-G.Duration,-.03,T)).GetSafeNormal();
+    const V HitAxis = V(.22,1,.22).GetSafeNormal();
+    const V EndAxis = V(-.82,-.5,-.05).GetSafeNormal();
+    const V Impact = G.Contact-HitAxis*50-Front*3.35;
+    const double Through = FMath::Square(FMath::Clamp(1+T/G.Duration,0.,1.));
+    V Hand = FMath::Lerp(Ready,Back,G.Load);
+    V Direction = FMath::Lerp(ReadyAxis,BackAxis,G.Load);
+    if (!ReadyToHit)
+    {
+        Hand = FMath::Lerp(FMath::Lerp(Hand,Impact,Through),End,Finish);
+        Hand.X += 36*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
+        Hand.Z -= 13*FMath::Sin(PI*Through);
+        Direction = FMath::Lerp(FMath::Lerp(Direction,HitAxis,Through),EndAxis,Finish);
+        Direction += V(1.16,0,1.35)*FMath::Sin(PI*FMath::Clamp(T/.29,0.,1.));
+        Hand = FMath::Lerp(Hand,Ready,Recover);
+        Direction = FMath::Lerp(Direction,ReadyAxis,Recover);
+    }
+    Hands[1] = Shoulders[1]+(Hand-Shoulders[1]).GetClampedToMaxSize(70);
+    Axis = Direction.GetSafeNormal();
+    const V NormalHint = FMath::Lerp(Front,V(.94,-.35,0),1-Active);
+    Face = V::VectorPlaneProject(NormalHint,Axis).GetSafeNormal();
+    Racket = Hands[1]+Axis*50;
+    Hands[0] = FMath::Lerp(Chest+V(43,-8,-11),Chest+V(48,31,-7),Prep);
+    Hands[0] = FMath::Lerp(Hands[0],Chest+V(22,-37,-26),Active*(Finish+Drive));
+    for (int i=0;i<2;++i)
+        Elbows[i] = Joint(Shoulders[i],Hands[i],V(-.8,i?.6:-.6,-1),32,38);
+}
+
+void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P)
+{
+    Surface M;
+    const V Forward = Yaw(P.Turn), Face = Yaw(P.Look), Side = Yaw(P.Look+90);
+    const V H = P.Hip, C = P.Chest, Head = P.Head;
+    M.Loft(H-Up*10,H+Up*11,Yaw(P.Hips),Shorts,
+        {{0,6,10},{.24,13,18},{.51,15,19},{1,12,16}},24,.026);
+    M.Loft(H+Up*3,C+Up*8,Forward,Shirt,
+        {{0,12,16},{.025,14,18},{.09,15,18.6},{.13,13.7,17},{.19,14.4,18},
+         {.32,13,17.3},{.51,13,18.3},{.72,15,21,1},{.82,14,23,1},
+         {.88,12,24},{.94,10,20},{1,7,7}},32,.035);
+    M.Loft(C,Head,Face,Skin,{{0,9,9},{.48,7,6.5},{.8,7,6.5}},16);
+    M.Loft(C+Up*5,C+Up*8,Forward,Seam,{{0,10,12},{1,8,9}},20);
+    M.Loft(Head-Up*11,Head+Up*11,Face,Skin,
+        {{0,4,4,5},{.13,7,6,3},{.36,9.5,7.7,1},{.63,10,8},{.87,8,7},{1,.1,.1}},24);
+    M.Loft(Head-Up*6,Head+Up*12,Face,Hair,
+        {{0,3.8,6,-5},{.13,6.2,7.7,-4},{.45,10,8.65,-1},{.69,10.9,9},
+         {.85,9.7,8.3,1},{.97,6,5,2},{1,.5,.5}},28,.038);
+    M.Oval(Head+Face*10-Up*2,{2,1.65,2.6},Face,Skin);
+    for (int i=0;i<2;++i)
+    {
+        const double S = i ? 1 : -1;
+        M.Oval(Head+Side*S*7.9-Up*2,{1.7,1.4,3.1},Face,Skin);
+        M.Oval(Head+Face*9.6+Side*S*3.5,{.65,1.5,.55},Face,Hair);
+        const V Socket = H+Yaw(P.Hips+90)*S*10, K=P.Knees[i], A=P.Ankles[i];
+        const V Toe = Yaw(12*S+P.Hips*.6);
+        M.Loft(Socket,K,Toe,Skin,{{.32,10,8.6},{.65,9.1,7.8},{.87,7,5.9},{1,6,5.6}});
+        M.Loft(Socket+Up*4,K,Toe,Shorts,{{0,12,10},{.22,14,11.5},{.55,12,10.6},
+            {.68,12.4,10.7},{.7,10,9}},20,.038);
+        M.Oval(K,{6.6,5.7,6.3},Toe,Skin);
+        M.Loft(K,A,Toe,Skin,{{0,5.9,5.4},{.19,6.7,5.8,-1},{.37,7.4,6,-1.6},
+            {.56,5.8,4.7,-1},{.85,3.9,3.6},{1,3.5,3.6}});
+        M.Loft(K,A,Toe,Sock,{{.54,6.5,5.4,-1},{.57,6.7,5.5,-1},{.63,5.8,5,-1},
+            {.83,4.5,4.1},{1,4.2,4.1}});
+        M.Loft(K,A,Toe,Shorts,{{.59,6.6,5.6,-1},{.615,6.4,5.5,-1}});
+        const V Heel = A-Up*7.9;
+        M.Loft(Heel,Heel+Up*12,Toe,Shirt,{{0,13.4,5,6.8},{.08,14.5,5.9,7},
+            {.24,14.5,6,7},{.36,13.6,5.65,7},{.5,11.7,5.4,5.8},
+            {.72,8.3,5,2.4},{1,5.6,4.7,0}},20);
+        M.Loft(Heel,Heel+Up*3,Toe,Sole,{{0,13.8,5.6,6.8},{.42,14.6,6,7}});
+        M.Tube(Heel+Up*4-Toe*6,Heel+Up*8-Toe*6,2,Accent);
+        const V Shoulder=P.Shoulders[i], E=P.Elbows[i], Palm=P.Hands[i];
+        M.Loft(Shoulder,E,Forward,Skin,{{.18,6,6},{.53,6.5,6.1},{.86,5.3,4.6},{1,4.4,4.3}});
+        M.Loft(Shoulder,E,Forward,Shirt,{{-.19,3.5,4},{-.07,7,7.7},{.12,9.6,9.1},
+            {.42,8.4,8.1},{.5,8.7,8.2},{.53,6.8,6.8}},18,.025);
+        M.Oval(E,{4.6,4.6,4.8},Forward,Skin);
+        M.Loft(E,Palm,Up,Skin,{{0,4.2,4.2},{.21,5.2,5.1},{.46,4.4,4.3},
+            {.77,3,3.1},{1,2.9,3.1}});
+        M.Loft(E,Palm,Up,i?Shirt:Shorts,{{.59,4.4,4.4},{.77,3.9,3.9}});
+        M.Oval(Palm,{5,4,5.5},Forward,Skin);
+    }
+    const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
+    M.Tube(Grip-D*9,Grip+D*11,1.76,Sock,12);
+    M.Tube(Grip+D*10,Grip+D*20,1.36,Frame);
+    for (double S : {-1.,1.})
+        M.Tube(Grip+D*17,R-D*15+W*S*7,1.08,Frame);
+    auto Rim = [&](double A){ return R+D*(18*FMath::Cos(A))+W*(13.2*FMath::Sin(A)); };
+    for (int i=0;i<40;++i)
+        M.Tube(Rim(PI*i/20),Rim(PI*(i+1)/20),1.12,i%20<4 ? Accent : Frame);
+    for (int i=-9;i<=9;++i)
+    {
+        const double Offset=i*.1, Length=FMath::Sqrt(1-Offset*Offset);
+        const V Center=R+D*18*Offset;
+        M.Tube(Center-W*13.2*Length,Center+W*13.2*Length,.086,Seam,4);
+    }
+    for (int i=-7;i<=7;++i)
+    {
+        const double Offset=i*.125, Length=FMath::Sqrt(1-Offset*Offset);
+        const V Center=R+W*13.2*Offset;
+        M.Tube(Center-D*18*Length,Center+D*18*Length,.086,Seam,4);
+    }
+    M.Apply(Mesh);
+}
+
+void MakeBall(UProceduralMeshComponent& Mesh)
+{
+    Surface M;
+    M.Oval(V::ZeroVector,{3.35,3.35,3.35},Front,0xd6fa2a);
+    M.Apply(Mesh);
+}
+}

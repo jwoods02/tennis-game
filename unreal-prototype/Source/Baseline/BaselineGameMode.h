@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "Practice.h"
 #include "BaselineGameMode.generated.h"
 
 UCLASS()
@@ -11,6 +12,22 @@ class ABaselineGameMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ABaselineGameMode();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    Tennis::Practice Game;
+    bool bDrill = false;
+    bool bFrozen = false;
+private:
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
+    UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
+    UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
+    double Accumulator = 0;
+    double SoundUntil = 0;
+    bool bCheck = false;
+    int CheckStage = 0;
+    void PlayImpact(Tennis::Event Event);
+    void CheckFrame();
 };
 
 UCLASS()
@@ -20,6 +37,7 @@ class AControllerCheckHUD : public AHUD
 public:
     virtual void DrawHUD() override;
 private:
+    void DrawPractice(const ABaselineGameMode& Mode);
     bool bSawStick = false;
     int32 Releases = 0;
 };
