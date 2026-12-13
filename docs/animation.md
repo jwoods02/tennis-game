@@ -16,7 +16,7 @@ Times below are on the original video clock. The impact estimates are visual lan
 
 Across all 32 seconds there are five distinct contacts. The forehands around **0:57.23** and **1:25.82** stay more grounded than the replayed forehand. **0:56.50** and **1:25.18** show the left hand steadying the racket throat before release. The backhand around **1:23.42** shows a lower pickup while moving left. Compare these alternate landings before adding more lift to a standard drive.
 
-| Practice moment | What to watch | How the Unreal middle ball compares |
+| Practice moment | What to watch | Original open-stance Unreal comparison |
 | --- | --- | --- |
 | 0:58.30–0:59.20 | Split, push to the right, two hands turning the racket together. The left hand comes away as the right carries the grip up. | Start from a shared ready grip. Turn the hand around the handle early, then keep its fit through the hit. |
 | 0:59.58–0:59.70 · replay 1:03.19–1:03.55 | The left arm reaches across. The right elbow still has room to open. | The free arm now stays higher, then folds clear of the racket. Its timing is more regular than in the video. |
@@ -30,12 +30,50 @@ Subtract 55 seconds from the original video clock to seek inside the 32-second c
 
 ## Unreal rally
 
-Both rally mannequins use a hybrid of authored swing paths and procedural foot placement. The forehand study C supplied the approach to the controls. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) evaluates new curves against each live shot. The fixed Blender take stays in the separate A/B/C study. There is no motion database or nearest-pose search.
+Both rally players use hand-authored swing curves and procedural foot placement in Unreal C++. The forehand study C supplied the approach to the controls. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) evaluates new curves against each live shot. The fixed Blender take stays in the separate A/B/C study. There is no motion database or nearest-pose search.
 
 1. [Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) and [Footwork.cpp](../unreal-prototype/Source/Baseline/Footwork.cpp) still own shot selection, player position, timing and contact. The pose reads both players after each 240 Hz simulation step. It cannot move the simulated player or ball.
 2. Each player has an independent turn, load, split and pair of shoes. The pose approaches a shared ready position when the predicted side changes. The swing curves use 60 Hz frame units with zero at contact. A held preparation can approach the hit on late releases. A mistimed swing with no contact can finish at its own pace.
 3. Height changes the crouch, reach, racket drop and upward path continuously. Speed, charge, balance and shot type adjust the transfer and finish. The backhand’s top hand holds the same handle through the wrap. Slice releases that hand. The racket centre is fitted to the simulated ball at impact.
-4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. The earlier optional Vision tracks remain available with `-LegacyPose`.
+4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. [Human.cpp](../unreal-prototype/Source/Baseline/Human.cpp) builds the visible kit, limbs, shoes and gripping fingers over those same joint positions. The 68-bone mannequin stays active underneath. H or LB toggles the human models and mannequins during play. Use `-Mannequin` to start on the rig. The earlier optional Vision tracks remain available with `-LegacyPose`.
+
+### Motion library
+
+Open `Saved/Library/index.html` in a WebGL 2 browser. It loads locally and lets you orbit the **near** player. The two MP4 links show both players in the Unreal game camera. The library contains **41 examples** of the live system.
+
+| Group | Count | Variation |
+| --- | ---: | --- |
+| Drives | 24 | Topspin, flat, slice and loop on each wing, each at low, middle and high contact |
+| Wide balls | 6 | Topspin on both wings at all three heights, closer to the singles lines |
+| Power | 4 | Middle topspin at about 37% and 100% charge on each wing |
+| Rally | 7 | Every near-player hit from the same 13-shot point, including a late rescue |
+
+Drag to orbit, scroll to zoom and Shift-drag to pan. Disable **Follow** to keep the ground fixed. Space plays or pauses, left and right move a frame, up and down change shots, and C jumps to contact. S stars a take in this browser. Select **Saved** and **Loop list** to play a shortlist. **Heights** aligns low, middle and high balls at contact for all 30 drives and wide shots. The highlighted take owns the timeline. A label marks when one of the other takes reaches its first or last frame. The phase buttons are landmarks at fixed offsets around impact. Append `#rally-11/compare` to the viewer URL to start on the second step-through, or `#drive-4/heights` for all three topspin backhands.
+
+The 18 **Compare** pairs keep skin, stroke curves and input identical. The left view forces the open stance. The right view uses the normal selector. The wide examples deliberately show two open stances so any unintended change is visible. First watch the live rally at full speed. Then check the stance from the side with **Follow** off.
+
+| Shot | Time | Contact | Current stance | Forward travel, open → current | Recovery rise, open → current |
+| --- | ---: | ---: | --- | ---: | ---: |
+| 7 | 8.58 s | 80 cm | Open, late and wide | 24 → 24 cm | 8.2 → 8.2 cm |
+| 9 | 10.81 s | 54 cm | Step through | 24 → 30 cm | 8.3 → 3.8 cm |
+| 11 | 13.51 s | 70 cm | Step through | 21 → 27 cm | 8.2 → 3.8 cm |
+| 13 | 16.09 s | 101 cm | Open, wide | 23 → 23 cm | 8.2 → 8.2 cm |
+
+Forward travel measures the pelvis from contact to +15 rendered frames. Rise measures its climb from +17 to the peak by +31. These describe how weight transfer looks. They do not measure force under the shoes.
+
+For a right-handed two-hander, look for the right foot landing before impact, the left heel releasing and the left leg swinging forward while the right supports the body. The feet then separate towards recovery. The selector looks for a held or committed backhand 350–450 ms before contact. It needs a player within 16 cm of setup, moving under 145 cm/s, with contact less than 310 cm from the centre line. These are tuning values. Slice stays one-handed. `-OpenStance` disables the extra step for both players.
+
+Rebuild from the repository root on Mac with Unreal 5.9, Python 3.10+, FFmpeg with libx264, Node and pnpm. The command refreshes the shared screenshot sequence in `Saved/Frames` and the review files in `Saved/Library`.
+
+```sh
+pnpm --dir web-prototype install --frozen-lockfile
+./unreal-prototype/Scripts/review_library.command
+open unreal-prototype/Saved/Library/index.html
+```
+
+For a quick pose check, run `./launch.command library` then `python3 -B Scripts/check_drives.py Saved/Library/catalog.log` from `unreal-prototype`. Use `python3 -B Scripts/build_library.py` to validate and repackage existing captures and films. Keep their matching playtest files. Run `node Scripts/check_library.mjs` with Chrome installed to exercise every clip, the comparison modes, frame stepping, saved selections and both movie links. The build checks both stance runs against each other, including the gameplay events, grip, joint motion, foot plants, shot types and heights. It also checks that open shots keep their poses and that the expected backhands actually change.
+
+[DriveReview.cpp](../unreal-prototype/Source/Baseline/DriveReview.cpp) runs each controlled input for 174 frames. The exporter saves the near player's mesh profile once and the transforms of its parts, hip and ball every frame. The HTML viewer recreates this geometry with Three.js and its own court lighting. It interpolates the sequence to centre a 60 Hz sample on the simulation hit and uses the logged ball position at that instant, where the ball reverses direction. The films retain Unreal's original frame timing.
 
 ### Compare six groundstrokes
 
@@ -46,15 +84,15 @@ Open `Saved/Drives/index.html` from `unreal-prototype`. Compare heights first, s
 | Forehand low | 62 | 62 | 65 | 145° | free | 48 |
 | Forehand middle | 104 | 71 | 59 | 142° | free | 48 |
 | Forehand high | 134 | 75 | 36 | 146° | free | 39 |
-| Backhand low | 61 | 62 | 64 | 150° | 147° | 49 |
-| Backhand middle | 105 | 71 | 53 | 150° | 148° | 48 |
-| Backhand high | 130 | 74 | 37 | 151° | 148° | 38 |
+| Backhand low | 61 | 65 | 63 | 150° | 148° | 47 |
+| Backhand middle | 105 | 74 | 52 | 150° | 148° | 46 |
+| Backhand high | 130 | 77 | 37 | 151° | 148° | 36 |
 
-Distances are centimetres. Frame zero is the first rendered sample at or after contact. Load is pelvis height at −9, string rise is the vertical displacement from −3 to +3, and recovery is lateral pelvis travel from +17 to +31. In these six shots the pelvis travels 21–22 cm forward by +15 and rises about 6.5–6.6 cm in the recovery interval. Elbow angles are shoulder–elbow–wrist with 180° straight. At −19 the middle backhand measures 75° right and 85° left. The angles describe the mannequin.
+Distances are centimetres. Frame zero is the first rendered sample at or after contact. Load is pelvis height at −9, string rise is the vertical displacement from −3 to +3, and recovery is lateral pelvis travel from +17 to +31. The forehands travel about 22 cm forward by +15 and rise 6.6 cm in recovery. The step-through backhands travel 27–29 cm and rise 2.4 cm. Elbow angles are shoulder–elbow–wrist with 180° straight. At −19 the middle backhand measures 75° right and 85° left. The angles describe the mannequin.
 
-The middle forehand’s hitting face points about 35° down at −5, 2° up at contact and 14° down at +8. The middle backhand moves from 22° down to 4° up to 7° down. These are the elevations of the hitting face normal. The near-vertical contact and slight opening just after it deserve another look. The two ankles are about 77 cm apart on the middle forehand and 81 cm on the middle backhand at contact. The resemblance between those two plants is more conspicuous than the difference in elbow angle.
+The middle forehand’s hitting face points about 35° down at −5, 2° up at contact and 14° down at +8. The middle backhand moves from 22° down to 4° up to 7° down. These are the elevations of the hitting face normal. The near-vertical contact and slight opening just after it deserve another look. The two ankles are about 77 cm apart on the middle forehand and 65 cm on the middle backhand at contact. The original open backhand measured 81 cm.
 
-In the 18-second continuous replay, watch **6.39–8.58 s**. The near player goes from a wide flat forehand through recovery to a backhand released 130 ms late. The game records a rescued hit. Compare it with the lower backhand at **10.81 s** and the waist-high one at **16.09 s**. The original pose and the live pose produced identical playtest records in the six-feed review, standard replay and continuous replay. The largest interpolated distance from the target string centre was 1.09 cm in the review and 0.99 cm across the 13 rally hits. These checks cover those replays only.
+In the 18-second continuous replay, watch **6.39–8.58 s**. The near player goes from a wide flat forehand through recovery to a backhand released 130 ms late. The game records a rescued hit. Compare it with the lower backhand at **10.81 s** and the waist-high one at **16.09 s**. The open and adaptive versions produced identical playtest records. The largest interpolated distance from the target string centre was 1.20 cm across the 34 feeds and CPU responses, and 0.68 cm across the 13 rally hits. These checks cover those replays only.
 
 Rebuild from `unreal-prototype` with Unreal 5.9, Python 3.10+ and FFmpeg with libx264. Keep the associated `Saved/Playtests` files. The checker compares their recorded events byte for byte, including sampled player and ball positions. The reruns also check joint jumps, grip placement, support hand, plants, recovery, and the string centre interpolated to the simulation hit between video frames. Flat-foot drift excludes pivots, lifts and resets.
 
@@ -74,9 +112,9 @@ python3 -B Scripts/check_drives.py --rally --reference Saved/Drives/old-long.log
 
 ### How much animation for V1?
 
-Treat the six contacts as test examples for two continuous drive families. A starting budget for baseline play is **24 reference examples**. Test both wings at three heights in three situations (set, running wide, jammed) for 18, plus six slices. Reuse the approach and recovery where the same foot actually takes the weight. Add a variant when the landing foot, balance or finish changes visibly. A neutral step-through backhand is the next useful comparison against the current wide stance.
+Budget by distinct movement problems. Two drive families can cover many heights and charges. These 41 review clips exercise the shared controls and the dedicated slice path. On the middle forehand, the strings rise about 47 cm for flat, 59 cm for topspin and 68 cm for loop over the six-frame contact window. Slice drops 28 cm. For the backhand the corresponding movements are +40, +52, +60 and −25 cm.
 
-Flat, slice and loop have modifiers. They have less dedicated coverage than the topspin drives. Serves, volleys and overheads need separate review. If enough real movement clips become available, try Motion Matching for the approach and exit, keeping the shot and the contact constraint independent. A search can only select steps that exist in its library.
+The next missing examples are jammed body balls, running stretches and shorter defensive blocks. Add a new variant when the landing foot, balance or finish changes visibly. Serves, volleys and overheads need their own families. If enough real movement clips become available, try Motion Matching for the approach and exit, keeping the shot and contact constraint independent. A search can only select steps present in its library.
 
 ### Legacy capture audit
 

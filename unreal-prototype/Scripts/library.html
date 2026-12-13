@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baseline · Motion library</title>
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.6 7 1-5.1 4.9 1.3 7L12 18l-6.2 3.5 1.3-7L2 9.6l7-1Z"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="step" viewBox="0 0 24 24"><path d="m5 5 10 7L5 19Z" fill="currentColor"/><path d="M19 5v14"/></symbol>
+</svg>
+<header>
+  <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+    <circle cx="18" cy="18" r="17"/>
+    <path d="M2 17Q21 22 17 2M19 34Q14 15 34 19"/>
+  </svg>
+  <strong>Baseline</strong>
+  <span class="brand">Motion library</span>
+  <small>Unreal &nbsp; / &nbsp; 60 fps</small>
+  <a class="control" href="Open.mp4" target="_blank" title="Watch the same rally with the open stance">Open stance <span>rally</span> <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+  <a href="Rally.mp4" target="_blank">Watch rally <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</header>
+<div class="layout">
+  <aside>
+    <nav id="filters" aria-label="Filter clips">
+      <button id="all" aria-pressed="true">All clips <span></span></button>
+      <button id="saved" aria-pressed="false"><svg><use href="#star"/></svg> Saved <span></span></button>
+    </nav>
+    <nav id="clips" aria-label="Animation clips"></nav>
+  </aside>
+  <main>
+    <section class="summary">
+      <div class="details">
+        <h1></h1>
+        <div id="meta"></div>
+      </div>
+      <button id="heights" title="Line up low, middle and high balls at contact" hidden><svg viewBox="0 0 24 24"><path d="M5 19v-4M12 19V9M19 19V4" stroke-width="3"/></svg> Heights</button>
+      <button id="compare" title="Compare stances at the same contact" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg> Compare</button>
+      <button id="save" title="Save clip (S)" aria-label="Save clip"><svg><use href="#star"/></svg></button>
+      <div class="pair">
+        <button id="previous" aria-label="Previous clip" title="Previous clip (↑)"><svg class="flip"><use href="#chevron"/></svg></button>
+        <button id="next" aria-label="Next clip" title="Next clip (↓)"><svg><use href="#chevron"/></svg></button>
+      </div>
+    </section>
+    <div id="stage">
+      <canvas aria-label="Orbit the player by dragging, scroll to zoom, shift and drag to pan"></canvas>
+      <div id="split" hidden></div>
+      <div id="metrics"></div>
+      <div id="status" role="status" hidden></div>
+      <div id="zoom">
+        <button id="in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="reset" aria-label="Reset view" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
+        <button id="out" aria-label="Zoom out" title="Zoom out">−</button>
+      </div>
+    </div>
+    <section id="camera">
+      <svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>
+      <nav id="views" aria-label="Camera"></nav>
+      <button id="follow" aria-pressed="true" title="Keep the athlete in frame"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5m10 0h5"/></svg> Follow</button>
+    </section>
+    <section id="transport">
+      <button id="play" aria-label="Play" title="Play or pause (Space)">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8Z"/></svg>
+        <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg>
+      </button>
+      <button id="back" aria-label="Previous frame" title="Previous frame (←)"><svg class="flip"><use href="#step"/></svg></button>
+      <button id="forward" aria-label="Next frame" title="Next frame (→)"><svg><use href="#step"/></svg></button>
+      <select id="speed" aria-label="Playback speed">
+        <option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option>
+      </select>
+      <select id="loop" aria-label="Loop mode" title="Loop the current clip or play the visible clips in order">
+        <option value="clip">Loop clip</option><option value="list">Loop list</option>
+      </select>
+      <output id="offset"></output>
+      <output id="frame"></output>
+    </section>
+    <section id="timeline">
+      <input type="range" min="0" id="seek" aria-label="Frame">
+      <nav id="phases" aria-label="Jump to phase"></nav>
+    </section>
+    <footer>
+      <span>Drag to orbit · Scroll to zoom · Shift + drag to pan</span>
+      <span><kbd>Space</kbd> Play &nbsp; <kbd>←</kbd> <kbd>→</kbd> Frame &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> Clip</span>
+    </footer>
+  </main>
+</div>
+<script src="catalog.js"></script><script src="library.js"></script>
+</body>
+</html>

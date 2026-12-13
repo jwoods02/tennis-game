@@ -9,6 +9,13 @@ verify_pose() {
   if grep -m1 -E 'Animation (missed evaluation|mismatch)' "$1"; then exit 1; fi
 }
 case "${1:-play}" in
+  library)
+    folder="$PWD/Saved/Library"
+    catalog_log="$folder/catalog.log"
+    if [[ ${2:-} == -OpenStance ]]; then catalog_log="$folder/catalog-open.log"; fi
+    mkdir -p "$folder"
+    args=(/Game/Academy/California -game -Rally -RallyCheck -DriveReview -AuditOnly -Library -unattended -nosplash -nullrhi
+      '-ExecCmds=t.MaxFPS 0' "-abslog=$catalog_log" "${@:2}") ;;
   drives)
     [[ ${2:-} == court || ${2:-} == rear ]] || { echo "Usage: launch.command drives court|rear [-AuditOnly] [-LegacyPose]"; exit 1; }
     folder="$PWD/Saved/Drives/$2"
@@ -51,11 +58,16 @@ case "${1:-play}" in
   check) args=(/Game/Academy/California -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -BaselineCheck "-abslog=$PWD/Saved/Check.log") ;;
   controller) args=(/Engine/Maps/Entry -game -windowed -ResX=960 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/Controller.log") ;;
   editor) args=(-ModelContextProtocolStartServer -ModelContextProtocolPort=18759) ;;
-  *) echo "Usage: launch.command [rally|rallycheck|drives|footwork|play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
+  *) echo "Usage: launch.command [rally|rallycheck|library|drives|footwork|play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
 esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
-if [[ ${1:-play} == footwork || ${1:-play} == drives ]]; then
+if [[ ${1:-play} == footwork || ${1:-play} == drives || ${1:-play} == library ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > "$folder/console.log" 2>&1
+  if [[ $1 == library ]]; then
+    verify_pose "$catalog_log"
+    grep 'Drives complete:' "$catalog_log"
+    exit
+  fi
   verify_pose "$folder/run.log"
   if [[ $1 == drives ]]; then grep 'Drives complete:' "$folder/run.log"
   else grep 'StudyPose 464 ' "$folder/run.log"; fi

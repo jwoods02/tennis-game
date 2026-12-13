@@ -1,5 +1,5 @@
 #include "Athlete.h"
-#include "ProceduralMeshComponent.h"
+#include "AthleteSurface.h"
 
 namespace Tennis
 {
@@ -19,85 +19,8 @@ V Joint(V A, V B, V Pole, double Upper, double Lower)
         FMath::Sqrt(FMath::Max(0.,Upper*Upper-Mid*Mid));
 }
 
-struct Ring { double T, Depth, Width, Offset = 0; };
 constexpr uint32 Skin=0xc18260, Shirt=0xf1f3f2, Seam=0xb1bfc5, Shorts=0x192c47,
     Hair=0x271b18, Sole=0x36404a, Sock=0xe9eaea, Accent=0x32aca9, Frame=0x162233;
-
-struct Surface
-{
-    TArray<V> Vertices, Normals;
-    TArray<int32> Indices;
-    TArray<FColor> Colors;
-    bool BuildTopology=true;
-
-    void BeginFrame(bool FirstFrame)
-    {
-        Vertices.Reset();
-        Normals.Reset();
-        BuildTopology=FirstFrame;
-        if (FirstFrame)
-        {
-            Colors.Reset();
-            Indices.Reset();
-        }
-    }
-
-    void Loft(V A,V B,V Facing,uint32 RGB,std::initializer_list<Ring> Profile,int N=16,double Wrinkle=0)
-    {
-        const V Axis = (B-A).GetSafeNormal();
-        V Across = (Axis^Facing).GetSafeNormal();
-        if (Across.IsNearlyZero()) Across = (Axis^Right).GetSafeNormal();
-        const V Forward = Across^Axis;
-        const FColor Swatch((RGB>>16)&255,(RGB>>8)&255,RGB&255,184);
-        const FColor Color = FLinearColor::FromSRGBColor(Swatch).ToFColor(false);
-        const Ring* First = Profile.begin();
-        for (auto It=First; It!=Profile.end(); ++It)
-        {
-            const Ring& R = *It;
-            const Ring& Prev = It==First ? R : *(It-1);
-            const Ring& Next = It+1==Profile.end() ? R : *(It+1);
-            const V Center = FMath::Lerp(A,B,R.T)+R.Offset*Forward;
-            const int Base = Vertices.Num();
-            for (int i=0;i<N;++i)
-            {
-                const double Angle = 2*PI*i/N, C = FMath::Cos(Angle), S = FMath::Sin(Angle);
-                const double Ripple = Wrinkle ? Wrinkle*FMath::Sin(7*Angle+3*R.T)*FMath::Sin(13*R.T+S) : 0;
-                const V Radial = Forward*(C*R.Depth)+Across*(S*R.Width);
-                Vertices.Add(Center+Radial*(1+Ripple));
-                const V Around = Across*(C*R.Width)-Forward*(S*R.Depth);
-                const V Along = (B-A)*(Next.T-Prev.T)+Forward*((Next.Depth-Prev.Depth)*C+Next.Offset-Prev.Offset)
-                    +Across*((Next.Width-Prev.Width)*S);
-                Normals.Add((Around^Along).GetSafeNormal());
-                if (!BuildTopology) continue;
-                Colors.Add(Color);
-                if (It==First) continue;
-                const int I=Base+i, J=Base+(i+1)%N;
-                Indices.Append({I-N,I,J-N,J-N,I,J});
-            }
-        }
-    }
-
-    void Tube(V A,V B,double R,uint32 Color,int N=8)
-    {
-        Loft(A,B,Up,Color,{{0,R,R},{1,R,R}},N);
-    }
-
-    void Oval(V Center,V Size,V Direction,uint32 Color)
-    {
-        const double X=Size.X,Y=Size.Y;
-        Loft(Center-Up*Size.Z,Center+Up*Size.Z,Direction,Color,
-            {{0,.03,.03},{.08,.54*X,.54*Y},{.26,.88*X,.88*Y},{.5,X,Y},
-             {.74,.88*X,.88*Y},{.92,.54*X,.54*Y},{1,.03,.03}},12);
-    }
-
-    void Apply(UProceduralMeshComponent& Mesh)
-    {
-        if (!Mesh.GetNumSections())
-            Mesh.CreateMeshSection(0,Vertices,Indices,Normals,{},Colors,{},false);
-        else
-            Mesh.UpdateMeshSection(0,Vertices,Normals,{},Colors,{});
-    }
-};
 }
 
 Pose::Pose(const Practice& G,double Ahead)
@@ -325,6 +248,12 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,b
     }
     };
     if (!RacketOnly) Body();
+    DrawRacket(M,P);
+    M.Apply(Mesh);
+}
+
+void DrawRacket(Surface& M,const Pose& P)
+{
     const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
     using namespace Racquet;
     M.Tube(Grip-D*ButtToPalm,Grip+D*14,1.76,Sock,12);
@@ -346,7 +275,6 @@ void DrawPlayer(UProceduralMeshComponent& Mesh,const Practice& G,const Pose& P,b
         const V Center=R+W*InnerShort*Offset;
         M.Tube(Center-D*InnerLong*Span,Center+D*InnerLong*Span,.065,Seam,4);
     }
-    M.Apply(Mesh);
 }
 
 }

@@ -52,6 +52,10 @@ private:
     bool bContinuous=false;
     Tennis::DriveMotion Motion[2];
     bool bLiveMotion=false;
+    bool bAllowStep=true;
+    bool bLibrary=false;
+    bool bHuman=false;
+    TUniquePtr<FArchive> PoseStream;
     FString DriveFolder;
     int DriveFrame=0;
     FVector ReviewInput();
@@ -72,7 +76,7 @@ private:
     TArray<FTransform> BindPose;
     struct FLimbBones
     {
-        int Thigh,Calf,Foot,Clavicle,Upper,Lower,Hand,Thumb,ThumbTip;
+        int Thigh,Calf,Foot,Clavicle,Upper,Lower,Hand,Thumb,ThumbMiddle,ThumbTip;
         int Fingers[4][3];
     };
     FLimbBones Limbs[2];
@@ -82,6 +86,8 @@ private:
     USkeletalMeshComponent* CreateAthlete(class USkeletalMesh* Mesh,bool Far);
     void InitRig();
     void DrawAthlete(const Tennis::Pose& Body,bool Far=false);
+    void SetHuman(bool Show);
+    void DressPlayer(const Tennis::Pose& P,bool Far,TConstArrayView<FTransform> Bones,FVector Hip,FQuat Upper);
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
     double SoundUntil = 0;

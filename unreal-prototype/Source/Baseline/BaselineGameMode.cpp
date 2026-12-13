@@ -50,6 +50,7 @@ void ABaselineGameMode::BeginPlay()
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
     bContinuous=bDemo && FParse::Param(FCommandLine::Get(),TEXT("Continuous"));
+    bAllowStep=!FParse::Param(FCommandLine::Get(),TEXT("OpenStance"));
     FString Take;
     if (bRally && bDemo && FParse::Value(FCommandLine::Get(),TEXT("FootworkStudy="),Take))
     {
@@ -66,8 +67,10 @@ void ABaselineGameMode::BeginPlay()
     }
     if (bRally && bDemo && FParse::Param(FCommandLine::Get(),TEXT("DriveReview")))
     {
+        bLibrary=FParse::Param(FCommandLine::Get(),TEXT("Library"));
         bCourtLevel=FParse::Param(FCommandLine::Get(),TEXT("CourtLevel"));
-        DriveFolder=FPaths::ProjectSavedDir()/TEXT("Drives")/(bCourtLevel ? TEXT("court") : TEXT("rear"));
+        DriveFolder=bLibrary ? FPaths::ProjectSavedDir()/TEXT("Library") :
+            FPaths::ProjectSavedDir()/TEXT("Drives")/(bCourtLevel ? TEXT("court") : TEXT("rear"));
         IFileManager::Get().MakeDirectory(*DriveFolder,true);
     }
     if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
@@ -95,6 +98,19 @@ void ABaselineGameMode::BeginPlay()
             FarRig=CreateAthlete(Rig->GetSkeletalMeshAsset(),true);
         }
         bLiveMotion=Rig && StudyFolder.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("LegacyPose"));
+        if (bLiveMotion)
+        {
+            SetHuman(!FParse::Param(FCommandLine::Get(),TEXT("Mannequin")));
+            if (bHuman && bDemo && (bLibrary || FParse::Param(FCommandLine::Get(),TEXT("ExportMotion"))))
+            {
+                const FString Folder=FPaths::ProjectSavedDir()/TEXT("Library");
+                IFileManager::Get().MakeDirectory(*Folder,true);
+                const FString Name=bLibrary ? TEXT("catalog") : TEXT("rally");
+                const FString Path=Folder/(Name+(bAllowStep ? TEXT(".bin") : TEXT("-open.bin")));
+                PoseStream.Reset(IFileManager::Get().CreateFileWriter(*Path));
+                if (!PoseStream) UE_LOG(LogTemp,Error,TEXT("Cannot create %s"),*Path);
+            }
+        }
         if (!bLiveMotion) for (int i=0;i<4;++i) LoadTrack(i,Tracks[i]);
         if (bDemo) Match.Start(Game);
     }
@@ -198,10 +214,12 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             Record(TEXT("mark"),Match.FarReceiving,Stick);
             MarkUntil=Game.Time+.9;
         }
+        if (bLiveMotion && !bDemo && Pressed(EKeys::Gamepad_LeftShoulder,EKeys::H))
+            SetHuman(!bHuman);
         if (Rig && Pressed(EKeys::Gamepad_RightShoulder,EKeys::R))
         {
-            Rig->SetVisibility(!Rig->IsVisible());
-            if (FarRig) FarRig->SetVisibility(Rig->IsVisible());
+            Rig->SetVisibility(!Rig->GetVisibleFlag());
+            if (FarRig) FarRig->SetVisibility(Rig->GetVisibleFlag());
             if (FarMesh) FarMesh->ClearAllMeshSections();
             AthleteMesh->ClearAllMeshSections();
         }
@@ -233,8 +251,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         const auto Event = PlayStep(Stick);
         if (bLiveMotion)
         {
-            Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber);
-            Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber);
+            Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber,bAllowStep);
+            Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber,bAllowStep);
         }
         if (Event!=Tennis::Event::None)
         {
@@ -283,6 +301,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             FrameMs.Add(DeltaSeconds*1000);
             if (Game.Time>18)
             {
+                PoseStream.Reset();
                 FrameMs.Sort();
                 FString Counts;
                 for (int i=0;i<=8;++i)

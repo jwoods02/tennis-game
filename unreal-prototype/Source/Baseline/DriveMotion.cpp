@@ -30,7 +30,7 @@ V Curve(double T,std::initializer_list<Key> Keys)
 }
 }
 
-void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point)
+void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool AllowStep)
 {
     if (Feed!=Point)
     {
@@ -72,6 +72,14 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point)
     const double High=FMath::Clamp((Height-100)/45,0.,1.);
     const double SpeedNow=G.Velocity.Size2D();
     Speed+=.085*(SpeedNow-Speed);
+    if (T < -28 || !Back || T>=39) StepThrough=false;
+    const bool TimeToPlant=Incoming && (G.Holding || G.Committed) && Until>=21 && Until<=27;
+    if (AllowStep && Back && !StepThrough && TimeToPlant && G.Return!=Stroke::Slice &&
+        FMath::Abs(G.Contact.Y)<310 && SpeedNow<145 && V::Dist2D(G.Player,G.Setup)<16)
+    {
+        StepThrough=true;
+        Plant=G.Setup;
+    }
     const double Run=Ease(65,540,Speed);
     Heading+=.06*(FMath::Clamp(G.Velocity.Y*.11,-60.,60.)*Run-Heading);
     const double Strength=(.54+.46*G.Charge)*(.64+.36*G.Balance);
@@ -110,6 +118,16 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point)
     const double Return=Window(8,21,21,37,T);
     const double Across=Weight*(14*Load-16*Return);
     Center=G.Player+V(Forward,Wing*Across,HeightZ);
+    if (StepThrough)
+    {
+        const double Stride=Window(-26,-12,11,38,T);
+        const double Shift=Ease(-8,11,T);
+        const double Thrust=Window(-8,10,11,29,T);
+        Center.X+=Stride*FMath::Lerp(-3.,6.,Shift)+Thrust*3;
+        Center.Y+=Stride*FMath::Lerp(-4.,3.,Shift);
+        Center.Z+=3*Stride-5*Drive+3*Finish-2*Push-3*Window(4,11,26,36,T);
+        Hips-=Stride*(13-10*Shift);
+    }
     StepFeet(G);
 }
 
@@ -140,8 +158,16 @@ void DriveMotion::StepFeet(const Practice& G)
         S.Lift=Amplitude;
     };
     const bool Settled=Speed<130;
+    const bool Stride=StepThrough && T<17;
     const bool Strike=T>=-2 && T<17 && Settled;
-    if (Strike)
+    if (Stride)
+    {
+        if (LastFrame < -17 && T>=-17) Lift(1,.184,5);
+        if (LastFrame < -1 && T>=-1) Lift(0,.244,7+2*Power);
+        if (T < -17 && Shoes[0].Progress>=1 && V::Dist2D(Shoes[0].Floor,Plant+V(-22,-21,0))>8)
+            Lift(0,.132,3);
+    }
+    else if (Strike)
     {
         if (LastFrame<0 && T>=0) Lift(Outside,.193,4+3*Power);
         if (LastFrame<1 && T>=1) Lift(1-Outside,.234,4+4*Power);
@@ -182,8 +208,9 @@ void DriveMotion::StepFeet(const Practice& G)
             const double U=S.Progress;
             const double Blend=Ease(0,1,U);
             const double Lead=S.Duration*(1.21-U);
-            const V Aim=Strike ? G.Player+V(i==Outside ? 7 : 34,Wing*(i==Outside ? 16 : -43),0) : Target(i,Lead);
-            const double Yaw=Strike ? Wing*(i==Outside ? -4 : -23) :
+            const V Aim=Stride ? Plant+(i ? V(33,12,0) : T < -1 ? V(-22,-21,0) : V(38,-23,0)) :
+                Strike ? G.Player+V(i==Outside ? 7 : 34,Wing*(i==Outside ? 16 : -43),0) : Target(i,Lead);
+            const double Yaw=Stride ? (i ? -28 : T < -1 ? -64 : -6) : Strike ? Wing*(i==Outside ? -4 : -23) :
                 Sign*12+.8*Heading+Wing*Set*(i==Outside ? 44 : 34);
             if (U<.04) { S.Goal=Aim; S.GoalYaw=Yaw; }
             else if (U<.83)
@@ -202,9 +229,11 @@ void DriveMotion::StepFeet(const Practice& G)
                 S.Floor.Y+=Sign*Offset*Ease(.65,.97,Shoes[1-i].Progress)*Ease(0,.4,U);
             }
             S.Yaw=FMath::Lerp(S.StartYaw,S.GoalYaw,Blend);
-            S.Floor.Z=S.Lift*FMath::Square(FMath::Sin(PI*U));
+            S.Floor.Z+=S.Lift*FMath::Square(FMath::Sin(PI*U));
         }
-        const double Toe=i==Outside ? 33*Window(-3,3,4,12,T)+26*Window(17,25,26,37,T) :
+        const double Toe=StepThrough ? (i ? 16*Window(8,15,18,27,T) :
+            38*Window(-8,1,4,13,T)+24*Window(17,25,26,37,T)) :
+            i==Outside ? 33*Window(-3,3,4,12,T)+26*Window(17,25,26,37,T) :
             18*Window(-5,4,6,16,T);
         const double Roll=FMath::Max(Toe*(1-Run*.7),Run*24*Window(0,.24,.4,.93,S.Progress));
         S.Heel+=FMath::Clamp(Roll-S.Heel,-Step*480,Step*480);
@@ -224,9 +253,10 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
     const double Reach=Window(-12,-1,0,11,T);
     const double Set=Window(-54,-28,22,46,T);
     const double Run=Ease(120,500,Speed);
-    const V ToBall=G.Contact-G.Player;
     const V Nominal(50,Back ? -81 : 99,Height);
-    const V Miss=(ToBall-Nominal).GetClampedToMaxSize(62.);
+    const bool Whiff=G.State==Phase::Incoming && !G.Holding && !G.Committed && G.Swing<G.Duration+.55;
+    const V Target=Whiff ? G.Player+Nominal : G.Contact;
+    const V Miss=(Target-G.Player-Nominal).GetClampedToMaxSize(62.);
     const V Extension=V(Miss.X,Miss.Y,0)*Reach;
     P.Hip=Center+Extension*.28;
     P.Hips=Hips;
@@ -236,7 +266,7 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
     const double Bend=Window(-29,-6,0,14,T);
     const double Extend=Window(-13,-1,2,11,T)*(1-.45*Run);
     const V Spine(15+4*Run+Bend*(6*Low-5*High)-4*Wrap-Extend*(8+3*Low-2*High),
-        Wing*(7*Set+Bend*(5+7*Low-4*High)-21*Wrap-Extend*(7+5*Low-2*High)),46-6*Low*Bend);
+        Wing*(7*Set+Bend*(5+7*Low-4*High)-(StepThrough ? 16 : 21)*Wrap-Extend*(7+5*Low-2*High)),46-6*Low*Bend);
     const V Lean=(Spine+Extension*.48).GetSafeNormal();
     P.Chest=P.Hip+Lean*48;
     P.Head=P.Chest+Lean*22;
@@ -280,11 +310,24 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
     Grip.X+=Slot*((Back ? 11 : 9)*High+10*(1-Power))+Follow*(6*High-4*Low)+Wrap*9*(1-Power);
     Grip.X+=(Back ? 8 : 5)*Window(0,4,5,11,T);
     Grip.Z+=Slot*(11*High-4*Low+18*Cut)*(1-Strike*.85)+Follow*(6*High+5*Low-25*Cut)-Wrap*26*Cut;
+    const double SpinLift=Loop*(Loop>0 ? 18 : 7)*(1-Cut);
+    Grip.Z+=SpinLift*(Window(1,5,15,29,T)-Window(-16,-6,-4,-1,T));
     Shaft.X+=Drop*(31*High+15*(1-Power))+Follow*11*High;
     Shaft.Z+=Slot*(50*High-16*Low+45*Cut-6*Loop)+Follow*(3*High-5*Low-34*Cut+6*Loop)-Wrap*20*Cut;
-    const double Chip=Window(.1,6,19,39,T)*Cut;
-    Grip=FMath::Lerp(Grip,V(46,-Wing*16,-16),Chip);
-    Shaft=FMath::Lerp(Shaft,V(82,Wing*48,20),Chip);
+    const V Anchor=Back ? V(27,-29,-29) : V(21,46,-30);
+    const double Chip=Window(-12,-6,20,38,T)*Cut;
+    if (Chip>0)
+    {
+        Grip=FMath::Lerp(Grip,Curve(T,{{-10,Back ? V(-5,-47,-13) : V(-36,54,-4)},
+            {-5,Back ? V(1,-46,-18) : V(-19,54,-12)},{0,Anchor},
+            {4,{Back ? 38. : 44.,Wing*21.,-35+10*Low}},{9,{48,-Wing*3.,-30+4*Low}},
+            {15,{44,-Wing*13.,-21}},{23,{40,-Wing*19.,-13}}}),Chip);
+        Shaft=FMath::Lerp(Shaft,Curve(T,{{-10,{-69,Wing*43.,61}},
+            {-5,{-53,Wing*76.,34-30*Low+28*High}},{-3,{-31,Wing*90.,25-13*Low+15*High}},
+            {0,{22,Wing*100.,10}},{4,{69,Wing*72.,-11-44*Low+18*High}},
+            {8,{82,Wing*51.,-19-50*Low+28*High}},{14,{92,Wing*38.,-8-28*Low+17*High}},
+            {22,{89,Wing*33.,26}}}),Chip);
+    }
     const V HitAxis=V((Back ? -.10 : .02)+.06*Low-.095*High,Wing,FMath::Clamp((Height-90)/90,-.7,.57)).GetSafeNormal();
     const V MidAxis(.22,Wing,.10);
     P.Axis=(Shaft*.01+(HitAxis-MidAxis)*Window(-8,0,0,9,T)).GetSafeNormal();
@@ -296,10 +339,9 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
         {-3,{93,25,-33}},{0,{100,-22,0}},{6,{65,-73,-15}},{12,{2,-94,-32}},
         {16,{8,-86,-50}},{21,{22,-88,-43}},{27,{-36,-88,-43}},{35,{-22,-96,-19}},{44,Neutral},{48,Neutral}});
     Strings.Z+=Wing*(Drop*(30*High+65*Cut)+Strike*28*Cut);
-    Strings=FMath::Lerp(Strings,V(Wing*54,-87,Wing*42),Chip);
+    Strings=FMath::Lerp(Strings,V(Wing*54,-87,Wing*42),Window(.1,6,19,39,T)*Cut);
     P.Face=V::VectorPlaneProject(Strings,P.Axis).GetSafeNormal();
-    const V Contact=G.Contact-V(BallRadius,0,0)-HitAxis*Racquet::PalmToCenter;
-    const V Anchor=Back ? V(27,-29,-29) : V(21,46,-30);
+    const V Contact=Target-V(BallRadius,0,0)-HitAxis*Racquet::PalmToCenter;
     P.Hands[1]=P.Chest+Grip+((Contact-P.Chest-Anchor).GetClampedToMaxSize(70.))*Strike;
     const V Radius=P.Hands[1]-P.Shoulders[1];
     const double Open=Back ? Window(-11,-4,-3,0,T) : Window(-14,-6,-3,0,T);

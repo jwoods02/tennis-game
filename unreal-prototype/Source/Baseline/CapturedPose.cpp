@@ -35,7 +35,7 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
     const auto& State=Far ? Match.Opponent : Game;
     auto& Prior=History[int(Far)];
     Tennis::Pose Body(State,Accumulator);
-    if (bLiveMotion && Rig->IsVisible())
+    if (bLiveMotion && Rig->GetVisibleFlag())
     {
         Motion[int(Far)].Apply(State,Body);
         DrawAthlete(Body,Far);

@@ -25,5 +25,7 @@ struct Pose
     void TransferWeight(const Practice& Game);
 };
 
+struct Surface;
+void DrawRacket(Surface& Mesh,const Pose& Body);
 void DrawPlayer(UProceduralMeshComponent& Mesh, const Practice& Game, const Pose& Body, bool RacketOnly=false);
 }

@@ -1,5 +1,7 @@
 #include "BaselineGameMode.h"
 #include "Athlete.h"
+#include "AthleteSurface.h"
+#include "Human.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "AthleteAnimInstance.h"
 #include "ProceduralMeshComponent.h"
@@ -63,6 +65,8 @@ USkeletalMeshComponent* ABaselineGameMode::CreateAthlete(USkeletalMesh* Mesh,boo
                 const auto& Drive=Motion[int(Far)];
                 if (bLiveMotion)
                 {
+                    if (Drive.Frame>=0 && Drive.Frame<1)
+                        UE_LOG(LogTemp,Display,TEXT("Stance %d %d %d"),Evaluations[int(Far)],int(Far),int(Drive.StepThrough));
                     const V Pelvis=Actual[PelvisBone].GetLocation()+State.Player;
                     UE_LOG(LogTemp,Display,TEXT("DrivePose %d %d %d %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),
                         Evaluations[int(Far)],Game.FeedNumber,int(Far),Drive.Wing,Drive.Frame,Drive.Height,
@@ -134,6 +138,7 @@ void ABaselineGameMode::InitRig()
         L.Lower=Bone(TEXT("lowerarm"));
         L.Hand=Bone(TEXT("hand"));
         L.Thumb=Bone(TEXT("thumb_01"));
+        L.ThumbMiddle=Bone(TEXT("thumb_02"));
         L.ThumbTip=Bone(TEXT("thumb_03"));
         const TCHAR* Names[]={TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")};
         for (int f=0;f<4;++f)
@@ -164,10 +169,10 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     auto& State=Far ? Match.Opponent : Game;
     auto& Prior=History[int(Far)];
     const bool ContinuePose=bRally ? Prior.Valid : ReviewFrame%60!=0;
-    const bool Enabled=Mesh && Mesh->IsVisible();
+    const bool Enabled=Mesh && Mesh->GetVisibleFlag();
     auto& Geometry=Far ? *FarMesh : *AthleteMesh;
     const Q CourtTurn=Far ? Turn(180) : Q::Identity;
-    if (Enabled)
+    if (Enabled && !bHuman)
     {
         // A rigid transform gives temporal rendering the racket's previous position.
         const Q Rotation=FRotationMatrix::MakeFromXZ(P.Axis,P.Face).ToQuat();
@@ -182,7 +187,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             Tennis::DrawPlayer(Geometry,State,LocalRacket,true);
         }
     }
-    else
+    else if (!Enabled)
     {
         Geometry.SetWorldLocationAndRotation(V::ZeroVector,CourtTurn);
         Tennis::DrawPlayer(Geometry,State,P,false);
@@ -410,7 +415,9 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     {
         const int Parent=Skeleton.GetParentIndex(i);
         Local[i]=Driven[i] ? Global[i].GetRelativeTransform(Global[Parent]) : Skeleton.GetRefBonePose()[i];
+        if (bHuman && !Driven[i]) Global[i]=Local[i]*Global[Parent];
     }
+    if (bHuman) DressPlayer(P,Far,Global,Center,Chest);
     if (bDemo || bCheck || ReviewFrame>=0)
     {
         auto& Expected=ExpectedPose[int(Far)];
@@ -419,4 +426,59 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         Expected.Append(Global);
     }
     CastChecked<UAthleteAnimInstance>(Mesh->GetAnimInstance())->SubmitPose(MoveTemp(Local));
+}
+
+void ABaselineGameMode::SetHuman(bool Show)
+{
+    bHuman=Show;
+    Rig->SetVisibility(true);
+    FarRig->SetVisibility(true);
+    Rig->SetHiddenInGame(Show);
+    FarRig->SetHiddenInGame(Show);
+    AthleteMesh->ClearAllMeshSections();
+    FarMesh->ClearAllMeshSections();
+}
+
+void ABaselineGameMode::DressPlayer(const Tennis::Pose& P,bool Far,TConstArrayView<FTransform> Bones,V Hip,Q Upper)
+{
+    auto& Mesh=Far ? *FarMesh : *AthleteMesh;
+    auto& State=Far ? Match.Opponent : Game;
+    const V Origin=State.Player;
+    auto Joint=[&](int Index) { return Bones[Index].GetLocation()+Origin; };
+    auto Rotation=[&](int Index) { return Bones[Index].GetRotation()*BindPose[Index].GetRotation().Inverse(); };
+    Tennis::HumanPose Body;
+    Body.Hip=Hip;
+    Body.Pelvis=Turn(P.Hips);
+    Body.Chest=Hip+(P.Chest-P.Hip);
+    Body.Torso=Upper;
+    Body.Head=Hip+(P.Head-P.Hip);
+    Body.Look=FRotator(P.LookPitch,P.Look,0).Quaternion();
+    for (int i=0;i<2;++i)
+    {
+        const auto& L=Limbs[i];
+        Body.Thigh[i]=Joint(L.Thigh);
+        Body.Knee[i]=Joint(L.Calf);
+        Body.Ankle[i]=Joint(L.Foot);
+        Body.Foot[i]=Rotation(L.Foot);
+        Body.Shoulder[i]=Joint(L.Upper);
+        Body.Elbow[i]=Joint(L.Lower);
+        Body.Wrist[i]=Joint(L.Hand);
+        const int Thumb[]={L.Thumb,L.ThumbMiddle,L.ThumbTip};
+        for (int d=0;d<5;++d)
+        {
+            const int* Finger=d==4 ? Thumb : L.Fingers[d];
+            for (int j=0;j<3;++j) Body.Knuckle[i][d][j]=Joint(Finger[j]);
+            const V Tip=BindPose[Finger[2]].GetLocation()-BindPose[Finger[1]].GetLocation();
+            Body.Tip[i][d]=Joint(Finger[2])+Rotation(Finger[2]).RotateVector(Tip*.82);
+        }
+    }
+
+    static thread_local Tennis::Surface Surfaces[2];
+    auto& M=Surfaces[int(Far)];
+    M.BeginFrame(!Mesh.GetNumSections(),!Far && PoseStream.IsValid());
+    Tennis::DrawHuman(M,Body,Far);
+    Tennis::DrawRacket(M,P);
+    if (M.Record) M.WriteFrame(*PoseStream,Hip,State.B.P);
+    Mesh.SetWorldLocationAndRotation(V::ZeroVector,Far ? Turn(180) : Q::Identity);
+    M.Apply(Mesh);
 }

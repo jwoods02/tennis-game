@@ -8,7 +8,9 @@ Use `./unreal-prototype/launch.command rally 1080p` for the sharper graphics tes
 
 Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move into position with the left stick, then hold A to aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
 
-Both mannequins use [live forehands and two-handed backhands](docs/animation.md#unreal-rally). A shared footwork controller and two authored swings adapt to the incoming ball. Rally mode needs no Blender export or local video tracks. To play the previous pose system, run `./unreal-prototype/launch.command rally 1080p -LegacyPose`. The packaged Mac app predates rally mode.
+Both players use [live groundstrokes](docs/animation.md#unreal-rally) and original stylised human models. A settled two-handed backhand steps into court. A late or wide one stays open. Press H or LB to see the underlying mannequin. For the same rally without the step-through use `./unreal-prototype/launch.command rally 1080p -OpenStance`. The previous pose system is available with `-LegacyPose`. Rally mode needs no Blender export or local video tracks. The packaged Mac app predates rally mode.
+
+Open `unreal-prototype/Saved/Library/index.html` for the [motion library](docs/animation.md#motion-library). It has 41 orbitable examples, including seven shots from a continuous rally. Choose **Rally → Shot 11 → Compare** and switch to **Side** or **Feet** to follow the weight transfer. To regenerate the library and Unreal videos, run `./unreal-prototype/Scripts/review_library.command` after installing the web prototype dependencies.
 
 The [six-feed review](docs/animation.md#compare-six-groundstrokes) lines up low, middle and high balls at contact, from behind and from court level. Open `unreal-prototype/Saved/Drives/index.html` after generating the videos.
 
