@@ -4,8 +4,7 @@ import math
 from pathlib import Path
 import struct
 
-from check_drives import require, samples
-from footwork import foot
+from pose_trace import foot, require, samples
 
 
 def check(path, log):

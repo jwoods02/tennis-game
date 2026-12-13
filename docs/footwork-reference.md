@@ -32,28 +32,3 @@ In both shots the hips continue left. The trailing shoe passes close to the supp
 ## Checks for the game
 
 Compare each sequence at speed, then step through the plant, strike and next landing. Check which foot can support the hips while the other turns or passes. Allow the heel to lift around a planted forefoot. Reserve repeated leg passes for a turned run. Vary the feed so the same stroke can finish balanced or require another braking step. These timings describe individual rallies.
-
-## Compare the recorded game
-
-From `unreal-prototype` on macOS, run [step_movie.py](../unreal-prototype/Scripts/step_movie.py) with Python 3, Xcode command line tools and FFmpeg with libx264. The script compiles a temporary [CPU renderer](../unreal-prototype/Scripts/step_movie.cpp). It reads existing `rally.bin` files without launching Unreal. See [stroke review](stroke-viewer.md#build-on-mac) for the export procedure. Keep the earlier `Saved/CheckInMixed` checkpoint for the paired test.
-
-```sh
-python3 -B Scripts/step_movie.py
-python3 -B Scripts/step_movie.py --start 7.5 --end 9.8 --poster 7.867
-python3 -B Scripts/step_movie.py --at 23.30
-python3 -B Scripts/step_movie.py Paced --single --label "Court pace"
-```
-
-The first command writes `Saved/StepMovies/Footwork-Varied.mp4` and a PNG. **E · First fit** above uses `Saved/CheckInMixed`. **D · Court footwork** below uses `Saved/Varied`. The shared portion is 25 seconds. The single view uses the whole selected recording, including all 33 seconds of `Saved/Paced`. Supply a different folder or file as the positional argument for D or with `--before` for E. Use `--out` for another output directory and `--name` for a custom filename stem.
-
-The player mesh, racket and ball come from the same evaluated geometry and samples exported by Unreal. The court, lighting, shadows and orthographic camera are drawn locally. Both views share one pan and scale. A short tick is 25 cm along the baseline. Use the ticks to judge foot sliding while the camera moves. **TIME ONLY** appears if the two ball tracks differ within the selected interval.
-
-Clip times are source seconds, rounded to the closest 60 Hz sample. The end is exclusive. Frame 1 is 0.000 s. No poses are inserted between samples. The whole-second captures have an extra boundary sample that the movie omits.
-
-| Mixed rally, seed 314159 | Real match comparison |
-| --- | --- |
-| 03.18–04.40 s · Wide forehand | Compare with 04. Follow the outside shoe as the arm extends around 03.88 s. How much distance remains to brake after impact? |
-| 07.80–09.60 s · Backhand chase and return | Compare with 01. At 07.87 s E's shoes cross while D steps out. Watch through the return towards centre to distinguish a travelling crossover from repeated swivels. |
-| 20.33 s and 22.95 s · Backhand slices | Compare with 02 and 03. Advance 12 frames, then another 10. Look for a trailing foot passing, then catching the moving hips. Check the wider shot separately from the more balanced one. |
-
-For the game camera and the ability to orbit a pose, see the [Unreal movies and interactive footwork clips](stroke-viewer.md#footwork-comparison). The [motion data credits](stroke-viewer.md#motion-data) apply to this replay too.

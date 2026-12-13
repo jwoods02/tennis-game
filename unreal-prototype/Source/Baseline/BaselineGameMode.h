@@ -88,7 +88,6 @@ private:
     bool bCameraSet = false;
     bool bFixedFrames = false;
     int StepsPerFrame[9]{};
-    int CheckStage = 0;
     TArray<double> FrameMs;
     void PlayImpact(Tennis::Event Event);
 };

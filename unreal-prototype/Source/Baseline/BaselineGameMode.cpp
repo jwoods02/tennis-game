@@ -265,14 +265,10 @@ void ABaselineGameMode::Film(int Frame) const
 
 void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
 {
-    constexpr double Times[]={.65,1.35,2.15,3.4,5.3,7.5,10.,13.,16.};
     float From=0,To=ReviewSeconds;
-    const bool Window=FParse::Value(FCommandLine::Get(),TEXT("FramesFrom="),From) &&
-        FParse::Value(FCommandLine::Get(),TEXT("FramesTo="),To);
-    if ((bFilm || Window) && Game.Time>From && Game.Time<To) Film(FMath::RoundToInt(Game.Time*60));
-    else if (CheckStage<UE_ARRAY_COUNT(Times) && Game.Time>=Times[CheckStage])
-        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-            FString::Printf(TEXT("Rally%d.png"),CheckStage++)),true,false);
+    FParse::Value(FCommandLine::Get(),TEXT("FramesFrom="),From);
+    FParse::Value(FCommandLine::Get(),TEXT("FramesTo="),To);
+    if (bFilm && Game.Time>From && Game.Time<To) Film(FMath::RoundToInt(Game.Time*60));
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;

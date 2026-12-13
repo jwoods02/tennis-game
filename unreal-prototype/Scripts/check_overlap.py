@@ -1,5 +1,5 @@
 """Check near-player skin intersections in raw 60 Hz captures.
-blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Play [catalog challenge rally]
+blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Drills/motion.bin Saved/Rally/motion.bin
 """
 import argparse
 from collections import defaultdict
@@ -136,7 +136,7 @@ def audit(path, args):
     coords, transform, meshes, frames = geometry(path.read_bytes())
     pairs = list(checks())
     cases = defaultdict(list)
-    length = {'catalog': 174, 'challenge': 192}.get(path.stem.split('-')[0], len(frames))
+    length = 192 if path.parent.name == 'Drills' else len(frames)
     severe = []
     for index, row in enumerate(frames):
         basis = row[:-6].reshape(-1, 4, 3)[transform]
@@ -160,29 +160,21 @@ def audit(path, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('folder', type=Path)
-    parser.add_argument('captures', nargs='*', help='Capture names, with or without .bin')
-    parser.add_argument('--output', type=Path, help='Defaults to overlap.json in the capture folder')
+    parser.add_argument('captures', type=Path, nargs='+')
+    parser.add_argument('--output', type=Path, default=Path('Saved/overlap.json'))
     parser.add_argument('--depth-cm', type=float, default=1., help='Minimum estimated penetration in cm')
     parser.add_argument('--min-pairs', type=int, default=8, help='Minimum crossing triangle pairs')
     parser.add_argument('--strict', action='store_true', help='Fail after saving if any severe overlap remains')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     if not 0 < args.depth_cm < float('inf') or args.min_pairs < 1:
         parser.error('Depth and pair thresholds must be positive')
-    names = args.captures or [n for n in ('catalog', 'challenge', 'rally') if (args.folder/f'{n}.bin').exists()]
-    if not names:
-        parser.error('No catalog, challenge or rally capture found')
-    results = {}
-    for name in names:
-        path = args.folder / (name if name.endswith('.bin') else name+'.bin')
-        results[path.stem] = audit(path, args)
+    results = {path.parent.name: audit(path, args) for path in args.captures}
     report = dict(depth_cm=args.depth_cm, min_pairs=args.min_pairs,
                   indexing='Raw frames, takes and samples are zero-based. Log frames are one-based.',
                   method='Crossing triangles and sampled inward distances. Excludes grip, hand-to-hand and adjacent joints.',
                   captures=results)
-    out = args.output or args.folder/'overlap.json'
-    out.write_text(json.dumps(report, indent=2)+'\n')
-    print(f'Wrote {out}')
+    args.output.write_text(json.dumps(report, indent=2)+'\n')
+    print(f'Wrote {args.output}')
     if args.strict and any(r['severe_frames'] for r in results.values()):
         raise ValueError('Severe mesh intersections detected')
 

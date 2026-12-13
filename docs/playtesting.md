@@ -2,21 +2,44 @@
 
 Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
 
-## Unreal rally checkpoint
+## Test a change
 
-### Captured movement · `e1b7e27`
+Run `check` and `drills` after changing the ball, the hit or movement. Run `rallycheck` too after changing motion. All three run without a window.
 
-Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) on Mac and press **X**. This launches the competitive mixed-feed rally with the committed motion packs. Blender and the local reference videos are only needed for authoring or reference work.
+| Command | What fails it |
+| --- | --- |
+| `./launch.command check` | Energy gained in flight or at a bounce, spin acting the wrong way, a release scored at the wrong time, a timed shot landing out, or movement outside its [figures](physics.md#movement) |
+| `./launch.command drills` | A drawn pose outside its limits on any of [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp): low skids, kickers, late changes of wing, rushed and missed swings, a ball at the body, a high loop, a short ball and one left to reach the fence |
+| `./launch.command rallycheck` | The same pose limits over a 33-second rally between two scripted players |
 
-1. Try a settled forehand and backhand, then a running return with a short hold. Watch the transition from the split step into the load, the racket through contact and the first push back into court.
-2. Check the release marker against the result. The contact prediction can move during the approach. Holding fixes the target. The centre of green is 155 ms before contact on both wings. The bar freezes on release. A positioning miss can still occur inside green.
-3. Press **M** or D-pad down to mark a suspect moment. From `unreal-prototype`, run `python3 -B Scripts/rally_timing.py --details` to inspect the latest manual rally. See [timing diagnostics](stroke-viewer.md#compare-release-timing) for how to read the fields.
+`check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Some limits describe today's rules, such as the 160 ms cutoff and every green release landing in. Change those tests when the rule changes.
 
-In the playtest before the marker fix, all 49 successful manual returns in the first 234 seconds landed within 1 ms of the predicted game time. Six of 44 green releases missed for spacing. The follow-up paired Unreal test kept all 22 release markers fixed and all 18 successful hits on schedule. These checks measure simulation timing. For a visual comparison, include manual play because automatic rallies generally prepare earlier.
+The last four drills record problems to fix, so they don't look right yet. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
 
-### Next pass
+For body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`:
 
-Keep this build as the movement reference. Revisit [ball flight and display](physics.md#unreal-rally), tracking, contact detection and positioning assistance together. Try letting a ball pass through to the back fence, holding while approaching a reachable ball and making room when a ball comes straight at the body. Look for continuous ball travel, a convincing racket intersection and small adjustment steps before the plant.
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Rally/motion.bin Saved/Drills/motion.bin
+```
+
+### Read a playtest
+
+Every rally writes a log to `unreal-prototype/Saved/Playtests/`. `rally-` files are yours and `auto-` files come from scripts. Press D-pad down or M during play to mark a moment. A mark can refer to the previous point.
+
+Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one point. Run `python3 -B Scripts/rally_timing.py --details` for release timing, spacing and misses. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. `carryCm` estimates travel from the existing run. `assistCm` counts the final adjustment beyond that run.
+
+## Unreal rally history
+
+These notes describe the builds they name. Commands and flags in them may no longer exist.
+
+### Ball and hit feedback after `58ec610`
+
+James likes the movement and strokes. The rally still feels off because of the ball and the hit. The [roadmap](roadmap.md#next-make-the-baseline-rally-fun) has the plan.
+
+- **Too late before the ball arrives.** In the last four sessions, 12 releases were scored late. In four the ball hadn't reached the hitting point. In four it was still climbing at 3–4 m/s.
+- **Too safe.** Of 194 logged shots, one went out and none hit the net. All 134 released in the green landed in.
+- **One shot dominates.** James hit 168 topspin, 14 slice, 11 flat and 1 loop. Cycling shots with B hides the others.
+- **Body balls pass through the player**, and holding A stops them moving to the ball.
 
 ### Native animation after `0a640c8`
 
@@ -62,17 +85,11 @@ James preferred the visibility and camera changes at `7e5e3bd`. The final sessio
 - **Court:** The camera tracks sideways without turning. The far service line had gaps up to 95 pixels long as the camera turned. No gaps appeared in the nine revised 1080p samples. Check again at other resolutions or after changing the camera.
 - **Swing:** The 1080p preset uses 100% render scale, FXAA and no motion blur. The racket moves as one rigid object. Check that the rim stays visible through contact and that the strings don't distract in motion. The mannequin's reference height is 182.6 cm and the adult racket is 68.5 cm long.
 
-Run `./unreal-prototype/launch.command check` for the practice and rally regressions, then `./unreal-prototype/launch.command rallycheck 1080p` for the scripted visual comparison. Both passed at this checkpoint. Inspect `unreal-prototype/Saved/Rally*.png` before another run overwrites them. These checks don't establish sustained frame rate or iPhone performance.
-
 ### What to preserve in play
 
 James preferred `90acc05` on Club. He won four of seven points in a 38-shot session. Keep manual recovery, carry through preparation, the 56 cm final adjustment, held-stick aiming and the reward for a well-timed crosscourt shot. Those changes went in together, so the score doesn't isolate their effects.
 
 The only mark came half a second into point 3. Point 2 had just ended on a release logged 162 ms early, just outside the 160 ms cutoff. We don't know whether that was what felt wrong. Watch for a repeat before changing the timing window.
-
-Run `python3 unreal-prototype/Scripts/playtest.py` to read the latest local rally. Use `--point 2` to see individual decisions and input events. A mark can refer to the previous point. See the [controls and log format](../README.md#review-a-playtest).
-
-Compare the first human athlete with the mannequin on the same low backhand and running forehand. Keep the camera, contact timing and controls fixed. Dedicated face buttons for shot types are still an option, not part of this test.
 
 ## Three.js reference
 
