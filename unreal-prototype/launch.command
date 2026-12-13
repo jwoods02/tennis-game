@@ -9,6 +9,15 @@ verify_pose() {
   if grep -m1 -E 'Animation (missed evaluation|mismatch)' "$1"; then exit 1; fi
 }
 case "${1:-play}" in
+  footwork)
+    [[ ${2:-} == [ABC] && ( ${3:-} == court || ${3:-} == rally || ${3:-} == grip ) ]] || { echo "Usage: launch.command footwork A|B|C court|rally|grip"; exit 1; }
+    if [[ $2 != A && ! -f "Saved/Footwork/$2.csv" ]]; then echo "Generate $2.csv first. See docs/animation.md."; exit 1; fi
+    folder="$PWD/Saved/Footwork/$2-$3"
+    mkdir -p "$folder"
+    args=(/Game/Academy/California -game -Rally -RallyCheck "-FootworkStudy=$2" -unattended -nosplash -windowed -ResX=1280 -ResY=720
+      '-ExecCmds=t.MaxFPS 120,r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5' "-abslog=$folder/run.log")
+    if [[ $3 == court ]]; then args+=(-CourtLevel); fi
+    if [[ $3 == grip ]]; then args+=(-GripCamera); fi ;;
   rally|rallycheck)
     case "${2:-720p}" in
       720p) display=(-ResX=1280 -ResY=720 '-ExecCmds=t.MaxFPS 60') ;;
@@ -33,9 +42,15 @@ case "${1:-play}" in
   check) args=(/Game/Academy/California -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -BaselineCheck "-abslog=$PWD/Saved/Check.log") ;;
   controller) args=(/Engine/Maps/Entry -game -windowed -ResX=960 -ResY=720 -nosplash '-ExecCmds=t.MaxFPS 60' "-abslog=$PWD/Saved/Controller.log") ;;
   editor) args=(-ModelContextProtocolStartServer -ModelContextProtocolPort=18759) ;;
-  *) echo "Usage: launch.command [rally|rallycheck|play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
+  *) echo "Usage: launch.command [rally|rallycheck|footwork|play|check|controller|editor|technique|rig|rigcheck|timing|capture|hybrid|audit]" >&2; exit 1 ;;
 esac
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+if [[ ${1:-play} == footwork ]]; then
+  "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > "$folder/console.log" 2>&1
+  verify_pose "$folder/run.log"
+  grep 'StudyPose 464 ' "$folder/run.log"
+  exit
+fi
 if [[ ${1:-play} == rallycheck ]]; then
   "$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$project" "${args[@]}" > Saved/RallyConsole.log 2>&1
   verify_pose Saved/rallycheck.log

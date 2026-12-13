@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baseline • Forehand studio</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:28px 0;width:min(95%,1480px);background:#10191c;color:#edf4f2;font:15px/1.42 -apple-system,BlinkMacSystemFont,sans-serif}
+header,nav,section,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header,footer{justify-content:space-between}header{margin-bottom:18px}
+small,output,.label{font:12px ui-monospace,monospace;letter-spacing:.03em;color:#b2c6c9}.label{color:#d5f96d;letter-spacing:.18em}
+h1{margin:3px 0;font-size:clamp(24px,3vw,39px);letter-spacing:-.04em;font-weight:620}
+button,select{color:inherit;background:#203036;border:1px solid #34494e;font:inherit;padding:8px 13px;border-radius:7px;cursor:pointer}
+button:hover{background:#3a5057}button[aria-pressed=true],#play{background:#d5f96d;color:#10191c;border-color:transparent}
+#play{width:88px;font-weight:600}#stamp{margin-left:auto;color:#d5f96d;font-size:14px}
+#labels,#metrics{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:2px}
+#labels button{border:0;border-radius:6px 6px 0 0;font-weight:600}
+#metrics output{padding:9px 2px;background:#1a282e;font-size:clamp(10px,1.1vw,14px);border-radius:0 0 6px 6px}
+#stage{overflow:hidden;background:#172426;position:relative}video{display:block;width:100%;cursor:pointer}
+#stage.zoom{margin:auto;max-width:760px}#stage.zoom video{width:300%}
+section{margin:17px 0 10px}input{width:100%;accent-color:#d5f96d;cursor:pointer;margin:0}
+#beats{margin:12px 0}#beats button{font-size:13px;padding:5px 10px}
+p{color:#bccece;max-width:980px}strong{color:white}footer{border-top:1px solid #304246;padding-top:14px}
+@media(max-width:740px){body{font-size:13px}button,select{padding:6px}#metrics output{white-space:pre-line}#stamp{font-size:12px}}
+</style>
+<header>
+<div><div class="label">BASELINE &nbsp; / &nbsp; FOREHAND STUDY</div><h1>Split step to recovery</h1></div>
+<nav id="angles" aria-label="Camera"></nav>
+</header>
+<div id="labels"></div>
+<div id="stage"><video id="video" loop muted playsinline preload="auto"></video></div>
+<div id="metrics"></div>
+<section>
+<button id="play">Play</button>
+<button id="prev" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button>
+<select id="speed" aria-label="Speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option><option value=".1">⅒×</option></select>
+<button id="all">Show all</button><output id="stamp"></output>
+</section>
+<input id="seek" type="range" min="285" max="464" value="285" aria-label="Frame">
+<nav id="beats" aria-label="Movement phase"></nav>
+<p id="note"></p>
+<footer><small>Click a take to enlarge it. Space plays or pauses. Arrow keys step through 1/60 s.</small><small>3 seconds &nbsp; / &nbsp; 180 frames &nbsp; / &nbsp; Same scripted point</small></footer>
+<p>Height is the evaluated pelvis height above the court. Turn is the shoulder yaw target relative to facing the net. The hit falls between frames 383 and 384. All takes use the same racket path across contact.</p>
+<script>
+const stats=/*DATA*/
+const $=id=>document.getElementById(id)
+const player=$('video')
+const phases=[
+ [285,'Approach','Watch the first step from behind. Then try the court view at quarter speed to follow the racket head.'],
+ [313,'Split','The opponent hits. Watch the spread of the feet and how low the player lands before leaving to the right.'],
+ [322,'Push','Look for the inside edge of the left foot pushing away as the chest starts turning.'],
+ [343,'Gather','Watch the trailing shoe. C brings it under the hip while the right foot opens space.'],
+ [356,'Brake','Watch the right shoe meet the court ahead of the body. The knee should yield as the pelvis catches up.'],
+ [375,'Drop','The strings tilt towards the court before the tip reaches its lowest point. Step to 378 to see the hand lead the head.'],
+ [383,'Contact','The racket meets the same ball. Step to 388 to see how the head rises and passes the hand.'],
+ [391,'Drive','Check the angle of the strings as the racket comes across and the left arm folds in.'],
+ [395,'Right landing','In C the outside foot catches the forward movement while the racket is still wrapping. Watch the right knee bend.'],
+ [400,'Push back','Follow the hips towards centre. The shoulders start unwinding as the right heel rises.'],
+ [411,'Low hop','Compare this with the split step at 313. The recovery carries the player mostly sideways.'],
+ [414,'Left landing','Watch the left foot brake the return and the right foot gather. The hands come back together by 428.'],
+ [444,'Next ball','The opponent hits again. Watch the player regain a ready stance. The scripted player lets this ball go.']
+]
+let current=285,solo=-1,camera=''
+function buttons(id,names,action){
+ names.forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.textContent=name;b.onclick=()=>action(i);$(id).append(b)
+ })
+}
+function highlight(id,n){Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===n))}
+function zoom(i){
+ solo=i===solo?-1:i
+ $('stage').classList.toggle('zoom',solo!==-1)
+ player.style.transform='translateX('+(-Math.max(solo,0)*100/3)+'%)'
+ highlight('labels',solo)
+}
+function draw(f){
+ current=Math.min(464,Math.max(285,f))
+ $('seek').value=current
+ $('stamp').textContent='Frame '+current+'   /   '+(current/60).toFixed(3)+' s'
+ const phase=phases.findLastIndex(([frame])=>frame<=current)
+ highlight('beats',phase)
+ $('note').textContent=phases[phase][2]
+ for(const take of 'ABC'){
+  const [height,hip,turn]=stats[take][current-285]
+  $(take).textContent=height.toFixed(1)+' cm   ·   Hips '+hip+'°   ·   Turn '+turn+'°'
+ }
+}
+function seek(f){
+ player.pause();draw(f);player.currentTime=(current-285+.1)/60
+}
+function switchCamera(i){
+ const name=['court','rear','rally'][i]
+ if(name===camera)return
+ const resume=!player.paused,f=current
+ camera=name;highlight('angles',i)
+ player.onloadedmetadata=()=>{
+  seek(f);player.playbackRate=+$('speed').value
+  if(resume)player.play()
+ }
+ player.src=name+'.mp4'
+}
+function toggle(){if(player.paused)player.play();else player.pause()}
+function tick(){
+ if(!player.paused)draw(285+Math.floor(player.currentTime*60))
+ requestAnimationFrame(tick)
+}
+buttons('labels',['A   ·   Current','B   ·   Procedural','C   ·   Blender hybrid'],zoom)
+buttons('angles',['Court level','Behind','Full court'],switchCamera)
+buttons('beats',phases.map(p=>p[1]),i=>seek(phases[i][0]))
+for(const take of 'ABC'){
+ const el=document.createElement('output');el.id=take;$('metrics').append(el)
+}
+$('all').onclick=()=>zoom(-1)
+$('play').onclick=player.onclick=toggle
+player.onpause=()=>$('play').textContent='Play'
+player.onplay=()=>$('play').textContent='Pause'
+$('seek').oninput=e=>seek(+e.target.value)
+$('speed').onchange=e=>player.playbackRate=+e.target.value
+$('next').onclick=()=>seek(current+1)
+$('prev').onclick=()=>seek(current-1)
+onkeydown=e=>{
+ if(e.target.tagName==='SELECT'||![' ','ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ if(e.key===' ')toggle()
+ else seek(current+(e.key==='ArrowRight'?1:-1))
+}
+draw(285);switchCamera(0);tick()
+</script>
+</html>

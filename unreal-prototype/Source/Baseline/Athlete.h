@@ -17,6 +17,10 @@ struct Pose
     FVector Hip, Chest, Head, Hands[2], Knees[2], Elbows[2], Shoulders[2], Ankles[2];
     FVector Racket, Axis, Face;
     double Turn, Hips, Look, SupportGrip, Brace;
+    double FootYaw[2]{}, Heel[2]{};
+    FVector FreePalm{};
+    double ArmControl=0, LookPitch=0;
+    double GripRoll=67.5, GripDiagonal=-14, GripFit=0;
     explicit Pose(const Practice& Game,double Ahead=0);
     void TransferWeight(const Practice& Game);
 };
