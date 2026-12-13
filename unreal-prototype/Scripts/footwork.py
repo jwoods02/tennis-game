@@ -65,13 +65,15 @@ class Rally:
     def position(self, f):
         return self.game[f][2:5]
 
-    def export(self, take, pose):
+    def export(self, take, pose, arms=None):
         with (root / f"{take}.csv").open("w", newline="") as stream:
             writer = csv.writer(stream)
             for f in frames:
                 base = self.base[f] + [0, 0]
                 weight = ease(289, 304, f) * (1 - ease(450, 464, f))
                 row = mix(base, pose(f), weight) if weight else base
+                if arms:
+                    row.extend([weight, *arms(f)])
                 if not all(map(math.isfinite, row)):
                     raise ValueError(f"Invalid {take} sample {f}")
                 writer.writerow([f, *(round(v, 7) for v in row)])

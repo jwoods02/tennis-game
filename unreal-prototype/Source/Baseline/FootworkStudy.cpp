@@ -17,7 +17,8 @@ void ABaselineGameMode::StudyPose(Tennis::Pose& P)
     {
         TArray<FString> Fields;
         StudyTrack[Frame-285].ParseIntoArray(Fields,TEXT(","),false);
-        if (Fields.Num()!=32 || FCString::Atoi(*Fields[0])!=Frame)
+        const bool AuthoredArms=Fields.Num()==43;
+        if ((!AuthoredArms && Fields.Num()!=32) || FCString::Atoi(*Fields[0])!=Frame)
         {
             UE_LOG(LogTemp,Error,TEXT("Invalid study row %d"),Frame);
             FPlatformMisc::RequestExit(false);
@@ -35,6 +36,12 @@ void ABaselineGameMode::StudyPose(Tennis::Pose& P)
         P.Hips=Value(27);
         P.Turn=Value(28);
         P.Look=Value(29);
+        if (AuthoredArms)
+        {
+            P.ArmControl=Value(32);
+            P.FreePalm=Point(39);
+            P.LookPitch=Value(42);
+        }
         const FQuat Lean=FQuat::FindBetweenNormals(FVector::UpVector,(P.Chest-P.Hip).GetSafeNormal());
         const FVector Across=Lean.RotateVector(FRotator(0,P.Turn+90,0).Vector());
         for (int i=0;i<2;++i)
@@ -45,7 +52,8 @@ void ABaselineGameMode::StudyPose(Tennis::Pose& P)
             P.Shoulders[i]=P.Chest+Across*(i ? 20 : -20);
             const FVector Reach=P.Hands[i]-P.Shoulders[i];
             P.Shoulders[i]+=Reach.GetSafeNormal()*FMath::Clamp(Reach.Size()-56.,0.,7.);
-            P.Elbows[i]=P.Shoulders[i]+FVector(-34,i ? 30 : -30,-38);
+            const FVector Pole(-34,i ? 30 : -30,-38);
+            P.Elbows[i]=P.Shoulders[i]+(AuthoredArms ? FMath::Lerp(Pole,Point(33+3*i),P.ArmControl) : Pole);
         }
     }
     Sample.Reset();

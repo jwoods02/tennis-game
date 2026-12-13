@@ -16,6 +16,31 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def check_arms(log):
+    left, right = (trace(log, f"StudyArm{i}") for i in range(2))
+
+    def wrist(sample):
+        elbow, hand, palm = sample[3:6], sample[6:9], sample[9:12]
+        forearm = [w-e for w,e in zip(hand,elbow)]
+        fingers = [p-w for p,w in zip(palm,hand)]
+        return angle(forearm, fingers)
+
+    for track in (left, right):
+        for f in frames:
+            require(len(track[f]) == 16 and all(map(math.isfinite, track[f])), f"Invalid arm at {f}")
+            require(wrist(track[f]) < 45, f"Wrist kink at {f}")
+            if f > frames.start:
+                require(angle(track[f][12:],track[f-1][12:]) < 26, f"Wrist snap at {f}")
+                require(math.dist(track[f][3:6],track[f-1][3:6]) < 17, f"Elbow snap at {f}")
+    gap = {f: math.dist(left[f][9:12],right[f][9:12]) for f in frames}
+    require(min(gap.values()) > 12, "Hands overlap")
+    require(gap[320] < 19 and gap[428] < 19, "Free hand misses the return to ready")
+    require(left[369][10]-left[369][1] > 60, "Free arm stops short of the reach")
+    require(math.dist(left[390][:3],left[390][9:12]) < 40, "Free arm stays extended through finish")
+    print("Peak forearm to palm (degrees)", *(round(max(wrist(t[f]) for f in frames),1) for t in (left,right)),
+          "· minimum palm spacing (cm)", round(min(gap.values()),1))
+
+
 def check(take, camera, reference):
     folder = root / f"{take}-{camera}"
     log = (folder / "run.log").read_text()
@@ -33,6 +58,8 @@ def check(take, camera, reference):
         for f in (382,383,384,385):
             require(math.dist(pose[f][4:], reference[2][f][4:]) < .001, f"Contact changed at {f}")
     require(max(grip[f][0] for f in frames) < 1, f"Grip error in {folder}")
+    if take == "C":
+        check_arms(log)
     legs = [{}, {}]
     for row in log.splitlines():
         if "RallyLeg " in row:
