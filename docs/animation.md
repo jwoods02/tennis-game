@@ -28,6 +28,12 @@ Across all 32 seconds there are five distinct contacts. The forehands around **0
 
 Subtract 55 seconds from the original video clock to seek inside the 32-second cut. Sync the practice and Unreal videos at contact and compare the lead-in and exit independently. The rear cameras, distances travelled and feeds differ. Check the court angle before interpreting a short-looking arm in projection.
 
+### Slice and recovery references
+
+For backhand slice, compare `Federer Technique.mp4` around **1:04.29** with `Djokovic Technique.mp4` around **0:40.23** and **1:15.45**. Start a third of a second early. The free hand stays near the throat while the head is up. The hitting arm lengthens as the head drops. For the next quarter second the arms separate and the chest stays more side-on than in a drive. The racket carries forward and out as the free arm goes back. Actual string angle and shoe pressure are hard to read from these views.
+
+The forehand slice uses a shorter finish across the body. Treat it as a design choice informed by [forehand slice instruction](https://www.youtube.com/watch?v=6Gs2MrpWdRw). Use `High Level Play Example.mp4` at **4:18–4:19.4** to study the wide forehand's momentum, counterbalance and extra braking step. The spin is unclear on that return.
+
 ## Unreal rally
 
 Both rally players use hand-authored swing curves and procedural foot placement in Unreal C++. The forehand study C supplied the approach to the controls. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) evaluates new curves against each live shot. The fixed Blender take stays in the separate A/B/C study. There is no motion database or nearest-pose search.
@@ -37,29 +43,54 @@ Both rally players use hand-authored swing curves and procedural foot placement 
 3. Height changes the crouch, reach, racket drop and upward path continuously. Speed, charge, balance and shot type adjust the transfer and finish. The backhand’s top hand holds the same handle through the wrap. Slice releases that hand. The racket centre is fitted to the simulated ball at impact.
 4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. [Human.cpp](../unreal-prototype/Source/Baseline/Human.cpp) builds the visible kit, limbs, shoes and gripping fingers over those same joint positions. The 68-bone mannequin stays active underneath. H or LB toggles the human models and mannequins during play. Use `-Mannequin` to start on the rig. The earlier optional Vision tracks remain available with `-LegacyPose`.
 
+### Timing the reach
+
+During the racket drop the hitting elbow stays bent. It opens into the ball, carries forward briefly and folds for the finish. Each gripping arm has its own target angle. The rig uses the upper arm and forearm lengths to convert that angle into a shoulder-to-wrist distance. It allows a small shoulder adjustment along the reach and guides the elbow around the arm's axis. The hands still have to meet the same handle. On the middle forehand the hitting elbow reaches about 148° at contact. The stretched, jammed and defensive examples reach about 155°, 128° and 137° respectively.
+
+For the 40 near-player feeds, count the hitting arm on every shot and both arms on two-handed backhands. Over the window from −8 to +6 frames, 33 of the 57 elbows reach their widest angle on the first rendered sample at or after impact. The other 24 peak one frame later. The checker also flags any elbow bending again by more than 2° in a single frame in the last five frames before contact. These are animation checks for this set of feeds, not targets for every tennis player.
+
+### Contact under pressure
+
+Once the player takes aim, the stick controls the target. The animation runs the remaining approach on a copy of the player's movement state. It uses sideways error relative to setup, velocity towards the ball, retreat speed and court depth to estimate how crowded, stretched or defensive the contact will be. The read happens once within the last 450 ms. The game still decides whether the ball is reachable.
+
+| Arrival | What to watch | Forward travel at +15, forehand / backhand | Return towards centre from +17 to +31 |
+| --- | --- | ---: | ---: |
+| Stretched | The outside shoe catches the run. The hips carry another 45 cm sideways in the first 200 ms. The trailing leg gathers before the push back. A faster run can take another braking step. | +15 / +14 cm | 61 / 61 cm |
+| Jammed | The player makes room with the hips, folds the racket across the chest and releases the outside shoe earlier. | +7.5 / +7.5 cm | 46 / 46 cm |
+| Defensive | A lower brace absorbs the retreat. The racket lifts in front and the rear foot bears the load longer before the player can come back in. | −30 / −29 cm | 35 / 35 cm |
+
+These six fixtures use topspin at about 76% charge for the stretch and jam and 27% for the defensive return. Each pair uses a different feed, reaction time or approach. Compare each shot to **Before** for the same input. The three-way **Pressure** view shows different situations aligned at contact. In live play the same arrival estimate also affects other strokes. A slice steps onto the front foot only when the player has time and is within 65 cm of the projected plant at −17. The far player hits a running forehand slice at **2.52 s** and a stretched backhand slice at **11.93 s** in the continuous rally.
+
+For a grounded open drive, the inside foot now stays put until the outside foot lands. Across the first 11 samples from impact, the previous near player had both shoes clear of the court for 9–10 frames on five of the seven rally shots. The revised near player kept at least one shoe down through all seven. The check uses ankle height corrected for heel roll with 2 mm tolerance. Airborne running steps and the split step are still possible. This is a visual model of support and momentum. It has no foot force simulation.
+
 ### Motion library
 
-Open `Saved/Library/index.html` in a WebGL 2 browser. It loads locally and lets you orbit the **near** player. The two MP4 links show both players in the Unreal game camera. The library contains **41 examples** of the live system.
+Open `Saved/Library/index.html` in a WebGL 2 browser. It loads locally and lets you orbit the **near** player. The three MP4 links show both players in the Unreal game camera. The library contains **47 examples** of the live system.
 
 | Group | Count | Variation |
 | --- | ---: | --- |
 | Drives | 24 | Topspin, flat, slice and loop on each wing, each at low, middle and high contact |
 | Wide balls | 6 | Topspin on both wings at all three heights, closer to the singles lines |
 | Power | 4 | Middle topspin at about 37% and 100% charge on each wing |
+| Pressure | 6 | Stretched, jammed and defensive contacts on each wing |
 | Rally | 7 | Every near-player hit from the same 13-shot point, including a late rescue |
 
 Drag to orbit, scroll to zoom and Shift-drag to pan. Disable **Follow** to keep the ground fixed. Space plays or pauses, left and right move a frame, up and down change shots, and C jumps to contact. S stars a take in this browser. Select **Saved** and **Loop list** to play a shortlist. **Heights** aligns low, middle and high balls at contact for all 30 drives and wide shots. The highlighted take owns the timeline. A label marks when one of the other takes reaches its first or last frame. The phase buttons are landmarks at fixed offsets around impact. Append `#rally-11/compare` to the viewer URL to start on the second step-through, or `#drive-4/heights` for all three topspin backhands.
 
-The 18 **Compare** pairs keep skin, stroke curves and input identical. The left view forces the open stance. The right view uses the normal selector. The wide examples deliberately show two open stances so any unintended change is visible. First watch the live rally at full speed. Then check the stance from the side with **Follow** off.
+**Elbows** shows the inside angle of the left and right elbows. A straight arm reads 180°. Press C and step back five frames, then watch whether each hitting arm keeps opening through contact. The viewer interpolates joint positions to the exact hit time, so its angles can differ slightly from the first rendered sample in the tables.
+
+**Before** pairs all 47 clips with the motion from `2a01be5`. The six new feeds also replay through that version. **Spin** shows flat, topspin and slice at the same height on either wing. Try `#drive-4/spin` for a middle backhand, `#drive-16/previous` for its slice comparison or `#drive-35/pressure` for the three backhand arrivals. Use `-PreviousMotion` on the playable rally to compare the old motion directly.
+
+The 18 **Stance** pairs keep skin, stroke curves and input identical. The left view forces the open stance. The right view uses the normal selector. The wide examples deliberately show two open stances so any unintended change is visible. First watch the live rally at full speed. Then check the stance from the side with **Follow** off.
 
 | Shot | Time | Contact | Current stance | Forward travel, open → current | Recovery rise, open → current |
 | --- | ---: | ---: | --- | ---: | ---: |
-| 7 | 8.58 s | 80 cm | Open, late and wide | 24 → 24 cm | 8.2 → 8.2 cm |
-| 9 | 10.81 s | 54 cm | Step through | 24 → 30 cm | 8.3 → 3.8 cm |
-| 11 | 13.51 s | 70 cm | Step through | 21 → 27 cm | 8.2 → 3.8 cm |
-| 13 | 16.09 s | 101 cm | Open, wide | 23 → 23 cm | 8.2 → 8.2 cm |
+| 7 | 8.58 s | 80 cm | Open, late and wide | 24 → 24 cm | 4.9 → 4.9 cm |
+| 9 | 10.81 s | 54 cm | Step through | 24 → 30 cm | 5.6 → 3.8 cm |
+| 11 | 13.51 s | 70 cm | Step through | 21 → 27 cm | 5.6 → 3.8 cm |
+| 13 | 16.09 s | 101 cm | Open, wide | 23 → 23 cm | 4.6 → 4.6 cm |
 
-Forward travel measures the pelvis from contact to +15 rendered frames. Rise measures its climb from +17 to the peak by +31. These describe how weight transfer looks. They do not measure force under the shoes.
+Forward travel measures the pelvis from contact to +15 rendered frames. Rise measures its climb from +17 to the peak by +31. These describe how weight transfer looks. They do not measure force under the shoes. Shot 13 follows a step-through. Its hips and arms match the open control exactly over the comparison window. A small difference in the previous step can carry over into knee and ankle positions, which the checker limits to less than 3 cm.
 
 For a right-handed two-hander, look for the right foot landing before impact, the left heel releasing and the left leg swinging forward while the right supports the body. The feet then separate towards recovery. The selector looks for a held or committed backhand 350–450 ms before contact. It needs a player within 16 cm of setup, moving under 145 cm/s, with contact less than 310 cm from the centre line. These are tuning values. Slice stays one-handed. `-OpenStance` disables the extra step for both players.
 
@@ -71,7 +102,7 @@ pnpm --dir web-prototype install --frozen-lockfile
 open unreal-prototype/Saved/Library/index.html
 ```
 
-For a quick pose check, run `./launch.command library` then `python3 -B Scripts/check_drives.py Saved/Library/catalog.log` from `unreal-prototype`. Use `python3 -B Scripts/build_library.py` to validate and repackage existing captures and films. Keep their matching playtest files. Run `node Scripts/check_library.mjs` with Chrome installed to exercise every clip, the comparison modes, frame stepping, saved selections and both movie links. The build checks both stance runs against each other, including the gameplay events, grip, joint motion, foot plants, shot types and heights. It also checks that open shots keep their poses and that the expected backhands actually change.
+For a quick pose check, run `./launch.command library` then `python3 -B Scripts/check_drives.py Saved/Library/catalog.log` from `unreal-prototype`. Use `python3 -B Scripts/build_library.py` to validate and repackage existing captures and films. Keep their matching playtest files. Run `node Scripts/check_library.mjs` with Chrome installed to exercise every clip, the comparison modes, frame stepping, saved selections and all three movie links. The build compares the gameplay logs for all three runs. It checks grip, joint motion, foot plants, shot types, recovery and heights for both current stance modes. It also checks that open shots keep their poses and that the expected backhands actually change.
 
 [DriveReview.cpp](../unreal-prototype/Source/Baseline/DriveReview.cpp) runs each controlled input for 174 frames. The exporter saves the near player's mesh profile once and the transforms of its parts, hip and ball every frame. The HTML viewer recreates this geometry with Three.js and its own court lighting. It interpolates the sequence to centre a 60 Hz sample on the simulation hit and uses the logged ball position at that instant, where the ball reverses direction. The films retain Unreal's original frame timing.
 
@@ -81,18 +112,18 @@ Open `Saved/Drives/index.html` from `unreal-prototype`. Compare heights first, s
 
 | Drive | Contact height | Pelvis at load | String rise | Right elbow | Left elbow | Return towards centre |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Forehand low | 62 | 62 | 65 | 145° | free | 48 |
-| Forehand middle | 104 | 71 | 59 | 142° | free | 48 |
-| Forehand high | 134 | 75 | 36 | 146° | free | 39 |
-| Backhand low | 61 | 65 | 63 | 150° | 148° | 47 |
-| Backhand middle | 105 | 74 | 52 | 150° | 148° | 46 |
-| Backhand high | 130 | 77 | 37 | 151° | 148° | 36 |
+| Forehand low | 62 | 62 | 63 | 150° | free | 50 |
+| Forehand middle | 104 | 70 | 58 | 148° | free | 49 |
+| Forehand high | 134 | 75 | 35 | 147° | free | 40 |
+| Backhand low | 61 | 65 | 60 | 150° | 148° | 48 |
+| Backhand middle | 105 | 74 | 50 | 148° | 145° | 47 |
+| Backhand high | 130 | 77 | 36 | 147° | 144° | 38 |
 
-Distances are centimetres. Frame zero is the first rendered sample at or after contact. Load is pelvis height at −9, string rise is the vertical displacement from −3 to +3, and recovery is lateral pelvis travel from +17 to +31. The forehands travel about 22 cm forward by +15 and rise 6.6 cm in recovery. The step-through backhands travel 27–29 cm and rise 2.4 cm. Elbow angles are shoulder–elbow–wrist with 180° straight. At −19 the middle backhand measures 75° right and 85° left. The angles describe the mannequin.
+Distances are centimetres. Frame zero is the first rendered sample at or after contact. Load is pelvis height at −9, string rise is the vertical displacement from −3 to +3, and recovery is lateral pelvis travel from +17 to +31. The forehands travel about 22 cm forward by +15 and rise 3.7–3.9 cm in recovery. The step-through backhands travel 27–29 cm and rise 2.4 cm. Elbow angles are shoulder–elbow–wrist with 180° straight. At −19 the middle backhand measures 71° right and 85° left. The angles describe the mannequin.
 
-The middle forehand’s hitting face points about 35° down at −5, 2° up at contact and 14° down at +8. The middle backhand moves from 22° down to 4° up to 7° down. These are the elevations of the hitting face normal. The near-vertical contact and slight opening just after it deserve another look. The two ankles are about 77 cm apart on the middle forehand and 65 cm on the middle backhand at contact. The original open backhand measured 81 cm.
+On middle topspin drives the hitting face normal points down about 37°, 2° and 15° on the forehand at −5, contact and +8. The corresponding backhand angles are 25° down, nearly vertical strings at contact and 7° down. The two ankles are about 78 cm apart on the middle forehand and 65 cm on the middle backhand at contact.
 
-In the 18-second continuous replay, watch **6.39–8.58 s**. The near player goes from a wide flat forehand through recovery to a backhand released 130 ms late. The game records a rescued hit. Compare it with the lower backhand at **10.81 s** and the waist-high one at **16.09 s**. The open and adaptive versions produced identical playtest records. The largest interpolated distance from the target string centre was 1.20 cm across the 34 feeds and CPU responses, and 0.68 cm across the 13 rally hits. These checks cover those replays only.
+In the 18-second continuous replay, watch **6.39–8.58 s**. The near player goes from a wide flat forehand through recovery to a backhand released 130 ms late. The game records a rescued hit. Compare it with the lower backhand at **10.81 s** and the waist-high one at **16.09 s**. The previous, open and adaptive versions produced identical playtest records. The largest interpolated distance from the target string centre was 1.20 cm across the 40 feeds and CPU responses, and 0.59 cm across the 13 rally hits. These checks cover those replays only.
 
 Rebuild from `unreal-prototype` with Unreal 5.9, Python 3.10+ and FFmpeg with libx264. Keep the associated `Saved/Playtests` files. The checker compares their recorded events byte for byte, including sampled player and ball positions. The reruns also check joint jumps, grip placement, support hand, plants, recovery, and the string centre interpolated to the simulation hit between video frames. Flat-foot drift excludes pivots, lifts and resets.
 
@@ -112,9 +143,14 @@ python3 -B Scripts/check_drives.py --rally --reference Saved/Drives/old-long.log
 
 ### How much animation for V1?
 
-Budget by distinct movement problems. Two drive families can cover many heights and charges. These 41 review clips exercise the shared controls and the dedicated slice path. On the middle forehand, the strings rise about 47 cm for flat, 59 cm for topspin and 68 cm for loop over the six-frame contact window. Slice drops 28 cm. For the backhand the corresponding movements are +40, +52, +60 and −25 cm.
+Budget by distinct movement problems. Two drive families can cover many heights and charges. The 47 examples include the separate slice path, pressure responses and live rally. On middle balls, the string centre moves as follows over the six-frame contact window.
 
-The next missing examples are jammed body balls, running stretches and shorter defensive blocks. Add a new variant when the landing foot, balance or finish changes visibly. Serves, volleys and overheads need their own families. If enough real movement clips become available, try Motion Matching for the approach and exit, keeping the shot and contact constraint independent. A search can only select steps present in its library.
+| Wing | Flat | Topspin | Loop | Slice |
+| --- | ---: | ---: | ---: | ---: |
+| Forehand | +27 cm | +58 cm | +66 cm | −42 cm |
+| Backhand | +19 cm | +50 cm | +59 cm | −42 cm |
+
+Flat carries around 5 cm farther forward at the pelvis and finishes lower. The backhand slice separates the hands by about 148 cm at +17, up from 80 cm. The next useful test is to combine less common spins with pressure arrivals and vary the time available for the next split step. Add a new variant when the landing foot, balance or finish changes visibly. Serves, volleys and overheads need their own families. If enough real movement clips become available, try Motion Matching for the approach and exit, keeping the shot and contact constraint independent. A search can only select steps present in its library.
 
 ### Legacy capture audit
 

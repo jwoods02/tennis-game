@@ -20,6 +20,7 @@
   <strong>Baseline</strong>
   <span class="brand">Motion library</span>
   <small>Unreal &nbsp; / &nbsp; 60 fps</small>
+  <a class="control" href="Previous.mp4" target="_blank" title="Watch the same rally with the previous motion">Before <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
   <a class="control" href="Open.mp4" target="_blank" title="Watch the same rally with the open stance">Open stance <span>rally</span> <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
   <a href="Rally.mp4" target="_blank">Watch rally <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </header>
@@ -37,8 +38,14 @@
         <h1></h1>
         <div id="meta"></div>
       </div>
-      <button id="heights" title="Line up low, middle and high balls at contact" hidden><svg viewBox="0 0 24 24"><path d="M5 19v-4M12 19V9M19 19V4" stroke-width="3"/></svg> Heights</button>
-      <button id="compare" title="Compare stances at the same contact" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg> Compare</button>
+      <nav id="comparisons" aria-label="Compare at contact">
+        <span>Compare</span>
+        <button id="heights" data-mode="heights" title="Compare low, middle and high balls" hidden>Heights</button>
+        <button id="spin" data-mode="spin" title="Compare flat, topspin and slice" hidden>Spin</button>
+        <button id="pressure" data-mode="pressure" title="Compare stretched, jammed and defensive shots" hidden>Pressure</button>
+        <button id="compare" data-mode="compare" title="Compare against the open stance" hidden>Stance</button>
+        <button id="before" data-mode="previous" title="Compare the same feed with the previous motion (2a01be5)" hidden>Before</button>
+      </nav>
       <button id="save" title="Save clip (S)" aria-label="Save clip"><svg><use href="#star"/></svg></button>
       <div class="pair">
         <button id="previous" aria-label="Previous clip" title="Previous clip (↑)"><svg class="flip"><use href="#chevron"/></svg></button>
@@ -59,6 +66,7 @@
     <section id="camera">
       <svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>
       <nav id="views" aria-label="Camera"></nav>
+      <button id="elbows" aria-pressed="false" title="Show the inside angle of each elbow. A straight arm is 180°.">Elbows</button>
       <button id="follow" aria-pressed="true" title="Keep the athlete in frame"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5m10 0h5"/></svg> Follow</button>
     </section>
     <section id="transport">

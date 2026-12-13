@@ -52,7 +52,7 @@ private:
     bool bContinuous=false;
     Tennis::DriveMotion Motion[2];
     bool bLiveMotion=false;
-    bool bAllowStep=true;
+    bool bAllowStep=true, bPreviousMotion=false;
     bool bLibrary=false;
     bool bHuman=false;
     TUniquePtr<FArchive> PoseStream;

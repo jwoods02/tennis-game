@@ -52,6 +52,12 @@ def impacts(events, points, bodies, count):
         yield event, f, side
 
 
+def elbow_angle(arm):
+    upper = [x-y for x, y in zip(arm[2:5], arm[5:8])]
+    lower = [x-y for x, y in zip(arm[8:11], arm[5:8])]
+    return angle(upper, lower)
+
+
 def check(logfile, reference=None):
     log = logfile.read_text()
     events = playtest(log)
@@ -61,7 +67,7 @@ def check(logfile, reference=None):
     check_rally(logfile)
     review = re.search(r"Drives complete: (\d+) frames", log)
     count = int(review[1]) if review else 1081
-    require(not review or count in (1044, 5916), "Incomplete drive review")
+    require(not review or count in (1044, 5916, 6960), "Incomplete drive review")
     points = {}
     bodies = samples(log, "DrivePose", (0, 2), 16, points)
     arms = samples(log, "DriveArm", (0, 1, 2), 30)
@@ -92,16 +98,32 @@ def check(logfile, reference=None):
         errors.append(math.dist(centre, target))
         support = wing < 0 and event["stroke"] != "slice"
         require(abs(arms[f, side, 0][0]-int(support)) < .01, f"Wrong support grip at {f}")
+        for hand in ([0, 1] if support else [1]):
+            opening = {t: elbow_angle(arms[f+t, side, hand]) for t in range(-8, 7)}
+            peak_frame = max(opening, key=opening.get)
+            require(0 <= peak_frame <= 3 and opening[peak_frame] - opening[0] < 5,
+                    f"Elbow peak at {peak_frame:+} from hit {f}, player {side}, hand {hand}")
+            require(max(opening[t] for t in range(-8, -3)) + 10 < opening[0],
+                    f"Arm already extended during the drop at {f}, player {side}, hand {hand}")
+            require(all(opening[t+1] >= opening[t]-2 for t in range(-5, 0)),
+                    f"Elbow refolds before contact at {f}, player {side}, hand {hand}")
         if not side:
-            contacts.append((f, wing, height, event["stroke"], event["charge"]))
+            contacts.append((f, wing, height, event))
     require(errors and max(errors) < 1.5, f"String centre error {errors}")
     print(f"{len(errors)} hits · max interpolated impact error {max(errors):.2f} cm · peak wrist step {peak:.1f}°")
     stances = samples(log, "Stance", (0, 1), 3)
-    for f, wing, _, stroke, _ in contacts:
+
+    def clearance(frame, leg):
+        roll = bodies[frame, 0][11+leg]
+        return legs[frame, 0, leg][6] - 5.4657 - foot(0, 0, 0, 0, roll)[2]
+
+    for f, wing, _, event in contacts:
+        require(all(min(clearance(t, 0), clearance(t, 1)) < .2 for t in range(f, f+11)),
+                f"Airborne strike at {f}")
         if not stances.get((f, 0), [0])[0]:
             continue
         plant = legs[f-4, 0, 1][4:7]
-        require(wing < 0 and stroke != "slice", f"Wrong stance at {f}")
+        require(wing < 0 and event["stroke"] != "slice", f"Wrong stance at {f}")
         require(plant[0]-legs[f-4, 0, 0][4] > 40 and legs[f-11, 0, 1][6]-plant[2] > 3,
                 f"Lead foot fails to stride at {f}")
         require(all(math.dist(plant, legs[f+t, 0, 1][4:7]) < .2 for t in range(-3,7)),
@@ -115,42 +137,68 @@ def check(logfile, reference=None):
     require(len(contacts)*174 == count, "Expected a hit for each feed")
     rises = []
     stats = []
-    for i, (f, wing, height, stroke, charge) in enumerate(contacts):
+    pressure = samples(log, "Pressure", (0, 1), 5)
+    for i, (f, wing, height, event) in enumerate(contacts):
+        stroke, charge = event["stroke"], event["charge"]
         def pose(t):
             return bodies[f+t, 0]
 
         def lift(t, leg):
-            roll = pose(t)[11+leg]
-            return legs[f+t, 0, leg][6] - 5.4657 - foot(0, 0, 0, 0, roll)[2]
+            return clearance(f+t, leg)
 
         feed = i%6 if i < 30 else 1+3*(i%2)
         require((f-1)//174 == i and wing == (1 if feed < 3 else -1), "Shots out of order")
-        require(abs(height-[60, 104, 132][feed%3]) < 6, f"Unexpected height at {f}")
+        kind = (i-34)//2 if i >= 34 else None
+        target_height = [60, 104, 132][feed%3] if kind is None else [84, 104, 70][kind]
+        require(abs(height-target_height) < 6, f"Unexpected height at {f}")
         forward = pose(15)[3]-pose(0)[3]
         lateral = (pose(17)[4]-pose(31)[4])*wing
         rise = max(pose(t)[5] for t in range(17, 32))-pose(17)[5]
         outside = int(wing > 0)
-        if stances.get((f, 0), [0])[0]:
+        if kind is not None:
+            require(pressure[f, 0][kind] > .9 and not stances[f, 0][0], f"Arrival read at {f}")
+            require(lift(0, outside) < .2 and lift(0, 1-outside) > 2, f"Missing brace at {f}")
+            gap = wing*(event["setup"][1]-event["human"][1])
+            drift = wing*(pose(12)[4]-pose(0)[4])
+            palm = arms[f+15, 0, 1][11:14]
+            across = wing*(pose(15)[4]-palm[1])
+            high = palm[2]-pose(15)[5]
+            if kind == 0:
+                require(gap > 25 and drift > 30 and 10 < forward < 20, f"Stretch and brake at {f}")
+                require(lift(15, outside) < .2 and across < 20, f"Lost outside plant at {f}")
+            elif kind == 1:
+                require(gap < -30 and abs(drift) < 16 and 0 < forward < 10, f"Crowded contact at {f}")
+                require(lift(12, outside) > 2 and across > 28, f"Missing compact finish at {f}")
+            else:
+                require(event["humanVelocity"][0] < -170 and forward < -15, f"Retreat at {f}")
+                require(lift(12, outside) < .2 and high > 63, f"Missing defensive lift at {f}")
+        elif stances.get((f, 0), [0])[0]:
             require(lift(6, 0) > 4 and lift(15, 0) < .2, f"Trailing foot landing at {f}")
+        elif stroke == "slice":
+            require(lift(12, outside) > 1 and lift(12, 1-outside) < .2, f"Slice plant at {f}")
+            if wing < 0:
+                spread = math.dist(arms[f+17, 0, 0][11:14], arms[f+17, 0, 1][11:14])
+                require(spread > 110 and wing*pose(10)[7] > 10, f"Backhand slice balance at {f}")
         else:
             require(lift(12, outside) < .2 and lift(12, 1-outside) > .2, f"Outside plant at {f}")
-        require(forward > 15 and lateral > 27 and 2 < rise < 10, f"Transfer or recovery at {f}")
-        require(all(wing*(pose(t)[4]-pose(t+4)[4]) > 1 for t in range(12, 29)), f"Pause after {f}")
+        require((kind is not None or forward > 15) and lateral > 27 and 2 < rise < 10, f"Transfer or recovery at {f}")
+        start = 17 if kind == 0 else 12
+        require(all(wing*(pose(t)[4]-pose(t+4)[4]) > 1 for t in range(start, 29)), f"Pause after {f}")
         def opening(t, hand):
-            a = arms[f+t, 0, hand]
-            return angle([x-y for x,y in zip(a[2:5], a[5:8])], [x-y for x,y in zip(a[8:11], a[5:8])])
+            return elbow_angle(arms[f+t, 0, hand])
 
         swing = arms[f+3, 0, 1][16]-arms[f-3, 0, 1][16]
         rises.append(swing)
         expected = ("topspin", "flat", "slice", "loop")[i//6] if i < 24 else "topspin"
         require(stroke == expected, f"Wrong stroke at {f}")
-        if i >= 30:
+        if 30 <= i < 34:
             require(abs(charge-(.37 if i < 32 else 1)) < .02, f"Wrong power at {f}")
         slice_shot = stroke == "slice"
-        require(swing < -10 if slice_shot else swing > 15, f"Racket path at {f}")
+        require(swing < -20 if slice_shot else swing > (3 if stroke == "flat" else 15), f"Racket path at {f}")
         two_hands = wing < 0 and not slice_shot
         for hand in ([0, 1] if two_hands else [1]):
-            require(opening(-19, hand)+25 < opening(0, hand) and 130 < opening(0, hand) < 170,
+            minimum = 110 if kind in (1, 2) else 130
+            require(opening(-19, hand)+25 < opening(0, hand) and minimum < opening(0, hand) < 170,
                     f"Arm {hand} fails to open through contact at {f}")
         require(all(arms[f+t, 0, 0][0] == int(two_hands) for t in range(-18, 18)), f"Support grip at {f}")
         if i >= 6:
@@ -161,9 +209,9 @@ def check(logfile, reference=None):
         print(f"{f} · contact {height:.1f}, load {load:.1f}, racket rise {swing:.1f}, forward {forward:.1f}, return {lateral:.1f} cm")
     for low, mid, high in (stats[:3], stats[3:]):
         require(low[2] < mid[2] < high[2] and low[3] > high[3]+8, "Height response lost")
-    if len(rises) == 34:
+    if len(rises) >= 34:
         for j in range(6):
-            require(rises[j+6] < rises[j] < rises[j+18], f"Flat, topspin and loop paths overlap at {j}")
+            require(rises[j+6]+15 < rises[j] < rises[j+18], f"Flat, topspin and loop paths overlap at {j}")
     return stats
 
 

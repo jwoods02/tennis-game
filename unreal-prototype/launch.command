@@ -12,7 +12,12 @@ case "${1:-play}" in
   library)
     folder="$PWD/Saved/Library"
     catalog_log="$folder/catalog.log"
-    if [[ ${2:-} == -OpenStance ]]; then catalog_log="$folder/catalog-open.log"; fi
+    for flag in "${@:2}"; do
+      case "$flag" in
+        -OpenStance) catalog_log="$folder/catalog-open.log" ;;
+        -PreviousMotion) catalog_log="$folder/catalog-previous.log" ;;
+      esac
+    done
     mkdir -p "$folder"
     args=(/Game/Academy/California -game -Rally -RallyCheck -DriveReview -AuditOnly -Library -unattended -nosplash -nullrhi
       '-ExecCmds=t.MaxFPS 0' "-abslog=$catalog_log" "${@:2}") ;;

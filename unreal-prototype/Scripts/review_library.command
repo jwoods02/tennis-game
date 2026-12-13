@@ -3,11 +3,15 @@ set -eu
 cd "${0:A:h:h}"
 folder=Saved/Library
 mkdir -p "$folder"
-for mode in open adaptive; do
+for mode in previous open adaptive; do
   stance_args=()
   name=Rally
   log=match
-  if [[ $mode == open ]]; then
+  if [[ $mode == previous ]]; then
+    stance_args=(-PreviousMotion)
+    name=Previous
+    log=match-previous
+  elif [[ $mode == open ]]; then
     stance_args=(-OpenStance)
     name=Open
     log=match-open

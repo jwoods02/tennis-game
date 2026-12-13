@@ -66,7 +66,11 @@ USkeletalMeshComponent* ABaselineGameMode::CreateAthlete(USkeletalMesh* Mesh,boo
                 if (bLiveMotion)
                 {
                     if (Drive.Frame>=0 && Drive.Frame<1)
+                    {
                         UE_LOG(LogTemp,Display,TEXT("Stance %d %d %d"),Evaluations[int(Far)],int(Far),int(Drive.StepThrough));
+                        UE_LOG(LogTemp,Display,TEXT("Pressure %d %d %.3f %.3f %.3f"),Evaluations[int(Far)],int(Far),
+                            Drive.Stretch,Drive.Jam,Drive.Defend);
+                    }
                     const V Pelvis=Actual[PelvisBone].GetLocation()+State.Player;
                     UE_LOG(LogTemp,Display,TEXT("DrivePose %d %d %d %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),
                         Evaluations[int(Far)],Game.FeedNumber,int(Far),Drive.Wing,Drive.Frame,Drive.Height,
@@ -328,7 +332,23 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         {
             const double Reserve=Extension.Size()-(ArmLength-4);
             const double Give=Reserve>0 ? Reserve*Reserve/(Reserve+3.5) : 0.;
-            Shoulder+=Extension.GetSafeNormal()*Grip*FMath::Min(Give,10.);
+            double Slide=FMath::Min(Give,10.);
+            if (!bPreviousMotion && Grip>0)
+            {
+                const auto& Drive=Motion[int(Far)];
+                const double T=Drive.Frame;
+                const double Timing=FMath::SmoothStep(-13.,-5.,T)*(1-FMath::SmoothStep(2.,9.,T));
+                const double Contact=FMath::SmoothStep(i ? -7. : -7.6,i ? .9 : .5,T)*
+                    (1-FMath::SmoothStep(1.+Drive.Flat,9.,T));
+                const double Limit=(i ? 149 : 146)+4*Drive.Flat+5*Drive.Cut+7*Drive.Stretch
+                    -20*Drive.Jam-12*Drive.Defend+2*FMath::Clamp((95-Drive.Height)/45,-1.,1.);
+                const double Angle=FMath::DegreesToRadians(FMath::Lerp(i ? 95. : 100.,Limit,Contact));
+                const double UpperLength=V::Dist(Rest(Upper),Rest(L.Lower)), LowerLength=ArmLength-UpperLength;
+                const double Span=FMath::Sqrt(UpperLength*UpperLength+LowerLength*LowerLength-2*UpperLength*LowerLength*FMath::Cos(Angle));
+                const double Offset=FMath::Clamp(Extension.Size()-Span,-4.-6*Drive.Defend-4*Drive.Jam,10.);
+                Slide=FMath::Lerp(Slide,Offset,Timing);
+            }
+            Shoulder+=Extension.GetSafeNormal()*Grip*Slide;
         }
         else if (!i) Shoulder+=Extension.GetSafeNormal()*Grip*FMath::Clamp(Extension.Size()-ArmLength+.1,0.,8.);
         Place(Clavicle,Collar,Aim(Rest(Upper)-Rest(Clavicle),Shoulder-Collar));
@@ -338,7 +358,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             const V Direction=Extension.GetSafeNormal();
             const V Natural=V::VectorPlaneProject(Guide-Shoulder,Direction).GetSafeNormal();
             const V Knuckles=V::VectorPlaneProject(-Palm.GetSafeNormal(),Direction);
-            const double Amount=Grip*(i ? .78-.44*P.SupportGrip : 1.8);
+            const double Amount=Grip*(bPreviousMotion ? (i ? .78-.44*P.SupportGrip : 1.8) :
+                (i ? .62-.27*P.SupportGrip : .7));
             Guide=Shoulder+Natural+Knuckles*Amount;
         }
         const V End=Limb(Upper,L.Lower,Hand,Shoulder,P.Hands[i]-Palm,Guide,Wrist,i);

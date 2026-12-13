@@ -4,7 +4,7 @@ import { buildAthlete } from './mesh.js'
 const $ = id => document.getElementById(id)
 const { clips } = window.catalog
 const byId = new Map(clips.map(c => [c.id, c]))
-const references = new Set(clips.map(c => c.reference))
+const references = new Set(clips.flatMap(c => [c.reference, c.previous]))
 const library = clips.filter(c => !references.has(c.id))
 const saved = new Set()
 const storageKey = 'baseline.motion.saved'
@@ -64,6 +64,13 @@ function gallery() {
     for (const wing of new Set(members.map(c => c.wing))) {
       const side = members.filter(c => c.wing === wing)
       heading(section, 'h3', wing)
+      if (group === 'Pressure') {
+        const row = document.createElement('div')
+        row.className = 'row pressure'
+        section.append(row)
+        for (const c of side) entry(row, c, c.label)
+        continue
+      }
       for (const stroke of new Set(side.map(c => c.stroke))) {
         const row = document.createElement('div')
         row.className = group === 'Power' ? 'row power' : 'row'
@@ -84,7 +91,10 @@ function highlight(reveal) {
   $('save').ariaPressed = saved.has(clip.id)
   for (const b of $('clips').querySelectorAll('button')) {
     b.ariaCurrent = b.dataset.id === clip.id
-    if (reveal && b.dataset.id === clip.id && innerWidth > 820) b.scrollIntoView({block:'nearest'})
+    if (reveal && b.dataset.id === clip.id && innerWidth > 820) {
+      const target = clip.group === 'Pressure' ? b.closest('.group') : b
+      target.scrollIntoView({block:'nearest'})
+    }
   }
   $('previous').disabled = $('next').disabled = !visible.length
 }
@@ -209,7 +219,10 @@ window.addEventListener('pagehide', event => {
 
 function render() {
   if (!ready) return
-  const w = canvas.clientWidth / views.length, h = canvas.clientHeight
+  const stacked = views.length > 1 && canvas.clientWidth < canvas.clientHeight
+  $('split').classList.toggle('stacked', stacked)
+  const w = canvas.clientWidth / (stacked ? 1 : views.length)
+  const h = canvas.clientHeight / (stacked ? views.length : 1)
   camera.aspect = w/h
   camera.updateProjectionMatrix()
   const feet = angle === 'Feet'
@@ -229,7 +242,12 @@ function render() {
     const baseline = Math.round(z-1188.5)
     const location = baseline ? Math.abs(baseline)+' cm '+(baseline>0 ? 'behind' : 'inside')+' baseline' : 'At baseline'
     const height = 'Hips '+Math.round(y)+' cm'
-    $('metrics').children[i].textContent = w<300 ? height : height+(w<335 ? '' : ' high')+'  ·  '+location
+    const metric = $('metrics').children[i]
+    metric.textContent = w<310 ? height : height+(w<360 ? '' : ' high')+'  ·  '+location
+    if ($('elbows').ariaPressed === 'true') {
+      const [left, right] = c.elbows.slice(2*index, 2*index+2)
+      metric.textContent = w<310 ? 'L '+left+'°   R '+right+'°' : 'Left '+left+'°   ·   Right '+right+'°'
+    }
     sun.target.position.set(x,0,z)
     sun.position.set(x-370,655,z-240)
     centre.copy(follow ? pose.hip : anchors[i])
@@ -243,8 +261,10 @@ function render() {
       for (const m of back) m.visible = camera.position.z*s < 1880
       for (const m of side) m.visible = camera.position.x*s < 1180
     }
-    renderer.setViewport(i*w,0,w,h)
-    renderer.setScissor(i*w,0,w,h)
+    const left = stacked ? 0 : i*w
+    const bottom = stacked ? (views.length-1-i)*h : 0
+    renderer.setViewport(left,bottom,w,h)
+    renderer.setScissor(left,bottom,w,h)
     renderer.render(scene,camera)
   }
 }
@@ -264,6 +284,12 @@ function preset(name) {
   panX = panY = 0
   zoom = 1
   for (const b of $('views').children) b.ariaPressed = b.textContent === name
+  render()
+}
+$('elbows').onclick = () => {
+  const active = $('elbows').ariaPressed !== 'true'
+  $('elbows').ariaPressed = active
+  $('stage').classList.toggle('angles', active)
   render()
 }
 $('follow').onclick = () => {
@@ -328,6 +354,38 @@ function stance(c) {
   return c.stance === 'Open' ? 'Open stance' : c.stance
 }
 
+const controls = $('comparisons').querySelectorAll('button')
+const spins = ['Flat','Topspin','Slice']
+const situations = ['Stretched','Jammed','Defensive']
+
+function comparisons(c) {
+  const side = library.filter(t => t.group === c.group && t.wing === c.wing)
+  const options = new Map()
+  if (c.reference) options.set('compare', [byId.get(c.reference), c])
+  if (c.previous) options.set('previous', [byId.get(c.previous), c])
+  if (['Drives','Wide balls'].includes(c.group)) {
+    options.set('heights', side.filter(t => t.stroke === c.stroke).sort((a,b) => a.z-b.z))
+  }
+  if (c.group === 'Drives' && spins.includes(c.stroke)) {
+    options.set('spin', spins.map(stroke => side.find(t => t.height === c.height && t.stroke === stroke)))
+  }
+  if (c.group === 'Pressure') {
+    options.set('pressure', situations.map(label => side.find(t => t.label === label)))
+  }
+  return options
+}
+
+function paneLabel(take) {
+  switch (mode) {
+    case 'heights': return take.height+' · '+Math.round(take.z)+' cm'
+    case 'spin': return take.stroke
+    case 'pressure': return take.label
+    case 'previous': return take === clip ? 'Current' : 'Before · 2a01be5'
+    case 'compare': return take === clip && views[0].stance === clip.stance ? clip.stance+' · current' : stance(take)
+    default: return ''
+  }
+}
+
 async function select(c, start = playing ? 0 : c.contact) {
   const token = ++request
   ready = false
@@ -335,29 +393,26 @@ async function select(c, start = playing ? 0 : c.contact) {
   clip = c
   if (yaw === undefined) preset(angle)
   frame = start
-  const siblings = library.filter(t => t.group===c.group && t.wing===c.wing && t.stroke===c.stroke)
-  const canStack = ['Drives','Wide balls'].includes(c.group) && siblings.length===3
-  const heights = mode==='heights' && canStack
-  const split = Boolean(mode==='compare' && c.reference)
-  views = heights ? siblings.sort((a,b) => a.z-b.z) : split ? [byId.get(c.reference), c] : [c]
+  const options = comparisons(c)
+  views = options.get(mode) || [c]
   const hash = '#' + c.id + (views.length > 1 ? '/'+mode : '')
   try {
     if (location.hash !== hash) history.replaceState(null, '', hash)
   } catch {}
-  $('compare').hidden = !c.reference
-  $('compare').ariaPressed = split
-  $('heights').hidden = !canStack
-  $('heights').ariaPressed = heights
+  $('comparisons').hidden = !options.size
+  for (const control of controls) {
+    control.hidden = !options.has(control.dataset.mode)
+    control.ariaPressed = !control.hidden && control.dataset.mode === mode
+  }
   $('stage').style.setProperty('--panes', views.length)
   $('split').hidden = views.length === 1
   $('split').replaceChildren()
   $('metrics').replaceChildren()
   for (const take of views) {
-    const current = take === c
-    const same = current && split && views[0].stance === c.stance
     const badge = document.createElement('span')
-    badge.textContent = heights ? take.height+' · '+Math.round(take.z)+' cm' : same ? c.stance+' · current' : stance(take)
-    badge.ariaCurrent = current
+    badge.textContent = paneLabel(take)
+    if (mode === 'pressure') badge.dataset.feed = Math.round(take.z)+' cm ball · '+Math.round(take.charge*100)+'% charge'
+    badge.ariaCurrent = take === c
     $('split').append(badge)
     $('metrics').append(document.createElement('span'))
   }
@@ -377,7 +432,7 @@ async function select(c, start = playing ? 0 : c.contact) {
     if (token !== request) return
     $('status').hidden = true
     anchors = views.map(take => athlete.setFrame(window.takes[take.id],take.contact).hip.clone())
-    if (split) anchors[0] = anchors[1]
+    if (views.length === 2) anchors[0] = anchors[1]
     ready = true
     update(frame)
   } catch (error) {
@@ -390,7 +445,8 @@ async function select(c, start = playing ? 0 : c.contact) {
     clearTimeout(delay)
   }
 }
-for (const name of ['heights','compare']) $(name).onclick = () => {
+for (const control of controls) control.onclick = () => {
+  const name = control.dataset.mode
   mode = mode === name ? '' : name
   select(clip,frame)
 }
@@ -471,7 +527,7 @@ document.onkeydown = e => {
   shortcuts[e.code]()
 }
 for (const select of document.querySelectorAll('select')) select.onchange = () => select.blur()
-const defaultClip = library.find(c => c.wing === 'Backhand' && c.height === 'Middle' && c.stroke === 'Topspin' && c.stance === 'Step through') || library[0]
+const defaultClip = library.find(c => c.group === 'Pressure') || library[0]
 function openLink() {
   const [id,requested] = location.hash.slice(1).split('/')
   const c = library.find(c => c.id === id) || defaultClip
@@ -479,7 +535,8 @@ function openLink() {
     onlySaved = false
     gallery()
   }
-  mode = requested
+  mode = id ? requested : 'pressure'
+  if (!id) angle = 'Behind'
   setPlaying(false)
   select(c)
 }

@@ -50,6 +50,7 @@ void ABaselineGameMode::BeginPlay()
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
     bContinuous=bDemo && FParse::Param(FCommandLine::Get(),TEXT("Continuous"));
+    bPreviousMotion=FParse::Param(FCommandLine::Get(),TEXT("PreviousMotion"));
     bAllowStep=!FParse::Param(FCommandLine::Get(),TEXT("OpenStance"));
     FString Take;
     if (bRally && bDemo && FParse::Value(FCommandLine::Get(),TEXT("FootworkStudy="),Take))
@@ -106,7 +107,7 @@ void ABaselineGameMode::BeginPlay()
                 const FString Folder=FPaths::ProjectSavedDir()/TEXT("Library");
                 IFileManager::Get().MakeDirectory(*Folder,true);
                 const FString Name=bLibrary ? TEXT("catalog") : TEXT("rally");
-                const FString Path=Folder/(Name+(bAllowStep ? TEXT(".bin") : TEXT("-open.bin")));
+                const FString Path=Folder/(Name+(bPreviousMotion ? TEXT("-previous.bin") : bAllowStep ? TEXT(".bin") : TEXT("-open.bin")));
                 PoseStream.Reset(IFileManager::Get().CreateFileWriter(*Path));
                 if (!PoseStream) UE_LOG(LogTemp,Error,TEXT("Cannot create %s"),*Path);
             }
@@ -251,8 +252,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         const auto Event = PlayStep(Stick);
         if (bLiveMotion)
         {
-            Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber,bAllowStep);
-            Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber,bAllowStep);
+            Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber,bAllowStep,bPreviousMotion);
+            Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber,bAllowStep,bPreviousMotion);
         }
         if (Event!=Tennis::Event::None)
         {
