@@ -45,6 +45,8 @@ Run `./unreal-prototype/launch.command check` for the physics, movement and stre
 
 The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app doesn't include the editor's AnimGenOffline mannequin. The skeleton solver is procedural, not motion capture or Motion Matching.
 
+See the [forehand footwork study](docs/animation.md#compare-the-split-step-forehand-and-recovery) to compare the current rally, procedural footwork and a Blender-authored drive on the same point.
+
 ### Test motion from video
 
 `Saved/Capture/motion.html` compares the current mannequin (A) with the same simulation driven in part by Apple Vision's 3D joint estimates (B). Choose **Side · Unreal only** to inspect depth. The reference stays at the recorded angle. No footage leaves the Mac.

@@ -59,6 +59,11 @@ USkeletalMeshComponent* ABaselineGameMode::CreateAthlete(USkeletalMesh* Mesh,boo
             if (bDemo && bFixedFrames)
             {
                 const auto& State=Far ? Match.Opponent : Game;
+                if (!Far && !StudyFolder.IsEmpty())
+                {
+                    const V Pelvis=Actual[PelvisBone].GetLocation()+State.Player;
+                    UE_LOG(LogTemp,Display,TEXT("StudyPelvis %d %.4f %.4f %.4f"),Evaluations[0],Pelvis.X,Pelvis.Y,Pelvis.Z);
+                }
                 for (int Leg=0;Leg<2;++Leg)
                 {
                     const auto& Calf=Actual[Limbs[Leg].Calf];
@@ -200,11 +205,13 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     }
     if (bHybrid)
     {
-        if (ContinuePose) Center.Z=FMath::Min(Center.Z,Prior.LastPelvisHeight+1.8);
+        const double Rise=(!Far && StudyTrack.Num()) ? 3.5 : 1.8;
+        if (ContinuePose) Center.Z=FMath::Min(Center.Z,Prior.LastPelvisHeight+Rise);
         Prior.LastPelvisHeight=Center.Z;
     }
     Place(Pelvis,Center,Hips);
     const V Spine=P.Chest-P.Hip;
+    const V TorsoBase=!Far && StudyTrack.Num() ? Center : P.Hip;
     const Q Lean=Aim(V::UpVector,Spine);
     const Q Chest=Lean*Turn(P.Turn);
     const int Top=SpineBones[2];
@@ -212,11 +219,11 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     for (int Index : SpineBones)
     {
         const double Alpha=(Rest(Index).Z-Rest(Pelvis).Z)/Back.Z;
-        Place(Index,FMath::Lerp(Center,P.Hip,Alpha)+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Q::Slerp(Hips,Chest,Alpha));
+        Place(Index,FMath::Lerp(Center,TorsoBase,Alpha)+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Q::Slerp(Hips,Chest,Alpha));
     }
     for (int Index : HeadBones)
     {
-        Place(Index,P.Hip+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Turn(P.Look));
+        Place(Index,TorsoBase+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),Turn(P.Look));
     }
     auto Limb=[&](int A,int B,int C,V Start,V Target,V Pole,Q EndRotation,int Arm=-1)
     {
@@ -250,10 +257,10 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
         const V Ankle=P.Ankles[i]+V::UpVector*(Rest(Foot).Z-8);
         const int Calf=L.Calf;
-        const V KneePole=bHybrid ? Hip+Turn(State.Feet[i].Yaw*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
-        Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,Turn(State.Feet[i].Yaw));
+        const V KneePole=bHybrid ? Hip+Turn(P.FootYaw[i]*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
+        Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,FRotator(-P.Heel[i],P.FootYaw[i],0).Quaternion());
         const int Clavicle=L.Clavicle,Upper=L.Upper,Hand=L.Hand;
-        const V Collar=P.Hip+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
+        const V Collar=TorsoBase+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
         const V Fingers=Rest(L.Fingers[1][0])-Rest(Hand);
         const V Across=Rest(L.Fingers[0][0])-Rest(L.Fingers[3][0]);
         const V Reach=(P.Hands[i]-P.Elbows[i]).GetSafeNormal();
@@ -280,7 +287,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             Prior.LastWrist[i]=Wrist;
         }
         const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Grip*2.7));
-        V Shoulder=P.Shoulders[i];
+        V Shoulder=P.Shoulders[i]+(TorsoBase-P.Hip);
         const V Extension=P.Hands[i]-Palm-Shoulder;
         const double ArmLength=V::Dist(Rest(Upper),Rest(L.Lower))+V::Dist(Rest(L.Lower),Rest(Hand));
         // Let the shoulder come forward as the top hand drives through a backhand.
@@ -308,6 +315,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             const V Tip=Rest(L.ThumbTip)-Rest(Thumb);
             Place(Thumb,Base,Q::Slerp(Q::Identity,Aim(Wrist.RotateVector(Tip),P.Hands[i]+P.Axis*2-Base),Grip)*Wrist);
         }
+        if (!StudyFolder.IsEmpty() && !Far && i==1)
+            UE_LOG(LogTemp,Display,TEXT("StudyGrip %d %.4f"),FMath::RoundToInt32(Game.Time*60),V::Dist(End+Palm,P.Hands[i]));
         if (ReviewFrame>=0 && ReviewFrame%60==30)
             UE_LOG(LogTemp,Display,TEXT("Rig palm %d error %.2f cm"),i,V::Dist(End+Palm,P.Hands[i]));
         if (ReviewFrame>=0 && bHybrid && Grip>=.999)

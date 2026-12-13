@@ -54,6 +54,7 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
         Prior.LastAxis=Body.Axis;
     }
     Body.TransferWeight(State);
+    if (!Far && !StudyFolder.IsEmpty()) StudyPose(Body);
     DrawAthlete(Body,Far);
     Prior.Valid=true;
 }

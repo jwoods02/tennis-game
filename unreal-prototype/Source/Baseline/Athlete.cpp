@@ -144,6 +144,7 @@ Pose::Pose(const Practice& G,double Ahead)
         90-Prep*13-MidStance*.24+Flight*.35-Running*7-12*Low-4*(1-G.Balance)-Thrust.Size2D()*.0016)+Breath;
     for (int i=0;i<2;++i)
     {
+        FootYaw[i]=G.Feet[i].Yaw;
         Ankles[i] = G.Feet[i].At+Up*8;
         const V Socket = Hip+Yaw(Hips+90)*(i ? 10 : -10);
         const double Reach = FMath::Square(89.)-V::DistSquared2D(Socket,Ankles[i]);

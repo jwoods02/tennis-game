@@ -27,6 +27,42 @@ On the [two-handed backhand](https://www.tennis.com/news/articles/six-steps-to-t
 
 The rig estimates the palm normal from the wrist and knuckles. Its forehand target is 22.5° from the string normal, not a 22.5° wrist bend. This is an animation approximation, not a measurement of a player's knuckle placement. The audit checks palm roll and distance to the handle for four frames either side of impact and at impact. Pass a second audit log to `check_motion.py` to compare the legs, hip position and torso turn with an earlier build.
 
+## Compare the split step, forehand and recovery
+
+Open `unreal-prototype/Saved/Footwork/index.html` after generating the study. Watch at normal speed from behind, then at quarter speed from court level. Click a take to enlarge it. The arrow keys step through the 60 Hz replay. Compare the first push, the outside knee before impact, and the first step back while the racket finishes.
+
+The study covers frames 285–464 of the fixed Club rally. The near player runs right for a flat forehand, then recovers left. The far player hits at 313 and the near player makes contact between 383 and 384. The player and ball simulation runs normally for every take. Only the near athlete's pose changes.
+
+| Take | Source | What to look for |
+| --- | --- | --- |
+| A | Existing rally pose, including local upper-body tracks when present | How long the player stands still around the far hit |
+| B | [Procedural footwork](../unreal-prototype/Scripts/footwork.py) fitted to the recorded run | Stance targets, toe pivots, compression and a left-foot plant during braking |
+| C | [Blender controls](../unreal-prototype/Scripts/forehand_blender.py) for the feet, pelvis, torso, arms and racket, with Unreal's joint and grip solve | Earlier shoulder turn, outside-leg drive, landing and recovery |
+
+B uses the timing of the two hits and peak speeds in both directions. C uses keyed curves with world-space foot anchors and upper-body offsets relative to the moving player. Both use the game's racket path at impact. They share a higher visual pelvis rise limit and carry leg-reach corrections through the spine. Neither supplies root motion to gameplay. The changes are tested together, so this comparison cannot attribute a preference to one joint or parameter.
+
+### Rebuild on Mac
+
+Use the same local capture tracks for all takes. The original review used all four [technique tracks](../README.md#test-motion-from-video). Run from `unreal-prototype` with Unreal 5.9, Blender 5.3, Python 3.10+ and FFmpeg with libx264. Allow about 1.5 GB for local frames. Each capture refreshes its own output folder.
+
+```sh
+./launch.command footwork A rally
+./launch.command footwork A court
+python3 -B Scripts/footwork.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python Scripts/forehand_blender.py
+for take in B C; do
+  ./launch.command footwork "$take" rally
+  ./launch.command footwork "$take" court
+done
+python3 -B Scripts/check_footwork.py --render
+```
+
+The Blender script saves the animated control objects in `Saved/Footwork/Forehand.blend`. Edit the keys in the script to regenerate C. The mannequin is evaluated in Unreal. The study uses the [native pose path](../unreal-prototype/Source/Baseline/FootworkStudy.cpp) and requires no Motion Matching database.
+
+Run the checker without `--render` for the numerical checks alone. It compares all six event logs byte for byte, player and ball samples every frame, and the racket centre and orientation on frames 382–385. It checks the hand against the grip and verifies the leg motion on the evaluated skeleton. In these takes the original `RallyLeg` progress field still describes the simulation. The checker uses the evaluated ankle position to test the left plant on frames 418–425.
+
+For the first comparison the pelvis rose about 12 cm in A, 24 cm in B and 30 cm in C between frames 375 and 390. Those are measurements of this mannequin. Judge whether the extra lift suits the ball. Both alternatives rely on advance knowledge of this one replay. A live test needs several arrival speeds and a way to redirect on new input before deciding how to select motion during play.
+
 ## Browser reference
 
 [view.ts](../web-prototype/view.ts) poses two procedural players with fixed-length limbs, stance changes and separate racket paths for groundstrokes, volleys and overheads. The game determines contact. The pose tries to meet it. Sliding feet, changes of direction and awkward reaches are still visible.

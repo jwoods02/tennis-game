@@ -17,6 +17,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
+#include "Misc/FileHelper.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Baseline, "Baseline");
 
@@ -48,6 +49,19 @@ void ABaselineGameMode::BeginPlay()
     if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
+    FString Take;
+    if (bRally && bDemo && FParse::Value(FCommandLine::Get(),TEXT("FootworkStudy="),Take))
+    {
+        bCourtLevel=FParse::Param(FCommandLine::Get(),TEXT("CourtLevel"));
+        const FString Root=FPaths::ProjectSavedDir()/TEXT("Footwork");
+        StudyFolder=Root/(Take+(bCourtLevel ? TEXT("-court") : TEXT("-rally")));
+        if (Take!=TEXT("A") && (!FFileHelper::LoadFileToStringArray(StudyTrack,*(Root/(Take+TEXT(".csv")))) || StudyTrack.Num()!=180))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Missing or incomplete footwork track %s"),*Take);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
     if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bFixedFrames=(bCheck || bDemo) && !FParse::Param(FCommandLine::Get(),TEXT("RealTime"));
     if (ReviewFrame<0)
@@ -229,7 +243,15 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     {
         DrawRallyPlayer(false);
         DrawRallyPlayer(true);
-        if (bDemo)
+        if (!StudyFolder.IsEmpty())
+        {
+            const int Frame=FMath::RoundToInt32(Game.Time*60);
+            if (Frame>=285 && Frame<465)
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(StudyFolder/
+                    FString::Printf(TEXT("%03d.png"),Frame)),true,false);
+            if (Frame==466) FPlatformMisc::RequestExit(false);
+        }
+        else if (bDemo)
         {
             constexpr double Times[]={.65,1.35,2.15,3.4,5.3,7.5,10.,13.,16.};
             float From=1.43f,To=1.83f;
@@ -264,7 +286,13 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         PoseMs.Add((AfterPose-AfterSim)*1000);
         FrameMs.Add(DeltaSeconds*1000);
     }
-    if (CourtCamera)
+    if (CourtCamera && bCourtLevel)
+    {
+        const FVector Eye(-900,620,134);
+        CourtCamera->SetActorLocationAndRotation(Eye,(FVector(-1220,80,90)-Eye).Rotation());
+        CourtCamera->GetCameraComponent()->SetFieldOfView(58);
+    }
+    else if (CourtCamera)
     {
         // A critically damped follow keeps a hard first step from shaking the whole court.
         const double Target=(Game.Player.Y+Game.Velocity.Y*Accumulator)*.38;
@@ -444,7 +472,7 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
         Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
         DrawBall(Shown);
     }
-    if (Review) return;
+    if (Review || Mode.IsFootworkStudy()) return;
     auto Caption=[&](const FString& Text,FLinearColor Color,float Left,float Top,float Size,bool Center=false)
     {
         auto Font=GEngine->GetMediumFont()->GetLegacySlateFontInfo();
