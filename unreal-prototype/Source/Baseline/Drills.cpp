@@ -1,0 +1,96 @@
+#include "BaselineGameMode.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+
+namespace
+{
+using Tennis::Stroke;
+constexpr int DrillFrames=192;
+
+// Times are seconds before the planned release. Stick values are sideways, from -1 to 1.
+struct Drill
+{
+    const TCHAR* Name;
+    Tennis::FeedShot Ball;
+    Stroke Shot;
+    int React;
+    double Preparation, Aim, ReleaseAt=0;
+    int Redirect=0;
+    double InitialStick=0;
+    bool Still=false;
+};
+
+constexpr Tennis::FeedShot From(double Depth,double Height,double Pace,double Spin,double Width)
+{
+    return {Depth,Width*(1120+Depth)/2320,Height,Pace,Spin};
+}
+
+// Append new drills. Inserting one renumbers the rest in saved results.
+constexpr Drill Drills[]={
+    {TEXT("Low skid out wide"),      From(735,136,2310,-140, 376),Stroke::Topspin,  8,.41,-.94},
+    {TEXT("High kicking backhand"),  From(676,184,1810, 204,-235),Stroke::Topspin, 11,.49, .72},
+    {TEXT("Flat down the line"),     From(823,108,2375,  33, 217),Stroke::Flat,    10,.76, .93},
+    {TEXT("Flat crosscourt"),        From(874,139,2420,  73,-195),Stroke::Flat,     7,.74, .97},
+    {TEXT("Retreating slice"),       From(1049,150,3060,104,-183),Stroke::Slice,   36,.17, .54},
+    {TEXT("Lift a low backhand"),    From(676,119,2140,-148,-329),Stroke::Loop,    17,.36, .84},
+    {TEXT("Reverse a sprint"),       From(828,154,1990,  55, 318),Stroke::Topspin,  7,.28,-.63,0,21,-1},
+    {TEXT("Late change of wing"),    From(790,143,1860,  78,  83),Stroke::Topspin, 44,.27,-.21,0,64, 1},
+    {TEXT("Short preparation"),      From(946,131,2870,  82,-215),Stroke::Flat,    26,.12, .38},
+    {TEXT("High ball on the run"),   From(641,192,1780, 211, 432),Stroke::Topspin, 62,.31,-.85},
+    {TEXT("Full charge high loop"),  From(757,159,2010, 128, 203),Stroke::Loop,     7,.81, .24},
+    {TEXT("Inside the baseline"),    From(544,127,1890,-109,-157),Stroke::Slice,    9,.34,-.81},
+    {TEXT("Early rescue"),           From(865,162,2350,  86, 345),Stroke::Topspin,  8,.54,-.47,.15},
+    {TEXT("Late block"),             From(921,142,2570,  61,-291),Stroke::Topspin, 19,.22,-.34,-.11},
+    {TEXT("Released too early"),     From(797,142,1800,  35, 223),Stroke::Flat,    12,.62,-.76,.23},
+    {TEXT("Outside reach"),          From(825,140,1760,  43,-474),Stroke::Topspin, 79,.46, .67},
+    {TEXT("Straight at the body"),   From(850,125,2400,  90,   0),Stroke::Topspin, 12,.60, .40,0,0,0,true},
+    {TEXT("High loop to let drop"),  From(973,110,1950, 252,  99),Stroke::Topspin, 12,.60, .30},
+    {TEXT("Short ball to attack"),   From(420,120,1500,  40,  99),Stroke::Flat,    10,.60, .90},
+    {TEXT("Left to reach the fence"),From(850,125,2800, 188, 250),Stroke::Topspin,DrillFrames,0,0}
+};
+constexpr int Count=UE_ARRAY_COUNT(Drills);
+}
+
+const TCHAR* ABaselineGameMode::DrillName() const { return Drills[FMath::Min(DrillFrame/DrillFrames,Count-1)].Name; }
+
+FVector ABaselineGameMode::DrillInput()
+{
+    using namespace Tennis;
+    const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
+    const Drill& D=Drills[Take];
+    if (!Frame)
+    {
+        Match=Rally{};
+        Match.Played=Take;
+        Game.Settings.Values[int(Setting::Return)]=int(D.Shot);
+        Match.Start(Game);
+        Game.Receive(D.Ball);
+        History[0]=History[1]=FStrokeHistory{};
+        UE_LOG(LogTemp,Display,TEXT("Challenge %d %s"),Take,D.Name);
+    }
+    if (Game.State==Phase::Outgoing)
+        return ((FVector(-1250,0,0)-Game.Player)/75).GetClampedToMaxSize(1.);
+    if (Game.State!=Phase::Incoming || Frame<D.React || Match.Hits || !Game.MissReason.IsEmpty()) return {};
+    if (Frame<D.Redirect) return {0,D.InitialStick,0};
+    if (Game.ReleaseIn<D.Preparation && !Game.Holding && !Game.Committed) Game.Press();
+    if (Game.Holding && Game.ReleaseIn<=D.ReleaseAt) Game.Release();
+    if (Game.Holding || Game.Committed) return {0,D.Aim,0};
+    return D.Still ? FVector::ZeroVector : ((Game.Setup-Game.Player)/72).GetClampedToMaxSize(1.);
+}
+
+void ABaselineGameMode::AdvanceDrill()
+{
+    if (CourtCamera && bCourtLevel)
+    {
+        const double Side=Drills[DrillFrame/DrillFrames].Ball.Width<0 ? -1 : 1;
+        const FVector Focus(-1225,Side*145,103), Offset(400,Side*330,40);
+        CourtCamera->SetActorLocationAndRotation(Focus+Offset,(-Offset).Rotation());
+        CourtCamera->GetCameraComponent()->SetFieldOfView(56);
+    }
+    else FollowPlayer(1./60);
+    if (bFilm) Film(DrillFrame+1);
+    if (++DrillFrame<Count*DrillFrames) return;
+    PoseStream.Reset();
+    UE_LOG(LogTemp,Display,TEXT("Drives complete: %d frames"),DrillFrame);
+    FPlatformMisc::RequestExit(false);
+}

@@ -27,7 +27,7 @@ struct Socket
         Finger=R.RotateVector(V(FMath::Sin(Slope),0,FMath::Cos(Slope)));
         Curl=R.RotateVector(V::RightVector*Sign);
         Across=(Curl^Finger)*Sign;
-        const double Fit=Arm ? P.GripFit : P.Capture*P.SupportGrip;
+        const double Fit=Arm ? 1. : P.Capture*P.SupportGrip;
         Palm=Finger*10.48+Curl*(2.7+Fit*.1)-V::ForwardVector*(Fit*.65+(Arm ? 0. : 9.5));
     }
 
@@ -69,9 +69,7 @@ struct Swing
         {
             UpperLeg[i]=P.Hip+V(.526,i ? 9.006 : -9.006,-1.451).RotateAngleAxis(P.Hips,V::UpVector);
             Ankle[i]=P.Ankles[i]+V::UpVector*5.4657;
-            const V Pole=Drive.Athletic ? P.Knees[i] :
-                UpperLeg[i]+FRotator(0,P.FootYaw[i]*.68+P.Hips*.32,0).Vector()*45;
-            Knee[i]=BendPoint(UpperLeg[i],Ankle[i],Pole,42.5724,40.1962).Key;
+            Knee[i]=BendPoint(UpperLeg[i],Ankle[i],P.Knees[i],42.5724,40.1962).Key;
         }
     }
 

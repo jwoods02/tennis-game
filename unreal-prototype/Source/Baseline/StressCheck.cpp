@@ -96,7 +96,7 @@ bool CheckShots()
     for (int Pace=0;Pace<3;++Pace)
     {
         Practice G;
-        G.Rallying=G.Assist=G.ModelStroke=true;
+        G.Assist=true;
         G.State=Phase::Incoming;
         G.B=Ball::Launch({1120,0,125},{-760,99,0},FeedSpeed[Pace],FeedSpin[Rotation],{});
         G.Predict();
@@ -161,7 +161,6 @@ double Gaussian(FRandomStream& Random)
 bool CheckManualRally(int Level)
 {
     Rally Match;
-    Match.Mixed=Match.CourtPace=true;
     Match.Level=Level;
     Practice G;
     FRandomStream Random(80);

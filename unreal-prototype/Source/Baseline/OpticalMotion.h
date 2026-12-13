@@ -39,7 +39,6 @@ struct StrokeLibrary
 struct OpticalMotion
 {
     const StrokeCapture* Clip=nullptr;
-    bool Raw=false;
     double SourceFrame=0, Influence=0;
     int Point=-1;
     TOptional<Pose> Current;

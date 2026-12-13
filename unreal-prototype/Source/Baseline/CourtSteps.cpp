@@ -52,7 +52,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
     const double Speed=Travel.Size2D(), Run=Ramp(150,520,Speed);
     const V ChangeOfPace=((Travel-LastTravel)/Step).GetClampedToMaxSize(2350.);
     LastTravel=Travel;
-    const V Intent=D.Footage ? FMath::Lerp(G.Effort,ChangeOfPace,.73) : G.Effort;
+    const V Intent=FMath::Lerp(G.Effort,ChangeOfPace,.73);
     const bool Trouble=FMath::Max3(D.Stretch,D.Jam,D.Defend)>.25;
     const bool Arriving=D.ReadContact && T>=-28 && T<17;
     const bool Brace=Trouble && Arriving;
@@ -69,19 +69,14 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         Yaw=D.Hips;
         Legs[0].KneeYaw=-12;
         Legs[1].KneeYaw=12;
-        LastRead=Read;
         Ready=true;
     }
     if (T < -29 || T>=38) Braced=Gathered=Released=false;
     const bool Both=Shoes[0].Progress>=1 && Shoes[1].Progress>=1;
-    const bool RunningSplit=D.Footage && Speed<175;
-    const bool PreSplit=(D.Footage ? Read>=-11 && Read < -2.5 && Speed<158 :
-        Read>=-8 && Read < -3 && Speed<95) && Both;
-    const bool Window=D.Footage ? Read>=-2.5 && Read<=4.25 && RunningSplit :
-        LastRead < -3 && Read>=-3 && Read<1 && Speed<95;
+    const bool PreSplit=Read>=-11 && Read < -2.5 && Speed<158 && Both;
+    const bool Window=Read>=-2.5 && Read<=4.25 && Speed<175;
     if (Window && SplitTime>.4 && Both)
         SplitTime=0;
-    LastRead=Read;
     const bool Hopping=SplitTime<.125;
     D.Split=Hopping ? FMath::Sin(PI*SplitTime/.125) : 0.;
 
@@ -103,7 +98,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         L.Placed=L.Previous=S.Floor;
         L.Path=S.Floor;
         L.Along=0;
-        if (D.Footage && !Hopping)
+        if (!Hopping)
         {
             const V EndSpeed=(Travel+(Intent*Seconds).GetClampedToMaxSize(215.)).GetClampedToMaxSize2D(G.RunCap);
             const V Arrival=G.Player+(Travel+EndSpeed)*(.5*Seconds);
@@ -129,7 +124,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                     S.Duration=FMath::Min(S.Duration,.17+.031*Run);
             }
         }
-        if (D.Footage) S.Duration=Step*FMath::RoundToInt(S.Duration/Step);
+        S.Duration=Step*FMath::RoundToInt(S.Duration/Step);
         Legs[i].Tracking=Tracking;
         Legs[i].Avoidance=V::ZeroVector;
         Legs[i].ToeOff=S.Heel;
@@ -152,16 +147,12 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
     const double Unfold=Accelerate*(.35+.65*LongRun);
     const double Load=Ramp(-41,-14,T)*(1.-Ramp(14,31,T));
     const double Face=FMath::Clamp(D.Heading,-58.,58.);
-    const double Heading=D.Footage ? FMath::Lerp(Face*.42+TravelSide*Unfold*11.,TravelSide*66.,FacingRun) : Face;
-    const double Classic=Ramp(300,515,FMath::Min(Speed,D.Speed+22))*(1-Ramp(190,330,-Travel.X));
-    const double Sprint=D.Footage ? FacingRun*(1.-Ramp(190,330,-Travel.X)) : Classic;
+    const double Heading=FMath::Lerp(Face*.42+TravelSide*Unfold*11.,TravelSide*66.,FacingRun);
+    const double Sprint=FacingRun*(1.-Ramp(190,330,-Travel.X));
     const double LaneYaw=FMath::Lerp(.65*Heading,FMath::Clamp(Travel.Y*.22,-88.,88.),Sprint);
-    if (D.Footage)
-    {
-        const double Early=FMath::Lerp(Heading,ChaseTurn*72.,FacingRun);
-        D.Hips=FMath::Lerp(D.Hips,Early,(1.-Load)*.83);
-        D.Turn=FMath::Lerp(D.Turn,Early*.59,(1.-Load)*.73);
-    }
+    const double Early=FMath::Lerp(Heading,ChaseTurn*72.,FacingRun);
+    D.Hips=FMath::Lerp(D.Hips,Early,(1.-Load)*.83);
+    D.Turn=FMath::Lerp(D.Turn,Early*.59,(1.-Load)*.73);
     const V Base=Stride ? D.Plant : D.Landing;
     auto Walk=[&](int i,double Remaining)
     {
@@ -170,25 +161,22 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         const double Lead=Remaining+FMath::Lerp(.008+.047*Leading,.055,Sprint);
         V Prediction=Travel*Lead+(Intent*(.33*Lead*Lead)).GetClampedToMaxSize(14.);
         double Lane=LaneYaw;
-        if (D.Footage)
+        const double After=DistanceAhead-TravelSide*Prediction.Y;
+        const double Check=HasTarget ? 1.-Ramp(0,112,After) : Ramp(700,1500,-TravelSide*G.Effort.Y);
+        const double Set=ToBall ? Ramp(-45,-26,T+Remaining*60.) : 0.;
+        const double TowardNet=Check*(1.-Set*.72);
+        Lane=FMath::Lerp(LaneYaw,Heading*.32,TowardNet);
+        if (HasTarget && DistanceAhead>=0)
         {
-            const double After=DistanceAhead-TravelSide*Prediction.Y;
-            const double Check=HasTarget ? 1.-Ramp(0,112,After) : Ramp(700,1500,-TravelSide*G.Effort.Y);
-            const double Set=ToBall ? Ramp(-45,-26,T+Remaining*60.) : 0.;
-            const double TowardNet=Check*(1.-Set*.72);
-            Lane=FMath::Lerp(LaneYaw,Heading*.32,TowardNet);
-            if (HasTarget && DistanceAhead>=0)
-            {
-                const double Over=FMath::Max(0.,TravelSide*Prediction.Y-DistanceAhead);
-                Prediction.Y-=TravelSide*Over*Check;
-            }
+            const double Over=FMath::Max(0.,TravelSide*Prediction.Y-DistanceAhead);
+            Prediction.Y-=TravelSide*Over*Check;
         }
         const double Width=FMath::Lerp(30.,19.,Sprint);
         const double Facing=Lane;
         const V Stance=V(0,Sign*Width,0).RotateAngleAxis(Facing,V::UpVector);
         const V Offset=Pelvis-G.Player;
         V Target=G.Player+Prediction+Stance+V(Offset.X,Offset.Y,0)*.45;
-        const double Open=D.Footage ? 17*Unfold*Leading*(1.-Sprint) : 0.;
+        const double Open=17*Unfold*Leading*(1.-Sprint);
         const double TravelYaw=FMath::Lerp(Heading,Facing,.52+.32*Run)+Sign*(14-8*Run+Open);
         if (Arriving && !Brace && T<0 && Speed<510)
         {
@@ -241,7 +229,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         for (int i=0;i<2;++i)
         {
             const double Sign=i ? 1. : -1.;
-            const double Width=D.Footage ? 35. : 31.;
+            const double Width=35.;
             Raise(i,{G.Player+Travel*.125+V(0,Sign*Width,0),Sign*14},.125,3.5);
         }
         Velocity.Z=981*.125*.5;
@@ -301,7 +289,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         }
         else if (!Prepare && !Hold && !(Brace && (T>=-18 || Braced)))
         {
-            const double Duration=D.Footage ? .202+.08*Run : .15-.022*Run+.04*Sprint;
+            const double Duration=.202+.08*Run;
             int Next=1;
             if (Both)
             {
@@ -309,7 +297,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                 const double B=V::Dist2D(Walk(1,Duration).Position,Shoes[1].Floor);
                 Next=int(B>A);
                 const V Launch=Travel+Intent*.08;
-                const bool Open=D.Footage && Speed<183 && FMath::Abs(Launch.Y)>58 &&
+                const bool Open=Speed<183 && FMath::Abs(Launch.Y)>58 &&
                     FMath::Abs(Launch.Y)>FMath::Abs(Launch.X)*.54 && (Travel|Intent)>0.;
                 if (Open && FMath::Sign(Launch.Y)*(Shoes[Launch.Y>0].Floor.Y-Pelvis.Y)<43.)
                     Next=int(Launch.Y>0);
@@ -319,7 +307,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                     Next=int(Travel.Y>0);
                 if (T>=16 && T<24 && Wing*Travel.Y < 20 && Wing*(Shoes[Inside].Floor.Y-Pelvis.Y)>-24) Next=Inside;
                 const double Distance=Next ? B : A;
-                if (Distance>(D.Footage ? 21 : 18) && Legs[Next].TimeDown>.05)
+                if (Distance>21 && Legs[Next].TimeDown>.05)
                     Raise(Next,Walk(Next,Duration),Duration,3.5+6.5*Run,true);
             }
         }
@@ -328,11 +316,11 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             const V Delta=Pelvis-Shoes[i].Floor;
             const double Rear=Delta|Velocity.GetSafeNormal2D();
             const double Backpedal=Ramp(145,265,-Velocity.X);
-            const double Support=(D.Footage ? .071-.025*Run : .03)-.014*FMath::Max(Backpedal,Ramp(35,47,Rear));
+            const double Support=.071-.025*Run-.014*FMath::Max(Backpedal,Ramp(35,47,Rear));
             const auto& SwingLeg=Shoes[1-i];
             const bool Passing=(T < -28 || T>=20) && FMath::Abs(Travel.Y)>285 && i==int(Travel.Y>0) &&
                 SwingLeg.Progress>=.60 && SwingLeg.Progress<1 && Legs[1-i].Tracking && ((SwingLeg.Goal-Pelvis)|Travel)<0;
-            if (Shoes[i].Progress<1 || (Legs[i].TimeDown<Support && (!D.Footage || Rear<33.)) || Rear<(Passing ? -2 : 8) || Velocity.Size2D()<65) continue;
+            if (Shoes[i].Progress<1 || (Legs[i].TimeDown<Support && Rear<33.) || Rear<(Passing ? -2 : 8) || Velocity.Size2D()<65) continue;
             if (Brace && !Braced && i==Outside && T>=-18 && T < -16) continue;
             if (Brace && Braced && i==Outside && T<15 && Rear<(T>=11 && Carry ? 16 : 31)) continue;
             const V Socket=V(0,i ? 9 : -9,0).RotateAngleAxis(Yaw,V::UpVector);
@@ -340,7 +328,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             const bool RunThrough=T>=11 && T<28 && i==Outside && Wing*Travel.Y>155;
             if (!Passing && (Reach<(RunThrough ? 22 : 46) || (Reach<51 && SwingLeg.Progress<.5))) continue;
             if (Arriving && T>=0 && T<11 && Shoes[1-i].Progress<1 && Reach<64) continue;
-            const bool Urgent=D.Footage && (!Arriving || T < -9) && Reach>47 && Rear>29;
+            const bool Urgent=(!Arriving || T < -9) && Reach>47 && Rear>29;
             if (Shoes[1-i].Progress<(Urgent ? .12 : (!Arriving || T < -8) && Reach>49 ? .16-.06*Backpedal : .45)) continue;
             if (Brace && i==Outside && Braced && !Released)
             {
@@ -356,7 +344,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             }
             else
             {
-                const double Duration=D.Footage ? .201+.08*Run : .145+.023*Run;
+                const double Duration=.201+.08*Run;
                 Raise(i,Walk(i,Duration),Duration,4+7*Run,true);
             }
         }
@@ -387,7 +375,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             const double Weight=L.Motion ? Freedom*Scale : 0.;
             const double Gate=Ramp(0,.29,U)*(1-Ramp(.71,1,U));
             const double Phase=FMath::Lerp(Blend,double(L.Now.Progress),Weight*Gate*.48);
-            if (D.Footage && L.Tracking)
+            if (L.Tracking)
             {
                 const double Fraction=FMath::Clamp((Phase-L.Along)/FMath::Max(1.e-8,1.-L.Along),0.,1.);
                 L.Path=FMath::Lerp(L.Path,S.Goal,Fraction);
@@ -419,8 +407,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             L.TimeDown+=Step;
             const V Lever=G.Player-S.Floor;
             const double Trailing=Lever|Travel.GetSafeNormal2D();
-            Roll=D.Footage ? Ramp(1,45,Trailing)*Ramp(50,245,Speed)*40 :
-                Ramp(16,47,Trailing)*Ramp(55,240,Speed)*27;
+            Roll=Ramp(1,45,Trailing)*Ramp(50,245,Speed)*40;
             if (Arriving && !Released && OutsideLeg && !Brace)
                 Roll=FMath::Max(Roll,(Stride ? 34. : 23.)*Ramp(-8,1,T));
             if (T>12 && T<32 && OutsideLeg && !D.StepThrough && Wing*Travel.Y<=0)
@@ -444,86 +431,18 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                 S.Yaw=NewYaw;
             }
         }
-        const double Rate=D.Footage ? 476. : 420.;
-        S.Heel+=FMath::Clamp(Roll-S.Heel,-Rate*Step,Rate*Step);
+        S.Heel+=FMath::Clamp(Roll-S.Heel,-476.*Step,476.*Step);
     }
 
     const double GaitYaw=FMath::Lerp(Yaw,LaneYaw,Run*.88);
-    const V Across=Forward(GaitYaw+90);
     auto AtTouchdown=[&](int i)
     {
         const auto& S=Shoes[i];
         return Moving[i] ? FMath::Lerp(S.Floor,S.Goal,Ramp(.76,.97,S.Progress)) : S.Floor;
     };
-    const V Separation=AtTouchdown(1)-AtTouchdown(0);
-    const double Width=Separation|Across;
-    const double CrossoverRoom=Ramp(285,490,FMath::Abs(Travel.Y))*(1-Ramp(-52,-33,T)*(1-Ramp(12,27,T)));
-    const double Gap=1-Ramp(19+5*CrossoverRoom,61+20*CrossoverRoom,FMath::Abs(Separation|Forward(GaitYaw)));
-    const double Clearance=FMath::Clamp(24-Width,0.,42.)*Gap;
-    if (!Hopping && !D.Footage)
-    {
-        double Freedom[2];
-        for (int i=0;i<2;++i)
-            Freedom[i]=Moving[i] ? Ramp(0,Legs[i].Tracking ? .35 : .52,Shoes[i].Progress) : 0.;
-        const double Total=FMath::Max(1.,Freedom[0]+Freedom[1]);
-        for (int i=0;i<2;++i)
-        {
-            if (!Moving[i]) continue;
-            auto& S=Shoes[i];
-            auto& L=Legs[i];
-            if (S.Progress<.925)
-            {
-                const V Previous=L.Avoidance;
-                L.Avoidance=Across*((i ? 1 : -1)*Clearance*Freedom[i]/Total);
-                if (S.Progress>.5 && (L.Tracking || Brace))
-                {
-                    const V Offset=S.Goal+L.Avoidance-Pelvis-Velocity*((1-S.Progress)*S.Duration);
-                    const V Radius(Offset.X,Offset.Y,0);
-                    const V Lead=V(Velocity.X,Velocity.Y,0)*.041;
-                    const V Land=L.Tracking ? (Lead+(Radius-Lead).GetClampedToMaxSize(34.)).GetClampedToMaxSize(42.)
-                        : Radius.GetClampedToMaxSize(54.);
-                    L.Avoidance+=(Land-Radius)*Ramp(.5,.85,S.Progress);
-                }
-                if (L.Tracking && !Moving[1-i])
-                {
-                    const V GapToPlant=S.Floor+L.Avoidance-Shoes[1-i].Floor;
-                    const double Lane=FMath::Lerp(GaitYaw,FMath::Clamp(Travel.Y*.26,-89.,89.),Sprint*Sprint);
-                    const V Side=Forward(Lane+90)*(i ? 1. : -1.);
-                    const double Distance=GapToPlant.Size2D();
-                    const double Crossover=Sprint*(1-Ramp(225,390,FMath::Abs(Travel.X)));
-                    const double Retreat=Ramp(85,170,-Travel.X);
-                    const double Shift=FMath::Max(0.,24+(7+3*Retreat)*Crossover-(GapToPlant|Side));
-                    L.Avoidance+=Side*(Shift*(1-Ramp(22,54,Distance))*Freedom[i]);
-                }
-                const double Limit=L.Tracking ? 1.8+.5*Ramp(300,460,Speed) : 2.;
-                L.Avoidance=Previous+((L.Avoidance-Previous)*.45).GetClampedToMaxSize(Limit);
-            }
-            S.Floor+=L.Avoidance;
-            const V Socket=Pelvis+Velocity*Step+SocketOffset(i,Yaw);
-            const V Delta=Ankle(S)-Socket;
-            const V Span(Delta.X,Delta.Y,0);
-            const double Tuck=Ramp(0,D.Footage ? .027 : .08,S.Progress);
-            const double Reach=FMath::Min(55.,FMath::Sqrt(FMath::Max(400.,FMath::Square(80.)-FMath::Square(Delta.Z))));
-            S.Floor+=(Span.GetClampedToMaxSize(Reach)-Span)*Tuck;
-        }
-    }
-
+    const double Width=(AtTouchdown(1)-AtTouchdown(0))|Forward(GaitYaw+90);
     const bool Flying=Shoes[0].Progress<1 && Shoes[1].Progress<1;
-    if (D.Footage) PlaceFeet(D,Moving,Hopping);
-    else if (Flying && !Hopping)
-    {
-        const double Angle=.5*(Shoes[0].Yaw+Shoes[1].Yaw);
-        const V Side=Forward(90+Angle);
-        const V Spacing=Ankle(Shoes[1])-Ankle(Shoes[0]);
-        const double GapAlong=FMath::Abs(Spacing|Forward(Angle));
-        const double GapAcross=Spacing|Side;
-        const double Margin=FMath::Clamp(19-GapAcross,0.,12.)*(1-Ramp(15,34,GapAlong))*Ramp(-12,0,GapAcross);
-        const double Left=Ramp(0,.155,FMath::Min(Shoes[0].Progress,1-Shoes[0].Progress));
-        const double Right=Ramp(0,.155,FMath::Min(Shoes[1].Progress,1-Shoes[1].Progress));
-        const V Give=Side*(Margin/FMath::Max(1.,Left+Right));
-        Shoes[0].Floor-=Give*Left;
-        Shoes[1].Floor+=Give*Right;
-    }
+    PlaceFeet(D,Moving,Hopping);
     const double GroundTime=FMath::Max(Legs[0].TimeDown,Legs[1].TimeDown);
     const double Absorb=Pulse(0,.061,.153,GroundTime);
     const double Landing=Pulse(.12,.193,.34,SplitTime);
@@ -533,54 +452,51 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
     V Target=D.Center;
     const double ReadyHeight=1-Ramp(-41,-16,T)*(1-Ramp(21,43,T));
     Target.Z+=5*ReadyHeight+Run*(3+5*Coil)+4*Impact-3*Run*Absorb-6*Landing;
-    if (D.Footage)
+    double Total=0, Height=0, Pitch=0, Roll=0, Angle=0, HipTurn=0;
+    for (int i=0;i<2;++i)
     {
-        double Total=0, Height=0, Pitch=0, Roll=0, Angle=0, HipTurn=0;
-        for (int i=0;i<2;++i)
-        {
-            const auto& L=Legs[i];
-            if (!L.Motion || !L.Tracking) continue;
-            const double W=Ramp(0,.23,Shoes[i].Progress)*(1.-Ramp(.8,1.,Shoes[i].Progress));
-            Total+=W;
-            Height+=W*L.Now.Height;
-            Pitch+=W*L.Now.LeanX;
-            Roll+=W*L.Now.LeanY;
-            Angle+=W*L.Now.Turn;
-            HipTurn+=W*L.Now.Hips;
-        }
-        const double Normalize=1./FMath::Max(1.,Total);
-        const double Motion=FMath::Min(1.,Total);
-        const double Bearing=Ramp(65,420,Speed);
-        const double Body=1.-Ramp(-38,-16,T)*(1.-Ramp(13,33,T));
-        const double Spring=Ramp(61,260,Speed)*Body;
-        const double Counter=(Ankle(Shoes[1])-Ankle(Shoes[0]))|Travel.GetSafeNormal2D();
-        const double Rhythm=FMath::Clamp(Counter/85.,-1.,1.)*Bearing;
-        const double HeightAim=88.+FMath::Clamp(Height*Normalize-88.*Motion,-5.,6.)*.78;
-        Target.Z=FMath::Lerp(FMath::Min(91.,Target.Z),HeightAim-8.2*Absorb+2.3*Motion,Spring*.85);
-        const double Bias=FMath::Clamp(HipTurn*Normalize-Yaw*Motion,-18.,18.);
-        D.Hips+=Bias*Spring*.5;
-        const V Ahead=G.Effort.GetClampedToMaxSize(1850.)*.0033;
-        const double Side=FMath::Clamp(Roll*Normalize,-15.,15.);
-        const V Tilt=V(FMath::Clamp(Pitch*Normalize-16*Motion,-8.,5.)*.64,
-            .5*Side+FMath::Clamp(Travel.Y*.011,-5.,5.),0)+Ahead;
-        const double Recovery=FMath::Clamp(Angle*Normalize-D.Turn*Motion,-24.,24.);
-        const double Aim=Recovery*.42+Rhythm*6;
-        const V Float=V(-3.1*Bearing,2.8*Rhythm,-Velocity.Z*.028-1.9*Bearing);
-        Lean+=(Tilt-Lean)*(Step*18);
-        Trunk+=(Aim-Trunk)*(Step*23);
-        Shoulder+=(D.Heading*.41+Aim*.7-Shoulder)*(Step*15);
-        Swing+=(Float-Swing)*(Step*18);
-        Toward+=(Bearing-Toward)*(Step*18);
-        Between=G.State==Phase::Result ? Pulse(.02,.46,1.57,G.ResultTime) : 0.;
-        Between*=FMath::Min(1.,Ramp(.0,.45,G.ResultTime)*1.8);
-        Reset=FMath::Sin(G.Time*5.1)*.82*(1.-Ramp(20.,178.,Speed));
-        Target.Y+=Between*5+Reset;
-        Target.Z+=Between*4.8;
-        Lean.Z=0;
-        Swing.X+=Step*(-Reset-4.*Between);
-        Swing.Z+=Step*(-Reset*6.-111.*Between);
+        const auto& L=Legs[i];
+        if (!L.Motion || !L.Tracking) continue;
+        const double W=Ramp(0,.23,Shoes[i].Progress)*(1.-Ramp(.8,1.,Shoes[i].Progress));
+        Total+=W;
+        Height+=W*L.Now.Height;
+        Pitch+=W*L.Now.LeanX;
+        Roll+=W*L.Now.LeanY;
+        Angle+=W*L.Now.Turn;
+        HipTurn+=W*L.Now.Hips;
     }
-    if (PreSplit) Target.Z-=D.Footage ? 3*Pulse(-11,-8,-5,Read)-4*Ramp(-7,-2.5,Read) : 4*Pulse(-8,-6,-3,Read);
+    const double Normalize=1./FMath::Max(1.,Total);
+    const double Motion=FMath::Min(1.,Total);
+    const double Bearing=Ramp(65,420,Speed);
+    const double Body=1.-Ramp(-38,-16,T)*(1.-Ramp(13,33,T));
+    const double Spring=Ramp(61,260,Speed)*Body;
+    const double Counter=(Ankle(Shoes[1])-Ankle(Shoes[0]))|Travel.GetSafeNormal2D();
+    const double Rhythm=FMath::Clamp(Counter/85.,-1.,1.)*Bearing;
+    const double HeightAim=88.+FMath::Clamp(Height*Normalize-88.*Motion,-5.,6.)*.78;
+    Target.Z=FMath::Lerp(FMath::Min(91.,Target.Z),HeightAim-8.2*Absorb+2.3*Motion,Spring*.85);
+    const double Bias=FMath::Clamp(HipTurn*Normalize-Yaw*Motion,-18.,18.);
+    D.Hips+=Bias*Spring*.5;
+    const V Thrust=G.Effort.GetClampedToMaxSize(1850.)*.0033;
+    const double Side=FMath::Clamp(Roll*Normalize,-15.,15.);
+    const V Tilt=V(FMath::Clamp(Pitch*Normalize-16*Motion,-8.,5.)*.64,
+        .5*Side+FMath::Clamp(Travel.Y*.011,-5.,5.),0)+Thrust;
+    const double Recovery=FMath::Clamp(Angle*Normalize-D.Turn*Motion,-24.,24.);
+    const double Twist=Recovery*.42+Rhythm*6;
+    const V Float=V(-3.1*Bearing,2.8*Rhythm,-Velocity.Z*.028-1.9*Bearing);
+    Lean+=(Tilt-Lean)*(Step*18);
+    Trunk+=(Twist-Trunk)*(Step*23);
+    Shoulder+=(D.Heading*.41+Twist*.7-Shoulder)*(Step*15);
+    Swing+=(Float-Swing)*(Step*18);
+    Toward+=(Bearing-Toward)*(Step*18);
+    Between=G.State==Phase::Result ? Pulse(.02,.46,1.57,G.ResultTime) : 0.;
+    Between*=FMath::Min(1.,Ramp(.0,.45,G.ResultTime)*1.8);
+    Reset=FMath::Sin(G.Time*5.1)*.82*(1.-Ramp(20.,178.,Speed));
+    Target.Y+=Between*5+Reset;
+    Target.Z+=Between*4.8;
+    Lean.Z=0;
+    Swing.X+=Step*(-Reset-4.*Between);
+    Swing.Z+=Step*(-Reset*6.-111.*Between);
+    if (PreSplit) Target.Z-=3*Pulse(-11,-8,-5,Read)-4*Ramp(-7,-2.5,Read);
     const double Settled=1-Ramp(30,250,Speed);
     if (Arriving && !Trouble)
         Target.Y+=Wing*5*Coil*Settled;
@@ -599,23 +515,20 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         {
             const auto& Lead=Shoes[1-LastStep];
             const double Flight=Lead.Duration*(1-Lead.Progress);
-            if (D.Footage)
+            const V Error=Target-Pelvis;
+            const V Pull=V(Error.X,Error.Y,0)*8.;
+            V Ahead=Travel+(Intent*(Flight*.43)).GetClampedToMaxSize(143.)+Pull.GetClampedToMaxSize(128.);
+            if (!HasTarget && !G.Holding)
+                Ahead=Ahead.GetClampedToMaxSize(FMath::Max(Speed,G.PreviousStick.Size2D()*G.RunCap));
+            if (HasTarget && DistanceAhead>=0. && Flight>.028)
             {
-                const V Error=Target-Pelvis;
-                const V Pull=V(Error.X,Error.Y,0)*8.;
-                V Ahead=Travel+(Intent*(Flight*.43)).GetClampedToMaxSize(143.)+Pull.GetClampedToMaxSize(128.);
-                if (!HasTarget && !G.Holding)
-                    Ahead=Ahead.GetClampedToMaxSize(FMath::Max(Speed,G.PreviousStick.Size2D()*G.RunCap));
-                if (HasTarget && DistanceAhead>=0. && Flight>.028)
-                {
-                    const V CourseAxis=Travel.GetSafeNormal2D();
-                    const double Remaining=FMath::Max(0.,(Course|CourseAxis));
-                    const double Maximum=Remaining/(Flight+.056)+35.;
-                    Ahead-=CourseAxis*FMath::Max(0.,(Ahead|CourseAxis)-Maximum);
-                }
-                const V AcrossCourt(Velocity.X,Velocity.Y,0);
-                Velocity+=(Ahead-AcrossCourt).GetClampedToMaxSize(161.);
+                const V CourseAxis=Travel.GetSafeNormal2D();
+                const double Remaining=FMath::Max(0.,(Course|CourseAxis));
+                const double Maximum=Remaining/(Flight+.056)+35.;
+                Ahead-=CourseAxis*FMath::Max(0.,(Ahead|CourseAxis)-Maximum);
             }
+            const V AcrossCourt(Velocity.X,Velocity.Y,0);
+            Velocity+=(Ahead-AcrossCourt).GetClampedToMaxSize(161.);
             Velocity.Z=FMath::Lerp(Velocity.Z,981*Flight*.5,.85);
         }
         Pelvis+=Velocity*Step;
@@ -636,7 +549,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         for (int i=0;i<2;++i)
         {
             const auto& S=Shoes[i];
-            if (S.Progress<1 || (D.Footage && Moving[i])) continue;
+            if (S.Progress<1 || Moving[i]) continue;
             const V Socket=SocketOffset(i,Yaw);
             const V Foot=Ankle(S);
             const double Span=V::DistSquared2D(Foot,Pelvis+Socket);
@@ -649,20 +562,17 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             }
         }
     }
-    if (D.Footage)
+    for (int i=0;i<2;++i)
     {
-        for (int i=0;i<2;++i)
-        {
-            auto& S=Shoes[i];
-            if (!Moving[i]) continue;
-            const V Joint=Pelvis+SocketOffset(i,Yaw);
-            const V Limb=Ankle(S)-Joint;
-            const V Span(Limb.X,Limb.Y,0);
-            const double Range=FMath::Sqrt(FMath::Max(100.,FMath::Square(80.55)-FMath::Square(Limb.Z)));
-            const V Shift=Span.GetClampedToMaxSize(Range)-Span;
-            S.Floor+=Shift;
-            Legs[i].Placed+=Shift;
-        }
+        auto& S=Shoes[i];
+        if (!Moving[i]) continue;
+        const V Joint=Pelvis+SocketOffset(i,Yaw);
+        const V Limb=Ankle(S)-Joint;
+        const V Span(Limb.X,Limb.Y,0);
+        const double Range=FMath::Sqrt(FMath::Max(100.,FMath::Square(80.55)-FMath::Square(Limb.Z)));
+        const V Shift=Span.GetClampedToMaxSize(Range)-Span;
+        S.Floor+=Shift;
+        Legs[i].Placed+=Shift;
     }
     D.Hips=Yaw;
     D.Center=Pelvis;

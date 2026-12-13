@@ -45,7 +45,7 @@ UTexture2D* BallTexture(bool Shadow)
 }
 }
 
-void AControllerCheckHUD::DrawBall(FVector Position)
+void ABaselineHUD::DrawBall(FVector Position)
 {
     if (!Felt)
     {

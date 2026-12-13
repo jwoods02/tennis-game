@@ -21,8 +21,8 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("point"),Game.FeedNumber);
     Json->WriteValue(TEXT("hits"),Match.Hits);
     Json->WriteValue(TEXT("actor"),Far ? TEXT("cpu") : TEXT("human"));
-    Json->WriteValue(TEXT("mode"),bRally ? TEXT("rally") : TEXT("drill"));
-    Json->WriteValue(TEXT("automated"),bDemo || bCheck);
+    Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : TEXT("rally"));
+    Json->WriteValue(TEXT("automated"),bDemo);
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
@@ -39,7 +39,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("balance"),Actor.Balance);
     Json->WriteValue(TEXT("gapCm"),FVector::Dist2D(Actor.Setup,Actor.Player));
     Json->WriteValue(TEXT("horizontalKmh"),Game.B.V.Size2D()*.036);
-    if (Actor.ModelStroke && Actor.State==Tennis::Phase::Outgoing)
+    if (Actor.State==Tennis::Phase::Outgoing)
     {
         Json->WriteValue(TEXT("swingForwardMps"),Actor.Delivery.Forward*.01);
         Json->WriteValue(TEXT("swingLiftRatio"),Actor.Delivery.Lift);
@@ -48,8 +48,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("bounces"),Game.B.Bounces);
     Json->WriteValue(TEXT("feedback"),Actor.Feedback);
     Json->WriteValue(TEXT("miss"),Actor.MissReason);
-    static const bool TimingReview=FParse::Param(FCommandLine::Get(),TEXT("TimingReview"));
-    const bool Manual=!Far && (!bDemo || TimingReview);
+    const bool Manual=!Far && !bDemo;
     if (!Manual) Json->WriteValue(TEXT("plannedReleaseMs"),FMath::RoundToInt(Match.ReleaseAt*1000));
     if (Manual && Actor.ShowBar())
     {
@@ -88,13 +87,13 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
 Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
 {
     using namespace Tennis;
-    const bool Far=bRally && Match.FarReceiving;
+    const bool Far=Match.FarReceiving;
     const auto& Receiver=Far ? Match.Opponent : Game;
     const bool Held=Receiver.Holding;
-    const int Points=bRally ? Match.Played : Game.Attempts;
+    const int Points=Match.Played;
     // Let one ball go past in playback to exercise point logging and the next feed.
-    const bool AutoReturn=bDemo && DriveFolder.IsEmpty() && (bContinuous || Match.Played>0 || Match.Hits<6);
-    const Event E=bRally ? Match.Tick(Game,Stick,AutoReturn) : Game.Tick(Stick);
+    const bool AutoReturn=bDemo && !bDrills && (bContinuous || Match.Played>0 || Match.Hits<6);
+    const Event E=Match.Tick(Game,Stick,AutoReturn);
     if (LoggedFeed!=Game.FeedNumber)
     {
         LoggedFeed=Game.FeedNumber;
@@ -106,7 +105,7 @@ Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
     if (E==Event::Bounce) Record(TEXT("bounce"),Far,Stick);
     if (E==Event::Net) Record(TEXT("net"),Far,Stick);
     if (E==Event::Miss) Record(TEXT("miss"),Far,Stick);
-    if (Points!=(bRally ? Match.Played : Game.Attempts)) Record(TEXT("end"),Far,Stick);
+    if (Points!=Match.Played) Record(TEXT("end"),Far,Stick);
     if (Game.Time>=NextSample && (Game.State==Phase::Incoming || Game.State==Phase::Outgoing))
     {
         Record(TEXT("sample"),Match.FarReceiving,Stick);

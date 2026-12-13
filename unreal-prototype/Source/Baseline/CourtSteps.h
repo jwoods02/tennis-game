@@ -35,7 +35,7 @@ private:
     } Legs[2];
     FVector LastTravel{}, Pelvis{}, Velocity{}, Lean{}, Swing{};
     double Trunk=0, Shoulder=0, Toward=0;
-    double Yaw=0, LastRead=0, SplitTime=1;
+    double Yaw=0, SplitTime=1;
     int LastStep=-1;
     double ChaseTurn=0, Between=0, Reset=0;
     bool Ready=false, Released=false, Braced=false, Gathered=false;

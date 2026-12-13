@@ -21,15 +21,9 @@ struct MenuRow
 {
     const TCHAR* Title;
     int Count;
-    const TCHAR* Options[7];
+    const TCHAR* Options[4];
 };
 const MenuRow Rows[] = {
-    {TEXT("Placement"),7,{TEXT("Alternate wings"),TEXT("Forehand"),TEXT("Backhand"),TEXT("Middle"),
-        TEXT("Wide right"),TEXT("Wide left"),TEXT("Random")}},
-    {TEXT("Depth"),4,{TEXT("Standard"),TEXT("Short"),TEXT("Deep"),TEXT("Random")}},
-    {TEXT("Incoming spin"),4,{TEXT("Flat"),TEXT("Topspin"),TEXT("Slice"),TEXT("Random")}},
-    {TEXT("Pace"),4,{TEXT("Medium"),TEXT("Slow"),TEXT("Fast"),TEXT("Random")}},
-    {TEXT("Flight"),3,{TEXT("Drive"),TEXT("High"),TEXT("Random")}},
     {TEXT("Court"),3,{TEXT("Hard"),TEXT("Fast hard"),TEXT("Grippy hard")}},
     {TEXT("Air"),4,{TEXT("Still"),TEXT("Crosswind"),TEXT("Headwind"),TEXT("Altitude")}},
     {TEXT("Your shot"),4,{TEXT("Topspin"),TEXT("Flat"),TEXT("Slice"),TEXT("High loop")}}
@@ -37,15 +31,15 @@ const MenuRow Rows[] = {
 static_assert(UE_ARRAY_COUNT(Rows)==int(Setting::Count));
 }
 
-void Machine::Change(Setting Key,int Delta)
+void MatchSettings::Change(Setting Key,int Delta)
 {
     const int N=Rows[int(Key)].Count;
     Values[int(Key)]=(Get(Key)+Delta+N)%N;
 }
-const TCHAR* Machine::Label(Setting Key) const { return Rows[int(Key)].Title; }
-const TCHAR* Machine::Value(Setting Key) const { return Rows[int(Key)].Options[Get(Key)]; }
+const TCHAR* MatchSettings::Label(Setting Key) const { return Rows[int(Key)].Title; }
+const TCHAR* MatchSettings::Value(Setting Key) const { return Rows[int(Key)].Options[Get(Key)]; }
 
-Conditions Conditions::From(const Machine& Config)
+Conditions Conditions::From(const MatchSettings& Config)
 {
     Conditions C;
     switch (Config.Get(Setting::Surface))
