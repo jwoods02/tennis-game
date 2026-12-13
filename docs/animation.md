@@ -51,6 +51,8 @@ A hand position alone leaves the elbow free to swivel. The original C used a fix
 
 The left foot holds through frame 328 as the right foot opens. The left foot then gathers under the body for a second push at 344–345. Both shoes stay on their own side during this run. Check pelvis height as well as ankle position. Holding a plant too long at this speed forces the rig to lower the pelvis to keep a leg connected.
 
+Watch the right foot land at 395 while the racket is still wrapping. The right knee bends and the hips keep moving towards centre as the shoulders unwind. From the low point at 400 to the left landing at 414, the hips travel 47 cm sideways and rise at most 7 cm. The split step has 19 cm of vertical travel. The checker accounts for heel roll when estimating the five frames with both feet off the court (409–413).
+
 The shaft direction controls where the tip points. The hitting face normal controls how the string bed rolls around the shaft. In C, the strings tilt towards the court at 375. At 378 the centre of the strings trails the hand by about 29 cm along the net direction. It passes the hand and rises through the hit. At 388 the hitting side still tilts down by about 7°. The underlying replay is a flat forehand.
 
 C uses a separate grip control for the rotation around the handle and the angle across the palm. Unreal curls each finger individually, with the index finger further up the handle. The checker transforms the shaft and face into hand space and checks that both stay fixed relative to the hand through the stroke. The grip angles are mannequin settings. The contact frames, string tilt and step spacing in this test belong to this one shot. A slice, a two-handed backhand or a stretched arrival needs its own targets.
@@ -73,13 +75,13 @@ python3 -B Scripts/check_footwork.py --render
 
 For a close-up, run `./launch.command footwork C grip` and then `python3 -B Scripts/check_footwork.py --grip --render`. This checks the third camera against the same point and writes `Saved/Footwork/grip.mp4`. The camera tracks a point on the handle. Use the court cameras to judge the full swing path.
 
-The Blender script saves 13 animated control objects and nine timing markers in `Saved/Footwork/Forehand.blend`. Edit the keys in the script to regenerate C. The mannequin is evaluated in Unreal. The study uses the [native pose path](../unreal-prototype/Source/Baseline/FootworkStudy.cpp) and requires no Motion Matching database.
+The Blender script saves 13 animated control objects and 11 timing markers in `Saved/Footwork/Forehand.blend`. Edit the keys in the script to regenerate C. The mannequin is evaluated in Unreal. The study uses the [native pose path](../unreal-prototype/Source/Baseline/FootworkStudy.cpp) and requires no Motion Matching database.
 
 Run the checker without `--render` for the numerical checks alone. It compares all six event logs byte for byte, player and ball samples every frame, and the racket centre and orientation on frames 382–385. It checks the hand against the grip and verifies the leg motion on the evaluated skeleton. In these takes the original `RallyLeg` progress field still describes the simulation. The checker uses the evaluated ankle position to test the left plant on frames 418–425.
 
-C also records shoulder, elbow, wrist and palm positions plus wrist orientation. The checker flags abrupt turns, wrist bends, elbow jumps and hand overlap. It checks the reach, fold and ready position. These are review thresholds for this shot. The angle from the forearm to the wrist-to-palm line peaked at 41° on the hitting side with the fitted grip, down from 111° in the original C. This measure can reveal a bad hand pose but cannot establish anatomical accuracy or finger contact.
+C also records shoulder, elbow, wrist and palm positions plus wrist orientation. The checker flags abrupt turns, wrist bends, elbow jumps and hand overlap. It checks the reach, fold and ready position. These are review thresholds for this shot. The angle from the forearm to the wrist-to-palm line peaked at 40° on the hitting side with the fitted grip, down from 111° in the original C. This measure can reveal a bad hand pose but cannot establish anatomical accuracy or finger contact.
 
-Between frames 375 and 390 the pelvis rose about 12 cm in A, 24 cm in B and 21 cm in revised C, down from 30 cm in the first C. Those are measurements of this mannequin. Judge whether the extra lift suits the ball. Both alternatives rely on advance knowledge of this one replay. A live test needs several arrival speeds and a way to redirect on new input before deciding how to select motion during play.
+Between frames 375 and 390 the pelvis rose about 12 cm in A, 24 cm in B and 20 cm in revised C, down from 30 cm in the first C. Those are measurements of this mannequin. Judge whether the extra lift suits the ball. Both alternatives rely on advance knowledge of this one replay. A live test needs several arrival speeds and a way to redirect on new input before deciding how to select motion during play.
 
 ## Browser reference
 

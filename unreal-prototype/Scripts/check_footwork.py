@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from check_motion import angle
-from footwork import root, frames, trace
+from footwork import foot, root, frames, trace
 
 
 def require(condition, message):
@@ -69,6 +69,32 @@ def check_arms(log, pose):
           "· minimum palm spacing (cm)", round(min(gap.values()),1))
 
 
+def check_recovery(legs, pelvis, pose):
+    def clearance(side, f):
+        # Subtract the ankle lift due to heel roll about a grounded forefoot.
+        return legs[side][f][5] - 5.4657 - foot(0,0,0,0,pose[f][2+side])[2]
+
+    def airborne(f):
+        return min(clearance(i,f) for i in (0,1))
+
+    require(pelvis[398][0]-pelvis[385][0] > 15, "Missing forward transfer through the forehand")
+    require(clearance(1,395) < .1 and clearance(0,395) > 2, "Outside shoe must land first")
+    require(pelvis[395][2]-pelvis[400][2] > 7, "Outside leg fails to absorb landing")
+    for f in range(390,417):
+        require(pelvis[f][1]-pelvis[f+4][1] > 2, f"Recovery stalls after {f}")
+    require(pose[402][1]-pose[396][1] > 6, "Shoulders hold the finish")
+
+    split = max(airborne(f) for f in range(310,318))
+    flight = [f for f in range(401,418) if airborne(f) > .1]
+    require(2 <= len(flight) <= 6 and flight[-1]-flight[0]+1 == len(flight), "Expected one short hop")
+    require(max(airborne(f) for f in flight) < .6*split, "Recovery hop rivals the split")
+    rise = max(pelvis[f][2] for f in flight)-pelvis[400][2]
+    require(3 < rise < .5*(pelvis[313][2]-pelvis[322][2]), "Recovery lift out of range")
+    require(clearance(0,414) < .1 and clearance(1,414) > 2, "Missing left landing")
+    print(f"Recovery · {len(flight)} frames in flight, {rise:.1f} cm rise, "
+          f"{pelvis[400][1]-pelvis[414][1]:.1f} cm towards centre")
+
+
 def check(take, camera, reference):
     folder = root / f"{take}-{camera}"
     log = (folder / "run.log").read_text()
@@ -108,10 +134,11 @@ def check(take, camera, reference):
                 x,y,z = targets[f][12+3*i:15+3*i]
                 require(math.dist(legs[i][f][3:6], [x,y,z+5.4657]) < .1, f"Missed ankle at {f}")
         if take == "C":
+            check_recovery(legs, pelvis, pose)
             for f in range(318,361):
                 require(legs[1][f][4]-legs[0][f][4] > 15, f"Lost lateral spacing at {f}")
                 require(abs(pelvis[f][2]-targets[f][2]) < 2, f"Leg reach pulls pelvis down at {f}")
-            for side, start, end in ((0,321,328),(1,336,338),(0,344,345)):
+            for side, start, end in ((0,321,328),(1,336,338),(0,344,345),(1,398,401)):
                 plant = legs[side][start][3:6]
                 require(abs(plant[2]-13.4657) < .1 and
                         all(math.dist(plant,legs[side][f][3:6]) < .1 for f in range(start+1,end+1)),
