@@ -54,7 +54,13 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool
 {
     if (Feed!=Point)
     {
+        const bool UseSteps=Athletic;
+        const bool UseCapture=Adaptive;
+        const CourtLibrary* Library=Footage;
         *this=DriveMotion{};
+        Footage=Library;
+        Athletic=UseSteps;
+        Adaptive=UseCapture;
         Feed=Point;
         for (int i=0;i<2;++i)
         {
@@ -69,12 +75,20 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool
     const bool Swing=Since<=48;
     const double Until=(G.HitFrame-G.Frame)*Step*60;
     // A change of side travels back through the common ready pose.
-    if (!Swing && Frame>0) Frame=-60;
-    if (Swing)
+    if (!Swing && Frame>0 && !Releasing) Frame=-60;
+    if (Adaptive && Incoming && (G.Holding || G.Committed) && Until>-1.)
+        Planned=G.Contact;
+    if (Adaptive && Incoming && G.Holding && Frame>=-1 && Until<=1.) Releasing=true;
+    if (!Incoming || Frame<-30 || Frame>=44 || G.Committed) Releasing=false;
+    if (Releasing && !G.Committed)
+        Frame+=Step*58.;
+    else if (Swing)
     {
         Wing=G.Side;
         // A mistimed swing can finish at its own pace when there is no contact to meet.
-        if (!G.Committed && G.State!=Phase::Outgoing)
+        if (Adaptive && !G.Committed && G.State!=Phase::Outgoing)
+            Frame+=FMath::Clamp(Since-Frame,Step*51.,(Frame < -13 || Frame > 10 ? 100 : 64)*Step);
+        else if (!G.Committed && G.State!=Phase::Outgoing)
             Frame+=FMath::Clamp(Since-Frame,0.,(Frame < -13 || Frame > 10 ? 100 : 64)*Step);
         else Frame=Since;
     }
@@ -191,7 +205,33 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool
             +Absorb*(3*Stretch+4*Block+5*Slice)+Late*(2*Stretch+2*Defend);
         Center.Z+=Ground*2*Finish+3*Slice*Load;
     }
-    StepFeet(G);
+    if (Athletic)
+    {
+        const V Nominal(50,Back ? -81 : 99,Height);
+        Center+=Stance.Offset+ReachShift(G,ContactGoal(G),Nominal,T)*(.28-.18*Stretch);
+        Hips+=Stance.Weight*FMath::FindDeltaAngleDegrees(Hips,Stance.Turn);
+        Center.Z+=FMath::Clamp((Stance.Height-Center.Z)*Stance.Weight*.75,-8.,11.);
+        Center.Z+=12*Sink-7*Split;
+        Steps.Advance(*this,G,Read);
+    }
+    else StepFeet(G);
+}
+
+V DriveMotion::ContactGoal(const Practice& G) const
+{
+    if (G.State!=Phase::Incoming || G.Committed || G.Holding || G.Swing>=G.Duration+.55) return G.Contact;
+    const V Shadow=G.Player+V(50,Wing>0 ? 99 : -81,Height);
+    if (!Adaptive || Planned.IsNearlyZero()) return Shadow;
+    return FMath::Lerp(Planned,Shadow,Ease(.012,.24,G.Swing));
+}
+
+V DriveMotion::ReachShift(const Practice& G,V Target,V Nominal,double T) const
+{
+    const bool Whiff=G.State==Phase::Incoming && !G.Committed && !G.Holding && G.Swing<G.Duration+.55;
+    const double Pressure=FMath::Max3(Stretch,Jam,Defend);
+    const V Base=Whiff && !Adaptive ? G.Player : FMath::Lerp(G.Player,Landing,Pressure*Window(-17,-6,0,11,T));
+    const V Miss=(Target-Base-Nominal).GetClampedToMaxSize(62.);
+    return V(Miss.X,Miss.Y,0)*Window(-12,-1,0,11,T);
 }
 
 void DriveMotion::StepFeet(const Practice& G)
@@ -207,9 +247,9 @@ void DriveMotion::StepFeet(const Practice& G)
         const double Sign=i ? 1 : -1;
         const double Stagger=Set*(Wing>0 ? 18 : 23);
         const double Width=30+5*Set-9*Run;
-        const V Stance(-Sign*Wing*Stagger,Sign*Width,0);
+        const V Offset(-Sign*Wing*Stagger,Sign*Width,0);
         const V Follow(16*Land,-Wing*9*Land,0);
-        return G.Player+Follow+Stance.RotateAngleAxis(Heading*.45,V::UpVector)+Travel*Lead;
+        return G.Player+Follow+Offset.RotateAngleAxis(Heading*.45,V::UpVector)+Travel*Lead;
     };
     auto Lift=[&](int i,double Seconds,double Amplitude)
     {
@@ -375,20 +415,16 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
     const double Drop=Window(-20,-6,-4,0,T);
     const double Wrap=Window(3,12,19,36,T);
     const double Strike=Window(-13,-1,1,12,T);
-    const double Reach=Window(-12,-1,0,11,T);
     const double Set=Window(-54,-28,22,46,T);
     const double Run=Ease(120,500,Speed);
     const V Nominal(50,Back ? -81 : 99,Height);
-    const bool Whiff=G.State==Phase::Incoming && !G.Holding && !G.Committed && G.Swing<G.Duration+.55;
-    const V Target=Whiff ? G.Player+Nominal : G.Contact;
+    const V Target=ContactGoal(G);
     const double Pressure=FMath::Max3(Stretch,Jam,Defend);
     const double CutDrive=PreviousMotion ? 0. : Cut;
     const double Draw=Window(-24,-7,-4,0,T);
     const double Carry=Window(0,8,14,32,T);
-    const V Base=Whiff ? G.Player : FMath::Lerp(G.Player,Landing,Pressure*Window(-17,-6,0,11,T));
-    const V Miss=(Target-Base-Nominal).GetClampedToMaxSize(62.);
-    const V Extension=V(Miss.X,Miss.Y,0)*Reach;
-    P.Hip=Center+Extension*(.28-.18*Stretch);
+    const V Extension=ReachShift(G,Target,Nominal,T);
+    P.Hip=Athletic ? Center : Center+Extension*(.28-.18*Stretch);
     P.Hips=Hips;
     P.Turn=Turn;
     P.Look=Wing*Gaze;
@@ -415,11 +451,12 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
         const double A=FMath::DegreesToRadians(S.Heel);
         const double Offset=16*(1-FMath::Cos(A))+13.4657*FMath::Sin(A);
         const double Lift=16*FMath::Sin(A)-13.4657*(1-FMath::Cos(A));
-        P.Ankles[i]=S.Floor+FRotator(0,S.Yaw,0).Vector()*Offset+V(0,0,8+Lift+6*Split);
+        P.Ankles[i]=S.Floor+FRotator(0,S.Yaw,0).Vector()*Offset+V(0,0,8+Lift+(Athletic ? 0. : 6*Split));
         P.Heel[i]=S.Heel;
         P.FootYaw[i]=S.Yaw;
         P.Shoulders[i]=P.Chest+Across*(i ? 20 : -20);
     }
+    if (Athletic) Steps.GuideKnees(P);
 
     // The two hands travel together on the backhand. Use the opposite face of the same racket.
     const V Ready(35,2,-18), Vertical(55,2,83), Neutral(17,-98,-9);
@@ -633,5 +670,6 @@ void DriveMotion::Apply(const Practice& G,Pose& P) const
         }
         P.Elbows[i]=P.Shoulders[i]+Guide;
     }
+    if (Footage) Steps.CarryRacket(P,Frame);
 }
 }

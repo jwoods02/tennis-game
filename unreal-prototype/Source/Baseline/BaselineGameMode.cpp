@@ -1,4 +1,5 @@
 #include "BaselineGameMode.h"
+#include "ArmControl.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -66,11 +67,30 @@ void ABaselineGameMode::BeginPlay()
             return;
         }
     }
+    FString AuditFolder;
+    FParse::Value(FCommandLine::Get(),TEXT("AuditFolder="),AuditFolder);
+    bool ValidFolder=!AuditFolder.IsEmpty();
+    for (TCHAR Ch:AuditFolder) ValidFolder &= FChar::IsAlnum(Ch) || Ch=='-' || Ch=='_';
+    if (!ValidFolder) AuditFolder=TEXT("Library");
+    int32 Seed;
+    Match.Mixed=FParse::Param(FCommandLine::Get(),TEXT("MixFeeds"));
+    Match.CourtPace=FParse::Param(FCommandLine::Get(),TEXT("CourtPace"));
+    if (FParse::Param(FCommandLine::Get(),TEXT("Competitive"))) Match.Level=1;
+    if (FParse::Value(FCommandLine::Get(),TEXT("RallySeed="),Seed)) Match.Random.Initialize(Seed);
+    if (bDemo)
+    {
+        FParse::Value(FCommandLine::Get(),TEXT("ReviewSeconds="),ReviewSeconds);
+        ReviewSeconds=FMath::Clamp(ReviewSeconds,3.,600.);
+        FilmFolder=FPaths::ProjectSavedDir()/TEXT("Frames");
+        if (FParse::Param(FCommandLine::Get(),TEXT("StudyFrames")))
+            FilmFolder=FPaths::ProjectSavedDir()/AuditFolder/TEXT("Frames");
+        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))) IFileManager::Get().MakeDirectory(*FilmFolder,true);
+    }
     if (bRally && bDemo && FParse::Param(FCommandLine::Get(),TEXT("DriveReview")))
     {
         bLibrary=FParse::Param(FCommandLine::Get(),TEXT("Library"));
         bCourtLevel=FParse::Param(FCommandLine::Get(),TEXT("CourtLevel"));
-        DriveFolder=bLibrary ? FPaths::ProjectSavedDir()/TEXT("Library") :
+        DriveFolder=bLibrary ? FPaths::ProjectSavedDir()/AuditFolder :
             FPaths::ProjectSavedDir()/TEXT("Drives")/(bCourtLevel ? TEXT("court") : TEXT("rear"));
         IFileManager::Get().MakeDirectory(*DriveFolder,true);
     }
@@ -101,12 +121,27 @@ void ABaselineGameMode::BeginPlay()
         bLiveMotion=Rig && StudyFolder.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("LegacyPose"));
         if (bLiveMotion)
         {
+            const bool Baseline=bPreviousMotion || FParse::Param(FCommandLine::Get(),TEXT("BaselineMotion"));
+            const bool Raw=FParse::Param(FCommandLine::Get(),TEXT("RawCapture"));
+            if (!Baseline)
+            {
+                Performance[0].Raw=Performance[1].Raw=Raw;
+                if (!Strokes.Load()) UE_LOG(LogTemp,Error,TEXT("Invalid or missing groundstroke pack"));
+                Motion[0].Adaptive=Motion[1].Adaptive=Strokes.Clips.Num()>0 && !Raw;
+                Motion[0].Athletic=Motion[1].Athletic=Motion[0].Adaptive && !FParse::Param(FCommandLine::Get(),TEXT("ClassicSteps"));
+                if (Motion[0].Athletic && !FParse::Param(FCommandLine::Get(),TEXT("CodeSteps")))
+                {
+                    if (Footage.Load()) Motion[0].Footage=Motion[1].Footage=&Footage;
+                    else UE_LOG(LogTemp,Error,TEXT("Missing or invalid court step pack"));
+                }
+            }
             SetHuman(!FParse::Param(FCommandLine::Get(),TEXT("Mannequin")));
             if (bHuman && bDemo && (bLibrary || FParse::Param(FCommandLine::Get(),TEXT("ExportMotion"))))
             {
-                const FString Folder=FPaths::ProjectSavedDir()/TEXT("Library");
+                const FString Folder=FPaths::ProjectSavedDir()/AuditFolder;
                 IFileManager::Get().MakeDirectory(*Folder,true);
-                const FString Name=bLibrary ? TEXT("catalog") : TEXT("rally");
+                const FString Name=bLibrary ? (FParse::Param(FCommandLine::Get(),TEXT("Challenge")) ?
+                    TEXT("challenge") : TEXT("catalog")) : TEXT("rally");
                 const FString Path=Folder/(Name+(bPreviousMotion ? TEXT("-previous.bin") : bAllowStep ? TEXT(".bin") : TEXT("-open.bin")));
                 PoseStream.Reset(IFileManager::Get().CreateFileWriter(*Path));
                 if (!PoseStream) UE_LOG(LogTemp,Error,TEXT("Cannot create %s"),*Path);
@@ -254,14 +289,29 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         {
             Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber,bAllowStep,bPreviousMotion);
             Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber,bAllowStep,bPreviousMotion);
+            if (Strokes.Clips.Num())
+            {
+                Performance[0].Advance(Strokes,Motion[0],Game,Game.FeedNumber);
+                Performance[1].Advance(Strokes,Motion[1],Match.Opponent,Game.FeedNumber);
+            }
         }
         if (Event!=Tennis::Event::None)
         {
             PlayImpact(Event);
             if (Event==Tennis::Event::Hit)
             {
-                const auto& Hitter=bRally && !Match.FarReceiving ? Match.Opponent : Game;
-                const Tennis::Pose P(Hitter);
+                const bool Far=bRally && !Match.FarReceiving;
+                const auto& Hitter=Far ? Match.Opponent : Game;
+                Tennis::Pose P(Hitter);
+                if (bLiveMotion)
+                {
+                    if (Performance[int(Far)].Current) P=*Performance[int(Far)].Current;
+                    else Motion[int(Far)].Apply(Hitter,P);
+                    if (bDemo)
+                        UE_LOG(LogTemp,Display,TEXT("Impact %d %d %d %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f"),
+                            Evaluations[int(Far)]+1,int(Far),Game.FeedNumber,Hitter.Contact.X,Hitter.Contact.Y,Hitter.Contact.Z,
+                            P.Racket.X,P.Racket.Y,P.Racket.Z,P.Face.X,P.Face.Y,P.Face.Z);
+                }
                 UE_LOG(LogTemp,Display,TEXT("Baseline: %.0f km/h, strings %.2f cm from centre"),
                     Hitter.Pace,FVector::Dist(Hitter.B.P,P.Racket));
             }
@@ -293,14 +343,14 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             const bool Window=FParse::Value(FCommandLine::Get(),TEXT("FramesFrom="),From) &&
                 FParse::Value(FCommandLine::Get(),TEXT("FramesTo="),To);
             if ((Window || FParse::Param(FCommandLine::Get(),TEXT("SwingFrames"))) && Game.Time>From && Game.Time<To)
-                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
-                    FString::Printf(TEXT("%s%d.png"),Window ? TEXT("Frames/Frame") : TEXT("Swing"),FMath::RoundToInt32(Game.Time*60))),true,false);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull((Window ? FilmFolder : FPaths::ProjectSavedDir())/
+                    FString::Printf(TEXT("%s%d.png"),Window ? TEXT("Frame") : TEXT("Swing"),FMath::RoundToInt32(Game.Time*60))),true,false);
             else if (CheckStage<UE_ARRAY_COUNT(Times) && Game.Time>=Times[CheckStage])
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
                     FString::Printf(TEXT("Rally%d.png"),CheckStage++)),true,false);
             ++StepsPerFrame[FMath::Min(Steps,8)];
             FrameMs.Add(DeltaSeconds*1000);
-            if (Game.Time>18)
+            if (Game.Time>ReviewSeconds)
             {
                 PoseStream.Reset();
                 FrameMs.Sort();

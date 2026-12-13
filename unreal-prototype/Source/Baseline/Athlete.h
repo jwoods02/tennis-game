@@ -21,6 +21,15 @@ struct Pose
     FVector FreePalm{};
     double ArmControl=0, LookPitch=0;
     double GripRoll=67.5, GripDiagonal=-14, GripFit=0;
+    bool Constrained=false;
+    bool Solved[2]{};
+    double Capture=0;
+    double HitWeight=0;
+    FVector StringPath{};
+    double TopRoll=159, TopDiagonal=10;
+    FVector ArmPlane[2]{};
+    FVector CapturedUpper[2]{};
+    double CapturedBend[2]{};
     explicit Pose(const Practice& Game,double Ahead=0);
     void TransferWeight(const Practice& Game);
 };

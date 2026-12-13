@@ -144,11 +144,22 @@ def strike_frame(axis, center):
     return i - axis[i, 0] / (axis[i + 1, 0] - axis[i, 0])
 
 
-def body_tracks(points, mirrored):
+def head_forward(points):
+    forward = points["HEDA"] - points["HEDO"]
+    up = points["HEDP"] - points["HEDO"]
+    # Some source head frames have both anterior and superior axes inverted.
+    if np.nanmedian(up[:, 2]) < 0:
+        if np.nanmedian(forward[:, 0]) >= 0:
+            raise ValueError("ambiguous head axes")
+        return -forward, True
+    return forward, False
+
+
+def body_tracks(points, mirrored, gaze):
     sides = "RL" if mirrored else "LR"
     body = np.stack([
         points["PELO"], points["HEDO"], (points["LCLO"] + points["RCLO"]) / 2,
-        points["HEDA"] - points["HEDO"],
+        gaze,
         *(points[s + key] for s in sides for key in SEGMENTS[:-1]),
         *(points[s + "FIN"] for s in sides)
     ], axis=1)
@@ -168,7 +179,8 @@ def convert(points, wing):
     butt, axis, face, error, dropped, flips = rigid_racket(markers)
     strike = strike_frame(axis, butt + CENTER * axis)
     mirrored = bool(sample(axis, strike)[1] * wing < 0)
-    body = body_tracks(points, mirrored)
+    gaze, corrected = head_forward(points)
+    body = body_tracks(points, mirrored, gaze)
     if mirrored:
         for channel in (butt, axis, face):
             channel[:, 1] *= -1
@@ -209,7 +221,7 @@ def convert(points, wing):
     score = (100 - 5 * error - 30 * (1 - hit[24, 0]) - gaps - dropped - flips
              - max(0, 42 - strike) - max(0, 33 - (len(body) - 1 - strike))
              - max(0, 10 - speed[0] / 100))
-    metadata = dict(frames=len(body), strike=round(float(strike), 5), mirrored=mirrored,
+    metadata = dict(frames=len(body), strike=round(float(strike), 5), mirrored=mirrored, head_reversed=corrected,
                     score=round(float(score), 1), flags=flags, repaired=gaps,
                     maxLimbVariationCm=round(float(stretch), 3), excludedMarkers=dropped,
                     faceSignChanges=flips, maxMarkerErrorCm=round(float(error), 3),

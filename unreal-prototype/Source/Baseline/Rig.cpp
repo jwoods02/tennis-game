@@ -1,7 +1,11 @@
 #include "BaselineGameMode.h"
+#include "ArmControl.h"
+#include "PlayerKinematics.h"
+#include "Grasp.h"
 #include "Athlete.h"
 #include "AthleteSurface.h"
 #include "Human.h"
+#include "Skin.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "AthleteAnimInstance.h"
 #include "ProceduralMeshComponent.h"
@@ -23,7 +27,7 @@ V GripDirection(const Tennis::Pose& P,const Tennis::Practice& State,V Reach,bool
     const bool Slice=State.Return==Tennis::Stroke::Slice;
     constexpr double ForehandDrive=90.-22.5;
     const bool StudyGrip=P.ArmControl>0;
-    const double Degrees=StudyGrip ? (Right ? P.GripRoll : 159.) : !Right ? -90. : !Forehand ? -45. : Slice ? 135. : ForehandDrive;
+    const double Degrees=StudyGrip ? (Right ? P.GripRoll : P.TopRoll) : !Right ? -90. : !Forehand ? -45. : Slice ? 135. : ForehandDrive;
     const V Target=Q(P.Axis,FMath::DegreesToRadians(Degrees)).RotateVector(P.Face);
     const double Since=State.Swing-State.Duration;
     const double Prep=FMath::Max(State.Load,State.Side*State.Anticipation);
@@ -75,6 +79,7 @@ USkeletalMeshComponent* ABaselineGameMode::CreateAthlete(USkeletalMesh* Mesh,boo
                     UE_LOG(LogTemp,Display,TEXT("DrivePose %d %d %d %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),
                         Evaluations[int(Far)],Game.FeedNumber,int(Far),Drive.Wing,Drive.Frame,Drive.Height,
                         Pelvis.X,Pelvis.Y,Pelvis.Z,Drive.Hips,Drive.Turn,State.Player.X,State.Player.Y,Drive.Split,Drive.Shoes[0].Heel,Drive.Shoes[1].Heel);
+                    UE_LOG(LogTemp,Display,TEXT("DriveFoot %d %d %.4f %.4f"),Evaluations[int(Far)],int(Far),Drive.Shoes[0].Yaw,Drive.Shoes[1].Yaw);
                 }
                 if (!Far && !StudyFolder.IsEmpty())
                 {
@@ -162,6 +167,9 @@ void ABaselineGameMode::InitRig()
         BindPose[i]*=BindPose[Skeleton.GetParentIndex(i)];
     }
     UE_LOG(LogTemp,Display,TEXT("Rig loaded: %d bones"),BindPose.Num());
+    if (FParse::Param(FCommandLine::Get(),TEXT("BoneLengths")))
+        for (int i=0;i<BindPose.Num();++i)
+            UE_LOG(LogTemp,Display,TEXT("BindJoint %s %s"),*Skeleton.GetBoneName(i).ToString(),*BindPose[i].GetLocation().ToString());
     UE_LOG(LogTemp,Display,TEXT("Scale: mannequin reference bounds %.1f cm, ball %.2f cm, racket %.1f cm"),
         Mesh->GetImportedBounds().GetBox().GetSize().Z,2*Tennis::BallRadius,Tennis::Racquet::Length);
 #endif
@@ -245,15 +253,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
     {
         Place(Index,TorsoBase+Lean.RotateVector(Rest(Index)-Rest(Pelvis)),FRotator(P.LookPitch,P.Look,0).Quaternion());
     }
-    auto BendPoint=[](V Start,V Target,V Pole,double L,double M)
-    {
-        const V Direction=(Target-Start).GetSafeNormal();
-        const double D=FMath::Clamp((Target-Start).Size(),FMath::Abs(L-M)+.01,L+M-.01);
-        const double X=(L*L-M*M+D*D)/(2*D);
-        const V Joint=Start+Direction*X+V::VectorPlaneProject(Pole-Start,Direction).GetSafeNormal()*
-            FMath::Sqrt(FMath::Max(0.,L*L-X*X));
-        return TPair<V,V>(Joint,Start+Direction*D);
-    };
+    using Tennis::BendPoint;
     auto Limb=[&](int A,int B,int C,V Start,V Target,V Pole,Q EndRotation,int Arm=-1)
     {
         const V AB=Rest(B)-Rest(A), BC=Rest(C)-Rest(B);
@@ -281,7 +281,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         const V Hip=Center+Hips.RotateVector(Rest(Thigh)-Rest(Pelvis));
         const V Ankle=P.Ankles[i]+V::UpVector*(Rest(Foot).Z-8);
         const int Calf=L.Calf;
-        const V KneePole=bHybrid ? Hip+Turn(P.FootYaw[i]*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
+        const bool Guided=bLiveMotion && (Motion[int(Far)].Athletic || Performance[int(Far)].Raw) && !P.Knees[i].IsNearlyZero();
+        const V KneePole=bHybrid && !Guided ? Hip+Turn(P.FootYaw[i]*.68+P.Hips*.32).GetForwardVector()*45 : P.Knees[i];
         Limb(Thigh,Calf,Foot,Hip,Ankle,KneePole,FRotator(-P.Heel[i],P.FootYaw[i],0).Quaternion());
         const int Clavicle=L.Clavicle,Upper=L.Upper,Hand=L.Hand;
         const V Collar=TorsoBase+Lean.RotateVector(Back)+Chest.RotateVector(Rest(Clavicle)-Rest(Top));
@@ -291,12 +292,12 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         const double Grip=i ? 1. : P.SupportGrip;
         const V KnuckleDirection=GripDirection(P,State,Reach,i!=0);
         const V Curl=(Across^Fingers).GetSafeNormal()*(i ? -1. : 1.);
-        const double Fit=i ? P.GripFit : 0.;
-        const V Handle=Across.RotateAngleAxis(i ? FMath::Lerp(-14.,P.GripDiagonal,Fit) : 10.,Curl);
+        const double Fit=i ? P.GripFit : P.Capture*Grip;
+        const V Handle=Across.RotateAngleAxis(i ? FMath::Lerp(-14.,P.GripDiagonal,Fit) : P.TopDiagonal,Curl);
         const Q Closed=FRotationMatrix::MakeFromYX(P.Axis,KnuckleDirection).ToQuat()*
             FRotationMatrix::MakeFromYX(Handle,Fingers).ToQuat().Inverse();
         Q Wrist=Q::Slerp(Aim(Fingers,Reach),Closed,Grip);
-        if (bHybrid)
+        if (bHybrid && !P.Constrained)
         {
             if (ContinuePose)
             {
@@ -315,20 +316,67 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         auto ElbowGuide=[&](){
             return i ? P.Elbows[i] : FMath::Lerp(Shoulder+V(-26,-22,-22),P.Elbows[0],FMath::Max(Grip,P.ArmControl));
         };
-        if (!i && P.ArmControl>0)
+        const double Dt=FMath::Clamp(State.Time-Prior.PoseTime,0.,.12);
+        auto Hinge=[&](V Line,V Destination)
+        {
+            V Pole=V::VectorPlaneProject(ElbowGuide()-Shoulder,Line).GetSafeNormal();
+            if (P.Capture>0)
+            {
+                const V Target=V::VectorPlaneProject(P.ArmPlane[i],Line).GetSafeNormal();
+                const double Twist=FMath::Atan2((Pole^Target)|Line,Pole|Target);
+                Pole=Q(Line,Twist*P.Capture).RotateVector(Pole);
+            }
+            const bool Coupled=i || Grip>=.98;
+            const bool HasPrior=ContinuePose && !Prior.ArmLine[i].IsNearlyZero();
+            const V Last=HasPrior ? Aim(Prior.ArmLine[i],Line).RotateVector(Prior.ArmPole[i]) : V::ZeroVector;
+            if (!Performance[int(Far)].Raw)
+            {
+                const V OtherElbow=Global[Limbs[0].Lower].GetLocation()+State.Player;
+                const V OtherWrist=Global[Limbs[0].Hand].GetLocation()+State.Player;
+                Pole=Tennis::ConstrainElbow(P,Shoulder,Destination,Pole,Wrist.RotateVector(Fingers.GetSafeNormal()),
+                    Wrist.RotateVector(Curl),i,OtherElbow,OtherWrist,Last,Dt);
+            }
+            if (HasPrior)
+            {
+                const double Angle=FMath::Atan2((Last^Pole)|Line,Last|Pole);
+                const double Span=V::Dist(Destination,Shoulder);
+                const double NearLimit=FMath::SmoothStep(42.,56.,Span-(Coupled ? 0. : 10.48));
+                const double Limit=Dt*FMath::Lerp(19.,39.,NearLimit);
+                Pole=Q(Line,FMath::Clamp(Angle,-Limit,Limit)).RotateVector(Last);
+            }
+            return Pole.GetSafeNormal();
+        };
+        V OpenGuide{};
+        if (!i && P.ArmControl>0 && !P.Solved[i])
         {
             // Include the open palm in the lower link so the wrist follows the solved forearm.
-            const auto [Joint,Tip]=BendPoint(Shoulder,P.Hands[i],ElbowGuide(),V::Dist(Rest(Upper),Rest(L.Lower)),
+            const V FromShoulder=(P.Hands[i]-Shoulder).GetSafeNormal();
+            const V OpenPole=P.Constrained ? Shoulder+Hinge(FromShoulder,P.Hands[i]) : ElbowGuide();
+            const auto [Joint,Tip]=BendPoint(Shoulder,P.Hands[i],OpenPole,V::Dist(Rest(Upper),Rest(L.Lower)),
                 V::Dist(Rest(L.Lower),Rest(Hand))+Fingers.Size()*.85);
-            const Q Open=FRotationMatrix::MakeFromXZ(Tip-Joint,P.FreePalm).ToQuat()*
+            OpenGuide=Joint;
+            Q Open=FRotationMatrix::MakeFromXZ(Tip-Joint,P.FreePalm).ToQuat()*
                 FRotationMatrix::MakeFromXZ(Fingers,Curl).ToQuat().Inverse();
+            if (P.Constrained && ContinuePose && Grip<.999)
+            {
+                const Q Previous=Prior.LastWrist[i];
+                const Q Level=Aim(Previous.RotateVector(Fingers),Tip-Joint)*Previous;
+                Open=Q::Slerp(Level,Open,FMath::Min(1.,9*Dt/FMath::Max(.001,Level.AngularDistance(Open))));
+            }
             Wrist=bLiveMotion ? Q::Slerp(Open,Closed,Grip) : Q::Slerp(Wrist,Open,P.ArmControl);
         }
+        if (P.Constrained) Prior.LastWrist[i]=Wrist;
         const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Grip*2.7+Fit*.1))-P.Axis*(Fit*.65);
         const V Extension=P.Hands[i]-Palm-Shoulder;
         const double ArmLength=V::Dist(Rest(Upper),Rest(L.Lower))+V::Dist(Rest(L.Lower),Rest(Hand));
         // Let the shoulder come forward as the top hand drives through a backhand.
-        if (bLiveMotion)
+        if (P.Constrained && !P.Solved[i])
+        {
+            const double Reserve=Extension.Size()-(ArmLength-3.8);
+            const double Slide=Reserve>0 ? Reserve*Reserve/(Reserve+3.3) : 0.;
+            Shoulder+=Extension.GetSafeNormal()*Grip*FMath::Min(Slide,5.);
+        }
+        else if (bLiveMotion && !P.Constrained)
         {
             const double Reserve=Extension.Size()-(ArmLength-4);
             const double Give=Reserve>0 ? Reserve*Reserve/(Reserve+3.5) : 0.;
@@ -350,10 +398,10 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             }
             Shoulder+=Extension.GetSafeNormal()*Grip*Slide;
         }
-        else if (!i) Shoulder+=Extension.GetSafeNormal()*Grip*FMath::Clamp(Extension.Size()-ArmLength+.1,0.,8.);
+        else if (!i && !P.Solved[i]) Shoulder+=Extension.GetSafeNormal()*Grip*FMath::Clamp(Extension.Size()-ArmLength+.1,0.,8.);
         Place(Clavicle,Collar,Aim(Rest(Upper)-Rest(Clavicle),Shoulder-Collar));
         V Guide=ElbowGuide();
-        if (bLiveMotion && Grip>0)
+        if (bLiveMotion && Grip>0 && !P.Constrained)
         {
             const V Direction=Extension.GetSafeNormal();
             const V Natural=V::VectorPlaneProject(Guide-Shoulder,Direction).GetSafeNormal();
@@ -361,6 +409,15 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             const double Amount=Grip*(bPreviousMotion ? (i ? .78-.44*P.SupportGrip : 1.8) :
                 (i ? .62-.27*P.SupportGrip : .7));
             Guide=Shoulder+Natural+Knuckles*Amount;
+        }
+        if (P.Constrained)
+        {
+            const V Line=(P.Hands[i]-Palm-Shoulder).GetSafeNormal();
+            const V Pole=P.Solved[i] ? V::VectorPlaneProject(P.Elbows[i]-Shoulder,Line).GetSafeNormal() :
+                Grip<.001 ? V::VectorPlaneProject(OpenGuide-Shoulder,Line).GetSafeNormal() : Hinge(Line,P.Hands[i]-Palm);
+            Prior.ArmLine[i]=Line;
+            Prior.ArmPole[i]=Pole;
+            Guide=Shoulder+Pole;
         }
         const V End=Limb(Upper,L.Lower,Hand,Shoulder,P.Hands[i]-Palm,Guide,Wrist,i);
         const double Flex=i ? Grip : FMath::Lerp(Grip,.22,P.ArmControl*(1-Grip));
@@ -386,6 +443,34 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             const V Base=End+Wrist.RotateVector(Rest(Thumb)-Rest(Hand));
             const V Tip=Rest(L.ThumbTip)-Rest(Thumb);
             Place(Thumb,Base,Q::Slerp(Q::Identity,Aim(Wrist.RotateVector(Tip),P.Hands[i]+P.Axis*2-Base),Grip)*Wrist);
+        }
+        if (P.Constrained)
+        {
+            V Knuckles[5][3], Ends[5]{};
+            const int Thumb[]={L.Thumb,L.ThumbMiddle,L.ThumbTip};
+            for (int d=0;d<5;++d)
+            {
+                const int* Finger=d==4 ? Thumb : L.Fingers[d];
+                for (int j=0;j<3;++j)
+                {
+                    const int Index=Finger[j];
+                    if (!Driven[Index]) Global[Index]=Skeleton.GetRefBonePose()[Index]*Global[Skeleton.GetParentIndex(Index)];
+                    Knuckles[d][j]=Global[Index].GetLocation()+State.Player;
+                }
+                const Q Rotation=Global[Finger[2]].GetRotation()*BindPose[Finger[2]].GetRotation().Inverse();
+                Ends[d]=Knuckles[d][2]+Rotation.RotateVector((Rest(Finger[2])-Rest(Finger[1]))*.82);
+            }
+            Tennis::Grasp(Knuckles,Ends,End,P.Hands[i],P.Axis,Grip,i,P.Hands[1],P.Face);
+            for (int d=0;d<5;++d)
+            {
+                const int* Finger=d==4 ? Thumb : L.Fingers[d];
+                for (int j=0;j<3;++j)
+                {
+                    const V Bind=j==2 ? Rest(Finger[2])-Rest(Finger[1]) : Rest(Finger[j+1])-Rest(Finger[j]);
+                    const V Direction=(j==2 ? Ends[d] : Knuckles[d][j+1])-Knuckles[d][j];
+                    Place(Finger[j],Knuckles[d][j],Aim(Wrist.RotateVector(Bind),Direction)*Wrist);
+                }
+            }
         }
         if (bLiveMotion && bDemo && bFixedFrames)
         {
@@ -428,6 +513,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
             UE_LOG(LogTemp,Display,TEXT("MotionSample %d %d %.3f%s"),ReviewFrame,i,Game.Feet[i].At.Z,*Sample);
         }
     }
+    Prior.PoseTime=State.Time;
     // Uncontrolled bones inherit the animated parent, not its bind transform.
     TArray<FTransform> Local;
     Local.SetNumUninitialized(Global.Num());
@@ -497,7 +583,8 @@ void ABaselineGameMode::DressPlayer(const Tennis::Pose& P,bool Far,TConstArrayVi
     static thread_local Tennis::Surface Surfaces[2];
     auto& M=Surfaces[int(Far)];
     M.BeginFrame(!Mesh.GetNumSections(),!Far && PoseStream.IsValid());
-    Tennis::DrawHuman(M,Body,Far);
+    static const bool Skin=!FParse::Param(FCommandLine::Get(),TEXT("LegacySkin"));
+    if (!Skin || !Tennis::DrawSkin(M,Body,Far)) Tennis::DrawHuman(M,Body,Far);
     Tennis::DrawRacket(M,P);
     if (M.Record) M.WriteFrame(*PoseStream,Hip,State.B.P);
     Mesh.SetWorldLocationAndRotation(V::ZeroVector,Far ? Turn(180) : Q::Identity);

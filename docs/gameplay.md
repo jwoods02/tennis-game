@@ -6,6 +6,8 @@ See [the Mac controls](../README.md#practise-on-mac). Try the same backhand agai
 
 Use Y to check how the predicted bounce, contact and foot position differ. The direction of the incoming ball relative to the player determines the wing. B chooses the return spin separately from the machine's incoming spin.
 
+In Unreal, launch with `-Rally -MixFeeds` to vary the opening ball's placement, speed and spin, and use `-RallySeed=380119` to repeat the opening. Add `-CourtPace` to let the CPU and demo player time their runs and recoveries to the incoming ball while you retain full stick control in manual play. Wide balls can still force a sprint, and both players reset to the middle between points.
+
 ## Web controls
 
 | Input | Action |

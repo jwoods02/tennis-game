@@ -194,15 +194,40 @@ void Practice::Finish(const TCHAR* Message)
     ++Attempts;
 }
 
+SwingIntent SwingIntent::Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing)
+{
+    const double Low=FMath::SmoothStep(10.,63.,94.-Reach.Z);
+    const double High=FMath::SmoothStep(7.,63.,Reach.Z-103.);
+    const double Gap=FMath::Abs(Reach.Y-(Wing>0 ? 99 : -81));
+    const double Spacing=FMath::Max(FMath::SmoothStep(6.,61.,Gap),
+        FMath::SmoothStep(8.,39.,FMath::Abs(Reach.X-50.)));
+    const double Rushed=FMath::SmoothStep(Green*.6,.164,FMath::Abs(TimingError));
+    const double Load=FMath::Clamp(Power,0.,1.);
+    const double Transfer=(.77+.23*Balance)*(1.-.2*Spacing-.11*Rushed)*(1.-.12*Low-.06*High);
+    const double Up=.24*Low-.12*High;
+    switch (Type)
+    {
+    case Stroke::Flat:  return {(1040.+1240.*Load)*Transfer,.16+Up};
+    case Stroke::Slice: return {(835.+660.*Load)*Transfer,-.39+.13*Low-.1*High};
+    case Stroke::Loop:  return {(680.+680.*Load)*Transfer,.86+.18*Low-.21*High};
+    default:            return {(950.+1080.*Load)*Transfer,.39+Up};
+    }
+}
+
+bool Practice::OutsideStrikeZone(FVector Reach) const
+{
+    const double Width=Reach.Y*Side;
+    if (Rallying)
+        return Width>149 || Width<15 || FMath::Abs(Reach.X-50)>38 || Reach.Z>175 || Reach.Z<28;
+    return FMath::Abs(Width-(Side>0 ? 99 : 81))>27 || Reach.Z>162 || Reach.Z<28 || FMath::Abs(Reach.X-50)>23;
+}
+
 Event Practice::Strike()
 {
     Committed=false;
     const FVector Reach=B.P-Player;
     const double Stretch=FMath::Abs(Reach.Y-(Side>0 ? 99 : -81));
-    const bool Outside=Rallying ? (FMath::Abs(Reach.Y)>149 || Reach.Y*Side < 15 ||
-        FMath::Abs(Reach.X-50)>38 || Reach.Z>175) :
-        (Stretch>27 || Reach.Z>162 || FMath::Abs(Reach.X-50)>23);
-    if (B.Bounces!=1 || Outside || Reach.Z<28)
+    if (B.Bounces!=1 || OutsideStrikeZone(Reach))
     {
         const bool Wide=FMath::Abs(Reach.Y)>149 || Reach.Y*Side<15;
         MissReason=Reach.Z>175 ? TEXT("Too high") : Reach.Z<28 ? TEXT("Too low") :
@@ -223,7 +248,9 @@ Event Practice::Strike()
     const double Control=Timing*(.64+.36*Balance)*(1-.26*Difficulty-.008*Stretch);
     const bool Slice=Return==Stroke::Slice;
     const double Brush=Slice ? -1 : Return==Stroke::Flat ? .22 : 1;
-    const double Rotation=Brush*(92+Control*(75+Charge*94));
+    Delivery=SwingIntent::Plan(Return,Charge,Error,Balance,Reach,Side);
+    const double Rotation=ModelStroke ? FMath::Clamp(Delivery.Forward*Delivery.Lift*.29,-210.,320.)*(.8+.2*Control) :
+        Brush*(92+Control*(75+Charge*94));
     FVector To=Target();
     if (Assist)
     {
@@ -236,12 +263,23 @@ Event Practice::Strike()
     const FVector Normal=(To-B.P).GetSafeNormal2D();
     // Normal rebound off a moving string bed; incoming pace also powers a short block.
     const double Closing=FMath::Max(0.,-(B.V|Normal));
-    const double RacketSpeed=(870+Charge*1320*Control)*(Slice?.76:1.)+(Velocity|Normal)*.28;
+    const double RacketSpeed=(ModelStroke ? Delivery.Forward : (870+Charge*1320*Control)*(Slice?.76:1.))+(Velocity|Normal)*.28;
     const double Rebound=.36*Closing+1.36*RacketSpeed;
     const double MinimumFlight=(Slice ? .91 : Return==Stroke::Flat ? .65 : .7)+.15*Difficulty;
     double Speed=Return==Stroke::Loop ? FVector::Dist2D(B.P,To)/1.64 :
         FMath::Clamp(Rebound,1330.,FMath::Max(1330.,FVector::Dist2D(B.P,To)/MinimumFlight));
-    if (Rallying && Return!=Stroke::Loop)
+    if (ModelStroke)
+    {
+        const double Distance=FVector::Dist2D(B.P,To);
+        if (Return==Stroke::Loop)
+        {
+            // Bias weak loops toward the range speed so a slower swing doesn't require a towering lob.
+            const double RangeSpeed=FMath::Sqrt(981.*Distance);
+            Speed=FMath::Lerp(RangeSpeed,Rebound,Rebound<RangeSpeed ? .2 : .5);
+        }
+        else Speed=FMath::Clamp(Rebound,Distance/1.28,Distance/MinimumFlight);
+    }
+    else if (Rallying && Return!=Stroke::Loop)
     {
         const double Distance=FVector::Dist2D(B.P,To);
         const double Drive=(Slice ? 2350 : Return==Stroke::Flat ? 3210 : 2970)*(.79+.31*Charge);

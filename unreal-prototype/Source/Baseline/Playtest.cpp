@@ -39,6 +39,11 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("balance"),Actor.Balance);
     Json->WriteValue(TEXT("gapCm"),FVector::Dist2D(Actor.Setup,Actor.Player));
     Json->WriteValue(TEXT("horizontalKmh"),Game.B.V.Size2D()*.036);
+    if (Actor.ModelStroke && Actor.State==Tennis::Phase::Outgoing)
+    {
+        Json->WriteValue(TEXT("swingForwardMps"),Actor.Delivery.Forward*.01);
+        Json->WriteValue(TEXT("swingLiftRatio"),Actor.Delivery.Lift);
+    }
     Json->WriteValue(TEXT("netCm"),Game.B.NetClearance);
     Json->WriteValue(TEXT("bounces"),Game.B.Bounces);
     Json->WriteValue(TEXT("feedback"),Actor.Feedback);

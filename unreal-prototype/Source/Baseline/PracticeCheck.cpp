@@ -200,6 +200,186 @@ bool CheckReturns()
     return !Errors;
 }
 
+struct ReturnSample
+{
+    double Charge=0, Forward=0, Pace=0, Horizontal=0, Spin=0, Error=0, Apex=0, Flight=0;
+    bool In=false;
+    double Net=0;
+};
+
+bool TrackReturn(const Practice& G,ReturnSample& Sample)
+{
+    Ball B=G.B;
+    Sample.Charge=G.Charge;
+    Sample.Forward=G.Delivery.Forward;
+    Sample.Pace=B.V.Size()*.036;
+    Sample.Horizontal=B.V.Size2D()*.036;
+    Sample.Spin=B.Spin|(FVector::UpVector^B.V.GetSafeNormal2D());
+    if (B.V.X<=0 || !FMath::IsNearlyEqual(Sample.Pace,G.Pace,.001) ||
+        (G.Return==Stroke::Slice ? Sample.Spin>=0 : Sample.Spin<=0)) return false;
+    for (int i=0;i<960;++i)
+    {
+        const Event E=B.Advance();
+        Sample.Apex=FMath::Max(Sample.Apex,B.P.Z);
+        if (E==Event::Net) return false;
+        if (E!=Event::Bounce) continue;
+        Sample.Flight=(i+1)*Step;
+        Sample.Net=B.NetClearance;
+        Sample.Error=FVector::Dist2D(B.Bounce,G.Target());
+        Sample.In=B.Bounce.X>0 && B.Bounce.X<=Baseline+BallRadius &&
+            FMath::Abs(B.Bounce.Y)<=Sideline+BallRadius;
+        return true;
+    }
+    return false;
+}
+
+bool PlayReturn(Rally Match,Practice G,Stroke Type,int Hold,double Timing,ReturnSample& Sample)
+{
+    G.Settings.Values[int(Setting::Return)]=int(Type);
+    const int Release=G.HitFrame-FMath::RoundToInt((Windup-Timing)/Step);
+    const int Wing=G.Side;
+    const FVector Contact=G.Contact;
+    for (int i=0;i<960 && !Match.Played;++i)
+    {
+        if (G.Frame==Release-Hold) G.Press();
+        if (G.Frame==Release) G.Release();
+        if (Match.Tick(G,{},false)!=Event::Hit) continue;
+        const Ball& Opposite=Match.Opponent.B;
+        const auto Reverse=[](FVector V){return FVector(-V.X,-V.Y,V.Z);};
+        return Match.FarReceiving && G.Assist && G.Return==Type && G.Side==Wing && G.B.P==Contact &&
+            FMath::Abs(G.Error-Timing)<=Step*.5 && G.Charge>0 && G.Charge<=1 &&
+            Opposite.V==Reverse(G.B.V) && Opposite.Spin==Reverse(G.B.Spin) && TrackReturn(G,Sample);
+    }
+    return false;
+}
+
+bool CheckStrokeBalance(Practice Feed,Stroke Type)
+{
+    Feed.Return=Type;
+    Feed.Charge=.6;
+    Feed.Player=Feed.Setup;
+    for (;Feed.Frame<Feed.HitFrame;++Feed.Frame) Feed.B.Advance();
+    Practice Moving=Feed, Wide=Feed;
+    Moving.Balance=.45;
+    Wide.Player.Y-=Feed.Side*36;
+    ReturnSample Set, Rushed, Stretch;
+    if (Feed.Strike()!=Event::Hit || Moving.Strike()!=Event::Hit || Wide.Strike()!=Event::Hit ||
+        !TrackReturn(Feed,Set) || !TrackReturn(Moving,Rushed) || !TrackReturn(Wide,Stretch)) return false;
+    UE_LOG(LogTemp,Display,TEXT("Mixed balance %d/%d set/unsteady/wide: pace %.1f/%.1f/%.1f target cm %.1f/%.1f/%.1f"),
+        Feed.Side,int(Type),Set.Pace,Rushed.Pace,Stretch.Pace,Set.Error,Rushed.Error,Stretch.Error);
+    return Set.Forward>FMath::Max(Rushed.Forward,Stretch.Forward) && Set.Pace>FMath::Max(Rushed.Pace,Stretch.Pace) &&
+        Set.Error<FMath::Min(Rushed.Error,Stretch.Error);
+}
+
+bool CheckLoopTargets()
+{
+    int Trials=0, RushedOut=0;
+    double Clearance=1.e9, Low=1.e9, High=0;
+    for (int Wing : {-1,1})
+    for (int Pace=0;Pace<3;++Pace)
+    for (int Spin=0;Spin<3;++Spin)
+    {
+        Practice Feed;
+        Feed.Settings={{Wing>0 ? 1 : 2,0,Spin,Pace,0,0,0,int(Stroke::Loop)}};
+        Feed.Rallying=Feed.Assist=Feed.ModelStroke=true;
+        Feed.Feed();
+        if (Feed.Side!=Wing || !Feed.FirstBounce || Feed.HitFrame<=Feed.FirstBounce) return false;
+        Feed.Player=Feed.Setup;
+        for (;Feed.Frame<Feed.HitFrame;++Feed.Frame) Feed.B.Advance();
+        const FVector Targets[]={{0,0,0},{-1,0,0},{1,0,0},{-.6,-.8*Wing,0},{0,1,0},{0,-1,0}};
+        for (FVector Aim : Targets)
+        for (int Rush : {-1,0,1})
+        {
+            Practice Setup=Feed;
+            Setup.Aim=Aim;
+            if (Rush)
+            {
+                Setup.Balance=.45;
+                Setup.Error=Rush*.12;
+                Setup.Player.Y-=Wing*36;
+                Setup.Velocity={Rush*240.,Wing*430.,0};
+            }
+            ReturnSample Last;
+            for (double Charge : {0.,.25,.5,.75,1.})
+            {
+                Practice G=Setup;
+                G.Charge=Charge;
+                ReturnSample Shot;
+                if (G.Strike()!=Event::Hit || !TrackReturn(G,Shot) || (!Rush && !Shot.In) ||
+                    Shot.Pace<=Last.Pace || Shot.Horizontal<=Last.Horizontal || (Charge>0 && Shot.Flight>=Last.Flight))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Loop failure: wing %d feed %d/%d aim %.1f/%.1f rush %d charge %.2f pace %.2f -> %.2f"),
+                        Wing,Pace,Spin,Aim.X,Aim.Y,Rush,Charge,Last.Pace,Shot.Pace);
+                    return false;
+                }
+                ++Trials;
+                RushedOut+=!Shot.In;
+                Clearance=FMath::Min(Clearance,Shot.Net);
+                Low=FMath::Min(Low,Shot.Apex);
+                High=FMath::Max(High,Shot.Apex);
+                Last=Shot;
+            }
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Mixed loops: %d trials, %d rushed out, lowest clearance %.0f cm, apex %.0f to %.0f cm"),
+        Trials,RushedOut,Clearance,Low,High);
+    return true;
+}
+
+bool CheckMixedReturns()
+{
+    Rally Match;
+    Match.Mixed=true;
+    Match.Random.Initialize(481);
+    bool Valid=CheckLoopTargets();
+    for (int Wing : {-1,1})
+    {
+        Practice Feed;
+        // Keep the opener within one adjustment so the same neutral input works at all hold lengths.
+        int Tries=0;
+        do
+        {
+            Match.Start(Feed);
+            if (++Tries>128 || !Feed.ModelStroke || !Match.Opponent.ModelStroke) return false;
+        }
+        while (Feed.Side!=Wing || Feed.ReleaseIn<.85 || FVector::Dist2D(Feed.Setup,Feed.Player)>30);
+        ReturnSample Full[4];
+        for (Stroke Type : {Stroke::Topspin,Stroke::Flat,Stroke::Slice,Stroke::Loop})
+        {
+            Valid&=CheckStrokeBalance(Feed,Type);
+            ReturnSample Previous;
+            for (int Hold : {36,96,156})
+            {
+                ReturnSample Clean, Early, Late;
+                if (!PlayReturn(Match,Feed,Type,Hold,0,Clean) || !PlayReturn(Match,Feed,Type,Hold,-.12,Early) ||
+                    !PlayReturn(Match,Feed,Type,Hold,.12,Late))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Mixed input failure: wing %d stroke %d hold %d"),Wing,int(Type),Hold);
+                    Valid=false;
+                    continue;
+                }
+                const bool Power=Clean.Charge>Previous.Charge && Clean.Charge==Early.Charge &&
+                    Clean.Charge==Late.Charge && Clean.Forward>Previous.Forward &&
+                    Clean.Pace>Previous.Pace && Clean.Horizontal>Previous.Horizontal &&
+                    FMath::Abs(Clean.Spin)>FMath::Abs(Previous.Spin);
+                const bool Timing=Clean.In && Clean.Error<FMath::Min(Early.Error,Late.Error) &&
+                    Clean.Forward>FMath::Max(Early.Forward,Late.Forward);
+                UE_LOG(LogTemp,Display,TEXT("Mixed stroke %d/%d hold %d: charge %.2f forward %.0f pace %.1f horizontal %.1f spin %.1f apex %.1f flight %.2f target cm %.1f/%.1f/%.1f power %d timing %d"),
+                    Wing,int(Type),Hold,Clean.Charge,Clean.Forward,Clean.Pace,Clean.Horizontal,Clean.Spin,Clean.Apex,
+                    Clean.Flight,Early.Error,Clean.Error,Late.Error,Power,Timing);
+                Valid&=Power && Timing;
+                Previous=Clean;
+            }
+            Full[int(Type)]=Previous;
+        }
+        const auto& Top=Full[int(Stroke::Topspin)];
+        const auto& Flat=Full[int(Stroke::Flat)];
+        const auto& Loop=Full[int(Stroke::Loop)];
+        Valid&=Flat.Spin<Top.Spin && Top.Spin<Loop.Spin && Loop.Apex>Top.Apex;
+    }
+    return Valid;
+}
+
 bool CheckRun()
 {
     Practice G;
@@ -229,6 +409,7 @@ bool CheckPractice()
     UE_LOG(LogTemp,Display,TEXT("Ball forces %d running contact %d"),FlightOK,MovingOK);
     const bool MachineOK=CheckMachine();
     const bool ReturnsOK=CheckReturns();
+    const bool MixedOK=CheckMixedReturns();
     const bool RunOK=CheckRun();
     struct Case
     {
@@ -275,6 +456,6 @@ bool CheckPractice()
     G.Release();
     for (int i=0;i<240;++i) G.Tick(FVector::ZeroVector);
     if (G.Attempts || FMath::Abs(Pose(G).Turn)>1) return false;
-    return MachineOK && ReturnsOK && RunOK && FlightOK && MovingOK;
+    return MachineOK && ReturnsOK && MixedOK && RunOK && FlightOK && MovingOK;
 }
 }

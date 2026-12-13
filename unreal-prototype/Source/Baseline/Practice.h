@@ -20,6 +20,12 @@ constexpr double BallRadius = 3.35;
 enum class Phase { Free, Incoming, Outgoing, Result };
 enum class Event { None, Bounce, Net, Hit, Miss };
 enum class Stroke { Topspin, Flat, Slice, Loop };
+
+struct SwingIntent
+{
+    double Forward, Lift;
+    static SwingIntent Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing);
+};
 enum class Gait { Set, Adjust, Shuffle, Cross, Plant };
 enum class Setting { Placement, Depth, Spin, Pace, Flight, Surface, Air, Return, Count };
 struct Machine
@@ -78,19 +84,22 @@ struct Practice
     double StepIn=1;
     double Anticipation=0, RunOut=0;
     FVector Player{-1250,0,0}, Velocity{}, Effort{}, Aim{}, Contact{-1200,100,100}, Landing{};
+    FVector Destination{};
     Foot Feet[2] = {Foot(-33), Foot(33)};
     int NextFoot = 1;
     double Time = 0, Load = 0, Charge = 0, Swing = 1, ResultTime = 0;
     double ReleaseIn = 0, Error = 0, Grace = 0, Pace = 0, Duration = Windup;
     int In = 0, Attempts = 0;
     bool Holding = false, Automatic = false, Committed = false, Landed = false;
-    bool Rallying=false;
+    bool Rallying=false, ModelStroke=false;
+    SwingIntent Delivery{};
     bool Assist=false, Rescued=false;
     double AssistDistance=0, CarryDistance=0, RunCap=640;
     FVector ReadFrom{}, UnassistedVelocity{};
     FString MissReason;
     FString Feedback;
     FVector Target() const;
+    bool OutsideStrikeZone(FVector Reach) const;
     void Feed();
     void Predict();
     void Plan();
@@ -107,6 +116,10 @@ struct Practice
 
 struct Rally
 {
+    bool Mixed=false;
+    bool CourtPace=false;
+    int ReadFrames=42;
+    double LoadAt=.57;
     int Level=0;
     const TCHAR* LevelName() const { return Level==0 ? TEXT("Club") : TEXT("Competitive"); }
     Practice Opponent;
@@ -117,6 +130,8 @@ struct Rally
     void ChooseReturn(Practice& Receiver,const Practice& Sender);
     FVector Placement{};
     FRandomStream Random{491};
+    void MixOpening(Practice& Near);
+    void ReadBall(Practice& Receiver);
     void Start(Practice& Near);
     Event Tick(Practice& Near,FVector Stick,bool Demo);
     void Award(int Winner);

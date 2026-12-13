@@ -1,4 +1,5 @@
 #include "BaselineGameMode.h"
+#include "ArmControl.h"
 #include "Athlete.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Misc/FileHelper.h"
@@ -37,7 +38,16 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
     Tennis::Pose Body(State,Accumulator);
     if (bLiveMotion && Rig->GetVisibleFlag())
     {
-        Motion[int(Far)].Apply(State,Body);
+        const auto& Action=Performance[int(Far)];
+        if (Action.Current)
+        {
+            Body=*Action.Current;
+            if (bDemo && bFixedFrames && Action.Clip)
+                UE_LOG(LogTemp,Display,TEXT("Optical %d %d %d%s%d %.5f %.5f %d"),
+                    Evaluations[int(Far)]+1,int(Far),Action.Clip->Player,
+                    Action.Clip->Wing>0 ? TEXT("F") : TEXT("B"),Action.Clip->Shot,Action.SourceFrame,Action.Influence,int(Action.Raw));
+        }
+        else Motion[int(Far)].Apply(State,Body);
         DrawAthlete(Body,Far);
         Prior.Valid=true;
         return;

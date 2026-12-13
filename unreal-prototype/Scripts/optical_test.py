@@ -36,6 +36,11 @@ class OpticalTests(unittest.TestCase):
                 np.testing.assert_allclose((shaft * face).sum(axis=1), 0, atol=.001)
                 self.assertTrue(((face[1:] * face[:-1]).sum(axis=1) > .6).all())
                 hit = sample(frames, strike)
+                forward = frames[:, 3]
+                np.testing.assert_allclose(np.linalg.norm(forward, axis=1), 1, atol=.00001)
+                self.assertTrue(((forward[1:]*forward[:-1]).sum(axis=1) > .97).all())
+                self.assertGreater(hit[3, 0], 0)
+                self.assertGreater(hit[3, 1]*wing, 0)
                 np.testing.assert_allclose(hit[0, :2], 0, atol=.0001)
                 self.assertGreater(hit[24, 0], .7)
                 self.assertGreater((hit[23, 1] - hit[22, 1]) * wing, 30)
@@ -71,6 +76,7 @@ class OpticalTests(unittest.TestCase):
             manifest = json.loads(output.with_suffix(".json").read_text())
             self.assertEqual(manifest["credit"], CREDIT)
             self.assertEqual(manifest["rejected"], {})
+            self.assertEqual([clip["id"] for clip in manifest["clips"] if clip["head_reversed"]], ["3B8"])
             self.assertEqual(output.read_bytes(), PACK.read_bytes())
 
 

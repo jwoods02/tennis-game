@@ -4,6 +4,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "DriveMotion.h"
+#include "CourtLibrary.h"
+#include "OpticalMotion.h"
 #include "BaselineGameMode.generated.h"
 
 namespace Tennis { struct Pose; }
@@ -20,6 +22,8 @@ struct FStrokeHistory
     FVector LastFace{}, LastAxis{};
     FQuat LastWrist[2]{};
     FQuat ArmRotation[2][2]{};
+    FVector ArmLine[2]{}, ArmPole[2]{};
+    double PoseTime=0;
     double LastPelvisHeight=0;
     bool Valid=false;
     int Clip=0;
@@ -51,12 +55,17 @@ private:
     bool bDemo=false;
     bool bContinuous=false;
     Tennis::DriveMotion Motion[2];
+    Tennis::CourtLibrary Footage;
+    Tennis::StrokeLibrary Strokes;
+    Tennis::OpticalMotion Performance[2];
     bool bLiveMotion=false;
     bool bAllowStep=true, bPreviousMotion=false;
     bool bLibrary=false;
     bool bHuman=false;
     TUniquePtr<FArchive> PoseStream;
     FString DriveFolder;
+    FString FilmFolder;
+    double ReviewSeconds=18;
     int DriveFrame=0;
     FVector ReviewInput();
     void ReviewDrive();

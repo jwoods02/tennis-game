@@ -15,11 +15,13 @@ python3 Scripts/optical_capture.py --curated --download --output Saved/Optical/c
 python3 Scripts/optical_test.py -v
 ```
 
-The [converter](../unreal-prototype/Scripts/optical_capture.py) caches missing archives in `Saved/Optical/raw`. Omit `--download` for an offline rebuild. The adjacent JSON records attribution, SHA-256 digests, trial IDs, derived features and rejections. The [tests](../unreal-prototype/Scripts/optical_test.py) check the shipped pack offline and compare a fresh build byte for byte when the raw directory is present. The original pack is 519,792 bytes with SHA-256 `604a3fc60228688a98fb7e71eab7651b6a77d0263b5d316718056f8a2902ab19`.
+The [converter](../unreal-prototype/Scripts/optical_capture.py) caches missing archives in `Saved/Optical/raw`. Omit `--download` for an offline rebuild. The adjacent JSON records attribution, SHA-256 digests, trial IDs, derived features and rejections. The [tests](../unreal-prototype/Scripts/optical_test.py) check the shipped pack offline and compare a fresh build byte for byte when the raw directory is present. The pack is 519,792 bytes with SHA-256 `c641dbcf037cf7dd936770db070b4e3452d23fc5721397d302b0681adcd64659`.
 
 Use `--select 2F2 2B2` in place of `--curated` for a small comparison. Omit both to scan all 20 archives. The first scan covered 201 named trials. It accepted 62 forehands and 80 backhands and rejected 59 trials. The parser uses the trial directory number because the file in `tp4_fhb/s5` ends in `s4`. It ignores the extra unnumbered-player file under `tp2_fhb/s3`.
 
 ## How to read the motion
+
+One low backhand, 3B8, has an inverted local head frame. Its superior axis points down and its anterior axis points back for most of the recording. Clamping that yaw could switch the head from one side to the other in a single frame. The converter reverses the forward axis once for that trial, before mirroring and filtering. The manifest records this in `head_reversed`. The tests check the direction at the estimated strike and continuity across each recording. Head direction estimates where the face points. The eyes are untracked.
 
 The source is 100 Hz Vicon Plug-in Gait point data in millimetres. The converter retains that cadence, interpolates bounded gaps of at most three samples and smooths body tracks with a symmetric five-sample quadratic fit. It fits a rigid racket to seven markers using a median template per trial. Markers with inconsistent pair distances are excluded. The shaft keeps the game’s 68.5 cm length. The string centre is 50.74 cm from the butt. The face points towards the net at the estimated strike and stays continuous through the swing. This repairs a single-frame reversal at frame 51 of 2B2.
 

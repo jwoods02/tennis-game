@@ -1,0 +1,202 @@
+#include "Skin.h"
+#include "Human.h"
+#include "AthleteSurface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+
+namespace Tennis
+{
+namespace PlayerSkin
+{
+using V=FVector;
+using Q=FQuat;
+
+enum Spine { Pelvis, Waist, Chest, Neck, Head, SpineCount };
+enum Limb { Collar, Yoke, Biceps, Elbow, Forearm, Hand, Socket, Fold, Thigh, Knee, Calf, Shoe, Toe,
+    Fingers, LimbCount=Fingers+3*5 };
+constexpr int BoneCount=SpineCount+2*LimbCount;
+
+struct Weights
+{
+    uint8 A, B;
+    uint16 Blend;
+};
+
+struct Asset
+{
+    TArray<Weights> Groups;
+    TArray<FVector4f> Bind;
+    TArray<FColor> Kit[2];
+    TArray<int32> Indices;
+
+    bool Load()
+    {
+        const FString Path=FPaths::ProjectContentDir()/TEXT("Player/Athlete.skin");
+        TArray<uint8> Bytes;
+        if (!FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()<16) return false;
+        FMemoryReader Reader(Bytes);
+        uint32 Magic=0, Count=0, Vertices=0, Corners=0;
+        Reader << Magic << Count << Vertices << Corners;
+        if (Magic!=0x314e4b53 || !Count || Count>65535 || !Vertices || Vertices>65535 ||
+            !Corners || Corners%3 || 16+Count*4+Vertices*24+2LL*Corners!=Bytes.Num()) return false;
+        Groups.SetNumUninitialized(Count);
+        Reader.Serialize(Groups.GetData(),4*Count);
+        for (const auto& Group : Groups)
+            if (Group.A>=BoneCount || Group.B>=BoneCount) return false;
+        Bind.SetNumUninitialized(Vertices);
+        Reader.Serialize(Bind.GetData(),16*Vertices);
+        for (const auto& Point : Bind)
+            if (!(Point.W>=0 && Point.W<Count)) return false;
+        for (auto& Colors : Kit)
+        {
+            Colors.SetNumUninitialized(Vertices);
+            Reader.Serialize(Colors.GetData(),4*Vertices);
+        }
+        Indices.Reserve(Corners);
+        for (uint32 I=0;I<Corners;++I)
+        {
+            uint16 Index=0;
+            Reader << Index;
+            if (Index>=Vertices) return false;
+            Indices.Add(Index);
+        }
+        return true;
+    }
+};
+
+struct Bone
+{
+    V Origin, X, Y, Z;
+
+    void Place(V Rest,V Point,Q Rotation)
+    {
+        Origin=Point-Rotation.RotateVector(Rest);
+        X=Rotation.GetAxisX();
+        Y=Rotation.GetAxisY();
+        Z=Rotation.GetAxisZ();
+    }
+
+    void Mix(const Bone& A,const Bone& B,double T)
+    {
+        Origin=FMath::Lerp(A.Origin,B.Origin,T);
+        X=FMath::Lerp(A.X,B.X,T);
+        Y=FMath::Lerp(A.Y,B.Y,T);
+        Z=FMath::Lerp(A.Z,B.Z,T);
+    }
+};
+
+void PoseBones(const HumanPose& P,Bone* Bones)
+{
+    const V Spine(0,0,48);
+    Bones[Pelvis].Place(V::ZeroVector,P.Hip,P.Pelvis);
+    Bones[Waist].Place(Spine*.35,FMath::Lerp(P.Hip,P.Chest,.35),Q::Slerp(P.Pelvis,P.Torso,.48));
+    Bones[Chest].Place(Spine,P.Chest,P.Torso);
+    Bones[Neck].Place(Spine+V(0,0,10),FMath::Lerp(P.Chest,P.Head,10./22),Q::Slerp(P.Torso,P.Look,.45));
+    Bones[Head].Place(Spine+V(0,0,22),P.Head,P.Look);
+
+    auto Swing=[](Q Start,V From,V To)
+    {
+        return Q::FindBetweenNormals(Start.RotateVector(From),To.GetSafeNormal())*Start;
+    };
+    for (int I=0;I<2;++I)
+    {
+        Bone* Arm=Bones+SpineCount+I*LimbCount;
+        const double S=I ? 1. : -1.;
+        const V Side(0,S,0), Down(0,0,-1);
+        const V Shoulder=Spine+Side*20;
+        const V Bend=Shoulder+Side*30.34;
+        const V Wrist=Bend+Side*26.975;
+        const Q Reach=P.Torso*Q::FindBetweenNormals(Side,V(.65,S*.72,-.53).GetSafeNormal());
+        const Q Upper=Swing(Reach,Side,P.Elbow[I]-P.Shoulder[I]);
+        const Q Lower=Swing(Upper,Side,P.Wrist[I]-P.Elbow[I]);
+        Arm[Collar].Place(Shoulder,P.Shoulder[I],P.Torso);
+        Arm[Yoke].Place(Shoulder,P.Shoulder[I],Q::Slerp(P.Torso,Upper,.51));
+        Arm[Biceps].Place(Shoulder,P.Shoulder[I],Upper);
+        Arm[Elbow].Place(Bend,P.Elbow[I],Q::Slerp(Upper,Lower,.5));
+        Arm[Forearm].Place(Bend,P.Elbow[I],Lower);
+
+        const auto& FingersAt=P.Knuckle[I];
+        const V Across=FingersAt[0][0]-FingersAt[3][0];
+        const V Palm=(FingersAt[1][0]+FingersAt[2][0])*.5-P.Wrist[I];
+        const Q PalmFrame=FRotationMatrix::MakeFromYX(Palm*S,Across).ToQuat();
+        Arm[Hand].Place(Wrist,P.Wrist[I],PalmFrame);
+        for (int D=0;D<5;++D)
+        {
+            constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
+                {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
+            constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
+            const double* K=Knuckles[D];
+            V Start=Wrist+V(K[0],S*K[1],K[2]);
+            Q Link=PalmFrame;
+            for (int J=0;J<3;++J)
+            {
+                const V A=FingersAt[D][J], B=J==2 ? P.Tip[I][D] : FingersAt[D][J+1];
+                Link=Swing(Link,Side,B-A);
+                Arm[Fingers+3*D+J].Place(Start,A,Link);
+                if (J<2) Start+=Side*Length[D][J];
+            }
+        }
+
+        const V Hip(.53,S*9.01,-1.45), Patella=Hip+Down*42.572, Ankle=Patella+Down*40.197;
+        const Q Quad=Swing(P.Pelvis,Down,P.Knee[I]-P.Thigh[I]);
+        const Q Shin=Swing(Quad,Down,P.Ankle[I]-P.Knee[I]);
+        Arm[Socket].Place(Hip,P.Thigh[I],P.Pelvis);
+        Arm[Fold].Place(Hip,P.Thigh[I],Q::Slerp(P.Pelvis,Quad,.5));
+        Arm[Thigh].Place(Hip,P.Thigh[I],Quad);
+        Arm[Knee].Place(Patella,P.Knee[I],Q::Slerp(Quad,Shin,.5));
+        Arm[Calf].Place(Patella,P.Knee[I],Shin);
+        Arm[Shoe].Place(Ankle,P.Ankle[I],P.Foot[I]);
+        const V Pivot(16,0,-13.4657);
+        const V Sole=P.Foot[I].GetAxisX();
+        const Q Flat=FRotationMatrix::MakeFromZX(V::UpVector,Sole).ToQuat();
+        const double Roll=FMath::SmoothStep(0.,.32,-Sole.Z);
+        Arm[Toe].Place(Ankle+Pivot,P.Ankle[I]+P.Foot[I].RotateVector(Pivot),Q::Slerp(P.Foot[I],Flat,Roll));
+    }
+}
+}
+
+bool DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
+{
+    using namespace PlayerSkin;
+    static Asset Model;
+    static const bool Loaded=Model.Load();
+    if (!Loaded) return false;
+
+    Bone Bones[BoneCount];
+    PoseBones(Pose,Bones);
+    TArray<Bone,TInlineAllocator<256>> Groups;
+    Groups.SetNumUninitialized(Model.Groups.Num());
+    for (int32 I=0;I<Groups.Num();++I)
+    {
+        const auto& W=Model.Groups[I];
+        auto& Frame=Groups[I];
+        Frame.Mix(Bones[W.A],Bones[W.B],W.Blend/65535.);
+        if (Target.Record) Target.Bases.Append({FVector3f(Frame.Origin),FVector3f(Frame.X),
+            FVector3f(Frame.Y),FVector3f(Frame.Z)});
+    }
+    if (Target.BuildTopology)
+    {
+        Target.Indices.Append(Model.Indices);
+        Target.Colors.Append(Model.Kit[int(Far)]);
+        if (Target.Record) Target.Coordinates.Append(Model.Bind);
+    }
+    Target.Vertices.Reserve(Model.Bind.Num());
+    for (const FVector4f& Point : Model.Bind)
+    {
+        const auto& B=Groups[int32(Point.W)];
+        Target.Vertices.Add(B.Origin+B.X*Point.X+B.Y*Point.Y+B.Z*Point.Z);
+    }
+    Target.Normals.AddZeroed(Target.Vertices.Num());
+    for (int32 I=0;I<Model.Indices.Num();I+=3)
+    {
+        const int32 A=Model.Indices[I], B=Model.Indices[I+1], C=Model.Indices[I+2];
+        const auto Normal=(Target.Vertices[C]-Target.Vertices[A])^(Target.Vertices[B]-Target.Vertices[A]);
+        Target.Normals[A]+=Normal;
+        Target.Normals[B]+=Normal;
+        Target.Normals[C]+=Normal;
+    }
+    for (auto& Normal : Target.Normals) Normal.Normalize();
+    return true;
+}
+}
