@@ -253,6 +253,57 @@ bool PlayReturn(Rally Match,Practice G,Stroke Type,int Hold,double Timing,Return
     return false;
 }
 
+bool CheckReleaseTiming()
+{
+    struct Attempt { int TicksLeft; bool Hit; const TCHAR* Label; };
+    const Attempt Cases[]={
+        {76,false,TEXT("Early release")},{75,true,TEXT("Rescued")},
+        {56,true,TEXT("Early")},{55,true,TEXT("Clean")},{37,true,TEXT("Clean")},
+        {19,true,TEXT("Clean")},{18,true,TEXT("Late")},{1,true,TEXT("Rescued")},
+        {0,false,TEXT("Late release")},{-1,false,TEXT("Late release")}
+    };
+    int ContactFrame=0;
+    for (int Wing : {-1,1})
+    {
+        Practice Feed;
+        Feed.Rallying=Feed.Assist=Feed.ModelStroke=true;
+        Feed.State=Phase::Incoming;
+        const double Y=Wing>0 ? 99. : -81.;
+        Feed.B=Ball::Launch({1120,Y,125},{-760,Y,0},2080,42,{});
+        Feed.Predict();
+        Feed.PlanRally();
+        if (Feed.Side!=Wing || Feed.HitFrame<=88 || (ContactFrame && Feed.HitFrame!=ContactFrame)) return false;
+        ContactFrame=Feed.HitFrame;
+        for (int i=0;i<ContactFrame-88;++i) Feed.Tick({});
+        for (const Attempt& A : Cases)
+        {
+            Practice G=Feed;
+            const int LoadAt=A.TicksLeft<37 ? 37 : 88;
+            for (int i=88;i>LoadAt;--i) G.Tick({});
+            G.Press();
+            for (int i=LoadAt;i>A.TicksLeft;--i) G.Tick({});
+            G.Release();
+            const bool Timing=G.Committed==A.Hit && FMath::Abs(G.Error-(Windup-A.TicksLeft*Step))<1.e-6;
+            Event E=Event::None;
+            for (int i=0;i<360 && E!=Event::Hit && E!=Event::Miss;++i) E=G.Tick({});
+            const bool Outcome=A.Hit ? E==Event::Hit && G.Frame==ContactFrame && G.B.P==Feed.Contact &&
+                G.Feedback==A.Label : E==Event::Miss && G.MissReason==A.Label;
+            if (!Timing || !Outcome)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Release timing wing %d ticks %d expected %s got %s at frame %d"),
+                    Wing,A.TicksLeft,A.Label,E==Event::Hit ? *G.Feedback : *G.MissReason,G.Frame);
+                return false;
+            }
+        }
+        // Crossing the planned contact just before pressing must not switch wings or reset the clock.
+        for (int i=88;i>37;--i) Feed.Tick({});
+        Feed.Player.Y+=Wing*180;
+        Feed.Press();
+        if (!Feed.Holding || Feed.Side!=Wing || Feed.HitFrame!=ContactFrame) return false;
+    }
+    return true;
+}
+
 bool CheckStrokeBalance(Practice Feed,Stroke Type)
 {
     Feed.Return=Type;
@@ -409,6 +460,8 @@ bool CheckPractice()
     UE_LOG(LogTemp,Display,TEXT("Ball forces %d running contact %d"),FlightOK,MovingOK);
     const bool MachineOK=CheckMachine();
     const bool ReturnsOK=CheckReturns();
+    const bool TimingOK=CheckReleaseTiming();
+    UE_LOG(LogTemp,Display,TEXT("Paired rally release timing %d"),TimingOK);
     const bool MixedOK=CheckMixedReturns();
     const bool RunOK=CheckRun();
     struct Case
@@ -456,6 +509,6 @@ bool CheckPractice()
     G.Release();
     for (int i=0;i<240;++i) G.Tick(FVector::ZeroVector);
     if (G.Attempts || FMath::Abs(Pose(G).Turn)>1) return false;
-    return MachineOK && ReturnsOK && MixedOK && RunOK && FlightOK && MovingOK;
+    return MachineOK && ReturnsOK && TimingOK && MixedOK && RunOK && FlightOK && MovingOK;
 }
 }

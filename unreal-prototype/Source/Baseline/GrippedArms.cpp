@@ -62,7 +62,8 @@ struct Swing
           Side(V::VectorPlaneProject(P.Shoulders[1]-P.Shoulders[0],Spine).GetSafeNormal()),Front(Side^Spine),
           Racket(FRotationMatrix::MakeFromXZ(P.Axis,P.Face).ToQuat()),Hands{Socket(P,0),Socket(P,1)}
     {
-        Anchor=1.-FMath::SmoothStep(.0,4.,FMath::Abs(Drive.Frame));
+        const double Crowd=Drive.Frame<0 ? Drive.Jam*Support*P.Capture : 0.;
+        Anchor=1.-FMath::SmoothStep(0.,4.-2.*Crowd,FMath::Abs(Drive.Frame));
         if (Support<=0.) return;
         for (int i=0;i<2;++i)
         {

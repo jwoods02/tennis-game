@@ -140,8 +140,8 @@ void ABaselineGameMode::BeginPlay()
             {
                 const FString Folder=FPaths::ProjectSavedDir()/AuditFolder;
                 IFileManager::Get().MakeDirectory(*Folder,true);
-                const FString Name=bLibrary ? (FParse::Param(FCommandLine::Get(),TEXT("Challenge")) ?
-                    TEXT("challenge") : TEXT("catalog")) : TEXT("rally");
+                const FString Name=!bLibrary ? TEXT("rally") : FParse::Param(FCommandLine::Get(),TEXT("TimingReview")) ?
+                    TEXT("timing") : FParse::Param(FCommandLine::Get(),TEXT("Challenge")) ? TEXT("challenge") : TEXT("catalog");
                 const FString Path=Folder/(Name+(bPreviousMotion ? TEXT("-previous.bin") : bAllowStep ? TEXT(".bin") : TEXT("-open.bin")));
                 PoseStream.Reset(IFileManager::Get().CreateFileWriter(*Path));
                 if (!PoseStream) UE_LOG(LogTemp,Error,TEXT("Cannot create %s"),*Path);
@@ -287,12 +287,18 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         const auto Event = PlayStep(Stick);
         if (bLiveMotion)
         {
+            const double LastPhase=Motion[0].Frame;
             Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber,bAllowStep,bPreviousMotion);
             Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber,bAllowStep,bPreviousMotion);
             if (Strokes.Clips.Num())
             {
                 Performance[0].Advance(Strokes,Motion[0],Game,Game.FeedNumber);
                 Performance[1].Advance(Strokes,Motion[1],Match.Opponent,Game.FeedNumber);
+                static const bool TimingReview=FParse::Param(FCommandLine::Get(),TEXT("TimingReview"));
+                if (TimingReview && !Match.FarReceiving && Game.State==Tennis::Phase::Incoming)
+                    UE_LOG(LogTemp,Display,TEXT("TimingPhase %d %d %d %.5f %.5f %.5f %d %d"),
+                        Game.FeedNumber,Game.Frame,Game.HitFrame,Motion[0].Frame,Motion[0].Frame-LastPhase,
+                        Performance[0].Influence,int(Game.Holding),int(Game.Committed));
             }
         }
         if (Event!=Tennis::Event::None)
@@ -566,7 +572,7 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
         Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
         DrawBall(Shown);
     }
-    if (Review || Mode.IsFootworkStudy()) return;
+    if (Review || (Mode.IsFootworkStudy() && !FParse::Param(FCommandLine::Get(),TEXT("TimingReview")))) return;
     auto Caption=[&](const FString& Text,FLinearColor Color,float Left,float Top,float Size,bool Center=false)
     {
         auto Font=GEngine->GetMediumFont()->GetLegacySlateFontInfo();
@@ -641,32 +647,55 @@ void AControllerCheckHUD::DrawPractice(const ABaselineGameMode& Mode)
                 P.X+17*S*FMath::Cos(U),P.Y+6*S*FMath::Sin(U),Marker,2*S);
         }
     }
-    const float X=W*.5f, Y=H-46*S;
+    const float X=W*.5f, Y=H-52*S;
+    const bool Locked=G.ShowMark();
+    const bool BarVisible=G.ShowBar();
+    const TCHAR* Wing=G.Side>0 ? TEXT("Forehand") : TEXT("Backhand");
     FString Label = TEXT("Left stick   Move     /     Hold A   Aim     /     Release   Swing");
-    if (Mode.bRally && !Mode.Match.Started) Label=TEXT("X   Start rally     /     Hold A to aim, release in green");
-    if (Incoming)
+    if (Mode.bRally && !Mode.Match.Started) Label=TEXT("X   Start rally     /     Hold A or Space, release in green");
+    if (Locked)
     {
-        Label = G.Holding ? TEXT("Aim with left stick    /    Release A in green") : TEXT("Hold A to prepare");
+        const int Ms=FMath::RoundToInt(G.Error*1000);
+        const FString Timing=Ms ? FString::Printf(TEXT("%d ms %s"),FMath::Abs(Ms),Ms<0 ? TEXT("early") : TEXT("late")) : TEXT("On time");
+        Label=FString::Printf(TEXT("%s    /    %s"),Wing,*Timing);
+        if (Incoming && !G.MissReason.IsEmpty()) Label+=TEXT("    /    Missed window");
+        else if (!G.Feedback.IsEmpty())
+        {
+            Label+=TEXT("    /    ")+G.Feedback;
+            if (G.Pace>0) Label+=FString::Printf(TEXT("    %.0f km/h"),G.Pace);
+        }
+    }
+    else if (Incoming)
+    {
+        Label = G.Holding ? TEXT("Aim    /    Release in green") : TEXT("Hold A or Space to prepare");
         if (!G.Committed && !G.Holding && FVector::Dist2D(G.Player,G.Setup)>108)
             Label=FMath::Abs(G.Setup.X-G.Player.X)>FMath::Abs(G.Setup.Y-G.Player.Y)
                 ? (G.Setup.X>G.Player.X ? TEXT("Move forward") : TEXT("Move back"))
                 : (G.Setup.Y>G.Player.Y ? TEXT("Move right") : TEXT("Move left"));
-        if (!G.Feedback.IsEmpty()) Label=G.Feedback;
+        if (!BarVisible) Label=TEXT("No contact in range");
+        else if (!G.Feedback.IsEmpty()) Label=G.Feedback;
+        else Label=FString::Printf(TEXT("%s    /    %s"),Wing,*Label);
     }
     else if (!G.Feedback.IsEmpty())
     {
         Label=G.Feedback;
         if (G.Pace>0) Label+=FString::Printf(TEXT("      %.0f km/h"),G.Pace);
     }
-    DrawRect(Ink,X-260*S,Y-11*S,520*S,46*S);
-    Caption(Label,Paper,X,Y-4*S,14,true);
-    if (Incoming)
+    DrawRect(Ink,X-260*S,Y-11*S,520*S,52*S);
+    Caption(Label,Paper,X,Y+(BarVisible ? -6 : 4)*S,14,true);
+    if (BarVisible)
     {
         const float Bar=X-152*S;
+        const float Center=Bar+304*S*Tennis::ReleaseCenter;
+        Caption(TEXT("EARLY"),Paper,X-199*S,Y+15*S,10,true);
+        Caption(TEXT("LATE"),Paper,X+199*S,Y+15*S,10,true);
         DrawRect(Paper,Bar,Y+21*S,304*S,4*S);
-        DrawRect(FLinearColor(.07,.88,.27),Bar+(228-304*Tennis::Green)*S,Y+18*S,608*Tennis::Green*S,10*S);
-        const float Needle=FMath::Clamp(.75-G.ReleaseIn,0.,1.);
-        DrawRect(Lime,Bar+304*S*Needle-2*S,Y+13*S,4*S,20*S);
+        DrawRect(FLinearColor(.07,.88,.27),Center-304*Tennis::Green*S,Y+18*S,608*Tennis::Green*S,10*S);
+        DrawRect(Ink,Center-S,Y+18*S,2*S,10*S);
+        const float Needle=Bar+304*S*FMath::Clamp(Tennis::ReleaseCenter+G.ReleaseMark(),0.,1.);
+        DrawRect(Ink,Needle-3.5*S,Y+12*S,7*S,22*S);
+        const FLinearColor Mark=Locked && !G.InGreen() ? FLinearColor(1,.39,.06) : Lime;
+        DrawRect(Mark,Needle-2*S,Y+13*S,4*S,20*S);
     }
     if (G.Holding) DrawRect(FLinearColor(1,.42,.06),X-260*S,Y-11*S,520*S*G.Charge,3*S);
 }

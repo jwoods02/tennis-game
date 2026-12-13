@@ -243,6 +243,7 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         FarReceiving=!FarReceiving;
         Sender.State=Phase::Incoming;
         Sender.Frame=Sender.HitFrame=0;
+        Sender.Released=false;
         Sender.Rescued=false;
         Sender.AssistDistance=0;
         Sender.CarryDistance=0;

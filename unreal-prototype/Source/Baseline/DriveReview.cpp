@@ -23,6 +23,15 @@ constexpr PressureFeed PressureFeeds[]={
 constexpr int LibraryTakes=StandardTakes+2*UE_ARRAY_COUNT(PressureFeeds);
 
 constexpr int ChallengeFrames=192;
+struct TimingPair
+{
+    int LoadTicks, ReleaseTicks;
+};
+constexpr TimingPair TimingPairs[]={
+    {156,36}, {108,48}, {108,28}, {128,64}, {128,12}, {84,36},
+    {44,12}, {44,4}, {48,44}, {152,84}, {84,-24}, {124,-240}, {-240,-240}
+};
+
 struct ChallengeFeed
 {
     const TCHAR* Name;
@@ -57,7 +66,14 @@ constexpr ChallengeFeed Challenges[]={
 
 bool ChallengeMode()
 {
-    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("Challenge"));
+    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("Challenge")) &&
+        !FParse::Param(FCommandLine::Get(),TEXT("TimingReview"));
+    return Enabled;
+}
+
+bool TimingMode()
+{
+    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("TimingReview"));
     return Enabled;
 }
 
@@ -74,6 +90,7 @@ FVector ABaselineGameMode::ReviewInput()
     const int Frames=ChallengeMode() ? ChallengeFrames : TakeFrames;
     const int Take=DriveFrame/Frames;
     const int Frame=DriveFrame%Frames;
+    const auto* Pair=TimingMode() ? &TimingPairs[Take/2] : nullptr;
     const auto* Challenge=ChallengeMode() ? &Challenges[Take] : nullptr;
     const int FeedIndex=Take>=30 ? (Take%2 ? 4 : 1) : Take%6;
     const bool Wide=Take>=24 && Take<30;
@@ -84,17 +101,41 @@ FVector ABaselineGameMode::ReviewInput()
         const auto F=Challenge ? Challenge->Ball : Test ? Test->Ball : Feeds[FeedIndex%3];
         Match=Rally{};
         Match.Played=Take;
-        Game.Settings.Values[int(Setting::Return)]=Challenge ? int(Challenge->Shot) : Take<24 ? Take/6 : 0;
+        Game.Settings.Values[int(Setting::Return)]=Pair ? 0 : Challenge ? int(Challenge->Shot) : Take<24 ? Take/6 : 0;
         Match.Start(Game);
         Game.ModelStroke=Match.Opponent.ModelStroke=FParse::Param(FCommandLine::Get(),TEXT("SwingModel"));
         const double Right=Test ? Test->Width : Wide ? 395 : 279;
         const double Width=Challenge ? Challenge->Width : FeedIndex<3 ? Right : 18-Right;
-        Game.B=Ball::Launch({1120,0,F.Height},{-F.Depth,Width*(1120+F.Depth)/2320,0},F.Pace,F.Spin,Game.B.Court);
+        if (Pair)
+        {
+            const double Y=Take%2 ? -81. : 99.;
+            Game.B=Ball::Launch({1120,Y,125},{-760,Y,0},2080,42,Game.B.Court);
+            UE_LOG(LogTemp,Display,TEXT("TimingPair %d %d %d"),Take,Pair->LoadTicks,Pair->ReleaseTicks);
+        }
+        else Game.B=Ball::Launch({1120,0,F.Height},{-F.Depth,Width*(1120+F.Depth)/2320,0},F.Pace,F.Spin,Game.B.Court);
         Game.HitFrame=0;
         Game.Predict();
         Game.Plan();
         History[0]=History[1]=FStrokeHistory{};
         if (Challenge) UE_LOG(LogTemp,Display,TEXT("Challenge %d %s"),Take,Challenge->Name);
+    }
+    if (Pair)
+    {
+        if (!Match.Hits && Game.State==Phase::Incoming && Game.MissReason.IsEmpty())
+        {
+            const int Left=Game.HitFrame-Game.Frame;
+            if (Left<=Pair->LoadTicks && !Game.Holding && !Game.Committed)
+            {
+                Game.Press();
+                Record(TEXT("load"),false,{});
+            }
+            if (Game.Holding && Left<=Pair->ReleaseTicks)
+            {
+                Game.Release();
+                Record(TEXT("release"),false,{});
+            }
+        }
+        return {};
     }
     if (Game.State==Phase::Outgoing)
         return ((FVector(-1250,0,0)-Game.Player)/75).GetClampedToMaxSize(1.);
@@ -118,7 +159,7 @@ void ABaselineGameMode::ReviewDrive()
         const auto* Test=PressureForTake(Take);
         const double Side=ChallengeMode() ? FMath::Sign(Challenges[Take].Width) : Test ? (Take%2 ? -1 : 1) : Take<3 ? 1 : -1;
         const bool Deep=ChallengeMode() ? Challenges[Take].Ball.Depth>950 : Test ? Test->Ball.Depth>950 : Take%3==2;
-        const FVector Focus(Deep ? -1360 : -1225,Side*145,103);
+        const FVector Focus(Deep && !TimingMode() ? -1360 : -1225,TimingMode() ? 0 : Side*145,103);
         const FVector Offset=bCourtLevel ? FVector(400,Side*330,40) : FVector(-1775-Focus.X,0,160);
         CourtCamera->SetActorLocationAndRotation(Focus+Offset,(-Offset).Rotation());
         CourtCamera->GetCameraComponent()->SetFieldOfView(Deep && !bCourtLevel ? 69 : 56);
@@ -126,7 +167,7 @@ void ABaselineGameMode::ReviewDrive()
     if (!FParse::Param(FCommandLine::Get(),TEXT("AuditOnly")))
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(DriveFolder/
             FString::Printf(TEXT("%04d.png"),DriveFrame)),true,false);
-    const int Takes=ChallengeMode() ? UE_ARRAY_COUNT(Challenges) : bLibrary ? LibraryTakes : 6;
+    const int Takes=TimingMode() ? UE_ARRAY_COUNT(TimingPairs)*2 : ChallengeMode() ? UE_ARRAY_COUNT(Challenges) : bLibrary ? LibraryTakes : 6;
     if (++DriveFrame==Takes*Frames)
     {
         PoseStream.Reset();

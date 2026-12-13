@@ -51,7 +51,7 @@ void Practice::Plan()
         Contact=P;
         Side=Wing;
     }
-    ReleaseIn=(HitFrame-Frame)*Step-Windup;
+    ReleaseIn=ContactIn()-Windup;
 }
 
 void Practice::PlanRally()
@@ -82,7 +82,7 @@ void Practice::PlanRally()
             Setup=Goal;
         }
     }
-    ReleaseIn=(HitFrame-Frame)*Step-Windup;
+    ReleaseIn=ContactIn()-Windup;
 }
 
 void Practice::Feed()
@@ -120,7 +120,7 @@ void Practice::Feed()
     State=Phase::Incoming;
     Feedback.Reset();
     Pace=0;
-    Landed=Holding=Committed=Chase=false;
+    Landed=Holding=Committed=Chase=Released=false;
     Load=Charge=0;
     Swing=1;
     Aim=FVector::ZeroVector;
@@ -134,7 +134,7 @@ void Practice::Toggle()
     else
     {
         State=Phase::Free;
-        Holding=Committed=Landed=Chase=false;
+        Holding=Committed=Landed=Chase=Released=false;
         Feedback.Reset();
         Swing=1;
         Load=Charge=0;
@@ -150,6 +150,7 @@ void Practice::Press()
     if (State==Phase::Free) Side=PreviousStick.Y<-.4 ? -1 : 1;
     else if (!Rallying || ReleaseIn>.26) Plan();
     Holding=true;
+    Released=false;
     Charge=0;
     Aim=FVector::ZeroVector;
     Return=Stroke(Settings.Get(Setting::Return));
@@ -172,6 +173,7 @@ void Practice::Release()
     Holding=false;
     Swing=0;
     Grace=.22;
+    Released=State==Phase::Incoming && HitFrame && FirstBounce;
     Error=-ReleaseIn;
     if (Rallying && FMath::Abs(Error)>=.16)
         MissReason=Error<0 ? TEXT("Early release") : TEXT("Late release");
@@ -368,11 +370,12 @@ Event Practice::Tick(FVector Stick)
     ++Frame;
     if (Rallying && (!HitFrame || !FirstBounce || Frame>HitFrame+12 || B.Bounces>=2))
     {
+        if (HitFrame && FirstBounce) ReleaseIn=ContactIn()-Windup;
         if (B.Bounces>=2 || B.P.X < -1750 || Frame>960) return Event::Miss;
         return E;
     }
     if (!Holding && Swing>.8 && Frame%12==0 && ReleaseIn>.3) Plan();
-    ReleaseIn=(HitFrame-Frame)*Step-Windup;
+    ReleaseIn=ContactIn()-Windup;
     if (Committed && Frame>=HitFrame) return Strike();
     if (Frame>HitFrame+12 || B.Bounces>=2)
     {

@@ -51,7 +51,7 @@ private:
     FVector Landing{}, Target{}, Run{};
     double PhaseWeight=0, Speed=1, Charge=0;
     Stroke Type=Stroke::Topspin;
-    bool Read=false, Released=false;
+    bool Read=false, Released=false, Anticipating=false;
 
     void Prepare(const StrokeLibrary& Library,const DriveMotion& Drive,const Practice& G);
 };

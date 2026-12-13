@@ -4,6 +4,12 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 ## Rally against the CPU on Mac
 
+Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) for the 1080p competitive playtest with varied feeds, captured movement and a repeatable first ball. This uses the installed Unreal 5.9 editor in game mode. Press **X** to start. Use the left stick or **WASD** to run. Hold **A** on the controller or **Space** on the keyboard to aim and release in the green. **B** cycles the shot, **Y** shows guides, **P** pauses and **M** or D-pad down marks a moment in the playtest log. For an easier opponent, pause and change **CPU level** to Club.
+
+The launcher passes `-MixFeeds -CourtPace -Competitive -RallySeed=380119`. The CPU times its approach and recovery. You control your own run and return to centre. With mixed feeds, planned swing speed, lift, spin and timing influence the return. The regular `rally` command retains the earlier feeds and ball response for comparison.
+
+For a closer look, open `unreal-prototype/Saved/Study/index.html` after generating the [stroke review](docs/stroke-viewer.md). It has separate timelines for the controlled rally, matched footwork, varied shots and court pace. The [groundstrokes](docs/optical-capture.md) and [court steps](docs/court-capture.md) come from different captures. Both packs and the Blender-built skin ship in the repository.
+
 Use `./unreal-prototype/launch.command rally 1080p` for the sharper graphics test. It requests 1920×1080 at 100% render scale, disables motion blur and uses FXAA so fast swings don't blend with previous frames. Thin strings can still shimmer. Omit `1080p` for the original 720p window and Unreal's default anti-aliasing. Both use the same game code.
 
 Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move into position with the left stick, then hold A to aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
@@ -47,7 +53,7 @@ Run `./unreal-prototype/launch.command check` for the physics, movement and stre
 
 ## Compare strokes at court level
 
-The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app doesn't include the editor's AnimGenOffline mannequin. The skeleton solver is procedural, not motion capture or Motion Matching.
+The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app lacks the editor's AnimGenOffline mannequin. This earlier drill uses a procedural skeleton solver. Use the rally launcher for captured movement.
 
 See the [forehand footwork study](docs/animation.md#compare-the-split-step-forehand-and-recovery) to compare the earlier rally, procedural footwork and a Blender-authored drive on the same point.
 

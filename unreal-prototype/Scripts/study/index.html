@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baseline · Stroke review</title>
+  <link rel="stylesheet" href="study.css">
+</head>
+<body>
+  <svg class="symbols" width="0" height="0" aria-hidden="true">
+    <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></symbol>
+    <symbol id="compareIcon" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="4" width="8" height="16" rx="1.5"/></symbol>
+    <symbol id="helpIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.55 2.55 0 1 1 3.8 2.15q-1.3.8-1.3 2.3M12 17h.01"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2.5 2.98 6.17 6.82 1-4.98 4.8 1.21 6.83L12 18.02 5.97 21.3l1.2-6.83-4.97-4.8 6.82-1Z"/></symbol>
+    <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6.5 4 20 12 6.5 20Z" fill="currentColor"/></symbol>
+    <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="stepIcon" viewBox="0 0 24 24"><path d="m5 5 10 7-10 7Z" fill="currentColor"/><path d="M19 5v14"/></symbol>
+    <symbol id="movieIcon" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+    <symbol id="angles" viewBox="0 0 24 24"><path d="M3 18h18M3 18 17 4M12 18a9 9 0 0 0-2.7-6.3"/></symbol>
+    <symbol id="trail" viewBox="0 0 24 24"><path d="M3 16Q12 3 20 8" stroke-dasharray="2 4"/><circle cx="18" cy="14" r="3"/></symbol>
+    <symbol id="plotIcon" viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l4-5 4 3 6-8"/></symbol>
+    <symbol id="followIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 1.3 8M4 4v5h5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="crosshair" viewBox="0 0 24 24"><path d="M3 5v14m18-14v14M7 12h10M12 4v16"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m3.9 0h.1M6 12h.1m4 0h.1m4 0h.1m3.9 0h.1M8 15h8"/></symbol>
+  </svg>
+
+  <header>
+    <button id="drawer" title="Show or hide shots" aria-label="Show or hide shots"><svg><use href="#panel"/></svg></button>
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17"/><path d="M2 17Q21 22 17 2M19 34Q14 15 34 19"/></svg>
+    <strong>Baseline</strong>
+    <span class="page">Stroke review</span>
+    <button id="help" title="How it works and shortcuts (?)"><svg><use href="#helpIcon"/></svg><span>Guide</span></button>
+    <button id="watch" class="outlined" hidden><svg><use href="#movieIcon"/></svg>Watch rally</button>
+  </header>
+
+  <div class="layout">
+    <button id="scrim" aria-label="Dismiss list"></button>
+    <aside>
+      <div class="filters">
+        <button id="all" aria-pressed="true">All shots <span></span></button>
+        <button id="saved" aria-pressed="false"><svg><use href="#star"/></svg>Saved <span></span></button>
+      </div>
+      <nav id="clips" aria-label="Shots"></nav>
+    </aside>
+    <main>
+      <div class="summary">
+        <div class="details">
+          <h1 id="title">Stroke review</h1>
+          <div id="meta"></div>
+        </div>
+        <button id="compare" class="outlined" aria-pressed="true" title="Toggle side by side (V)"><svg><use href="#compareIcon"/></svg><span>Compare</span></button>
+        <button id="save" class="outlined" title="Save shot (S)" aria-label="Save shot"><svg><use href="#star"/></svg></button>
+        <div class="pager">
+          <button id="previous" title="Previous shot (↑)" aria-label="Previous shot"><svg class="flip"><use href="#arrow"/></svg></button>
+          <button id="next" title="Next shot (↓)" aria-label="Next shot"><svg><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+
+      <section id="stage" aria-label="Orbitable stroke comparison">
+        <canvas id="court" aria-label="Unreal replay"></canvas>
+        <div id="panes"></div>
+        <div id="zoom">
+          <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+          <button id="reset" title="Reset camera (R)" aria-label="Reset camera"><svg><use href="#resetIcon"/></svg></button>
+          <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+        </div>
+        <div id="status" role="status">Loading player…</div>
+      </section>
+      <div class="cameras">
+        <div id="views" role="group" aria-label="Camera angles"></div>
+        <div class="tools" role="group" aria-label="Overlays and tracking">
+          <button id="joints" title="Show both arms and elbow angles (J)" aria-pressed="false"><svg><use href="#angles"/></svg>Joints</button>
+          <button id="path" title="Show the last 200 ms of the string centre (T)" aria-pressed="false"><svg><use href="#trail"/></svg>Path</button>
+          <button id="chart" title="Show motion chart (G)" aria-label="Show motion chart" aria-pressed="false"><svg><use href="#plotIcon"/></svg><span>Chart</span></button>
+          <button id="follow" title="Track movement or keep the camera fixed (F)" aria-pressed="true"><svg><use href="#followIcon"/></svg>Follow</button>
+          <button id="focus" title="Focus view (X)" aria-label="Focus view"><svg><use href="#expand"/></svg></button>
+        </div>
+      </div>
+
+      <section class="timeline" aria-label="Frame controls">
+        <div id="inspection" hidden>
+          <div class="channel">
+            <select id="signal" aria-label="Measurement">
+              <option value="speed">Racket speed</option>
+              <option value="shaft">Shaft angle</option>
+              <option value="face">Face tilt</option>
+              <option value="left">Left elbow</option>
+              <option value="right">Right elbow</option>
+              <option value="hip">Hip height</option>
+              <option value="leftAnkle">Left ankle height</option>
+              <option value="rightAnkle">Right ankle height</option>
+            </select>
+            <span id="range"></span>
+          </div>
+          <div id="plot"><canvas aria-label="Measurement over time"></canvas></div>
+          <div id="legend"></div>
+        </div>
+        <div class="transport">
+          <button id="back" aria-label="Previous frame" title="Previous frame (←)"><svg class="flip"><use href="#stepIcon"/></svg></button>
+          <button id="play" class="play" aria-label="Play" title="Play or pause (space)"><svg><use href="#playIcon"/></svg></button>
+          <button id="forward" aria-label="Next frame" title="Next frame (→)"><svg><use href="#stepIcon"/></svg></button>
+          <select id="rate" aria-label="Playback speed" title="Playback speed">
+            <option value=".1">0.1×</option><option value=".25">0.25×</option>
+            <option value=".5">0.5×</option><option value="1" selected>1×</option>
+          </select>
+        </div>
+        <div id="ruler">
+          <div id="ticks"></div>
+          <div id="progress"></div>
+          <div id="mark"></div>
+          <input id="seek" type="range" step="any" min="0" max="1" value="0" aria-label="Frame">
+          <div id="moments"></div>
+        </div>
+        <div class="clock"><output id="offset"></output><span id="frame"></span></div>
+        <div class="loops">
+          <button id="impact" title="Jump to the logged hit (C)"><svg><use href="#crosshair"/></svg>Contact</button>
+          <select id="loop" title="Loop range" aria-label="Loop range">
+            <option value="shot">Full shot</option>
+            <option value="hit">Around hit</option>
+            <option value="list">Play list</option>
+          </select>
+        </div>
+      </section>
+
+      <footer>
+        <span id="source"></span>
+        <button id="tips" title="How it works and shortcuts (?)"><svg><use href="#key"/></svg>Shortcuts</button>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="dialogHead"><h2 id="guideTitle">Reading the motion</h2><button data-close aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <div class="guideBody">
+      <p>Choose a version above each player. Drag to orbit, scroll to zoom or hold Shift while dragging to pan. Turn off Follow to see how much court the player covers.</p>
+      <p id="mixedTip" hidden>Mixed rally follows a separate game in D only. Each time marks a hit or missed swing. When a film is available, Watch rally starts just before the selected shot. Select a time under the film to inspect that shot in 3D.</p>
+      <p id="pacedTip" hidden>Court pace is a separate game in D. The player varies approach speed and recovery, and can lift a looping ball under pressure. Watch rally opens its film just before the selected shot when available. Choose a time under the film to inspect that shot in 3D.</p>
+      <p id="footworkTip" hidden>Footwork compares E and D at the same time in the mixed rally. Each mark opens on the feet. Press C to return to the mark. When both films are available, Watch rally plays them together with a short lead-in.</p>
+      <dl class="versions">
+        <dt>A · Before</dt><dd>The previous procedural swing and footwork on the same player.</dd>
+        <dt>B · Retargeted</dt><dd>The captured movement mapped onto the game skeleton. The ball is hidden.</dd>
+        <dt>C · Fitted</dt><dd>The captured swing adjusted for the game ball with the earlier footwork.</dd>
+        <dt>D · Playable</dt><dd>The current swing and footwork as evaluated in Unreal.</dd>
+        <dt class="firstFit" hidden>E · First fit</dt><dd class="firstFit" hidden>The first playable fit on the same mesh. Both the swing and the footwork can differ from D.</dd>
+        <dt>Source</dt><dd>Recorded joint and racket tracks at 100 Hz, aligned by the estimated shaft crossing. There is no measured ball impact in this data.</dd>
+      </dl>
+      <p>Playback uses the evaluated 60 Hz frames. The Contact stop linearly interpolates the surrounding poses at the time of the game hit and places the ball at its logged position. Arrow keys step to the actual adjacent frames.</p>
+      <p>Joints connects the recorded limb positions. Elbow angles are measured between the upper arm and forearm, with 180° fully straight. Path traces the string centre over the previous 200 ms. Racket speed estimates its travel over two frames. Feet shows ankle heights above court.</p>
+      <p>The capture interval describes the original recording. The blend percentage shows its influence in the selected Unreal version. For misses, Swing marks the first sampled frame as the swing passes its intended strike. The ball follows the game throughout.</p>
+      <p>Chart plots the selected measure at each 60 Hz frame. Drag over it to scrub. The green line marks the hit or swing. Source markers appear only during the original recording.</p>
+      <p>Shaft angle compares the right forearm from elbow to wrist with the racket from handle to tip. Face tilt follows the side of the strings facing the net at the hit. Zero is vertical. Positive values face up and negative values face down.</p>
+      <div class="shortcuts">
+        <span><kbd>Space</kbd> Play / pause</span><span><kbd>C</kbd> Contact</span>
+        <span><kbd>←</kbd><kbd>→</kbd> Step frame</span><span><kbd>↑</kbd><kbd>↓</kbd> Change shot</span>
+        <span><kbd>Shift</kbd><kbd>←</kbd><kbd>→</kbd> Five frames</span><span><kbd>1</kbd>–<kbd>6</kbd> Camera</span>
+        <span><kbd>J</kbd> Joints</span><span><kbd>T</kbd> Racket path</span>
+        <span><kbd>G</kbd> Chart</span><span><kbd>Esc</kbd> Close</span>
+        <span><kbd>V</kbd> Compare</span><span><kbd>F</kbd> Follow</span>
+        <span><kbd>R</kbd> Reset view</span><span><kbd>X</kbd> Focus view</span>
+        <span><kbd>S</kbd> Save shot</span><span><kbd>?</kbd> Guide</span>
+      </div>
+      <p class="credit">The used tennis motion capture dataset was obtained from <a href="https://tennisdb.cs.pollub.pl" target="_blank" rel="noopener">https://tennisdb.cs.pollub.pl</a> at the Lublin University of Technology.</p>
+      <p class="footCredit">Julie Emmerson, Laurie Needham, Sean Williams and Steffi Colyer (2026). <a href="https://doi.org/10.6084/m9.figshare.32085123.v1" target="_blank" rel="noopener">Markerless Motion Capture Data of Tennis Players Derived with Varying System Specifications</a>. Figshare v1, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. We selected, filtered, mirrored, rescaled and resampled foot trajectories for the game.</p>
+    </div>
+  </dialog>
+
+  <dialog id="film" aria-label="Rally comparison">
+    <div class="dialogHead">
+      <h2 id="filmTitle">Unreal rally</h2>
+      <div id="cuts"></div>
+      <button data-close aria-label="Close"><svg><use href="#close"/></svg></button>
+    </div>
+    <div id="movies"></div>
+    <div class="filmControls">
+      <button id="runFilm" class="play" aria-label="Play rally"><svg><use href="#playIcon"/></svg></button>
+      <input id="filmSeek" type="range" min="0" step="any" value="0" aria-label="Rally time">
+      <output id="filmTime"></output>
+      <select id="filmRate" aria-label="Rally speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select>
+    </div>
+    <div id="filmShots" class="filmLinks" hidden><span>Open in 3D</span></div>
+    <div id="filmMarks" class="filmLinks" hidden><span>Play from 0.85 s before</span><button id="inspectMark"></button></div>
+    <div id="files"></div>
+  </dialog>
+
+  <script src="catalog.js"></script>
+  <script src="study.js"></script>
+</body>
+</html>

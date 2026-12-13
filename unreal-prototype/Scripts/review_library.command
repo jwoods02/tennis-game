@@ -16,8 +16,8 @@ for mode in previous open adaptive; do
     name=Open
     log=match-open
   fi
-  ./launch.command library "${stance_args[@]}"
-  ./launch.command rallycheck 1080p -Continuous "${stance_args[@]}" -ExportMotion -FramesFrom=0 -FramesTo=18.005
+  ./launch.command library -BaselineMotion -LegacySkin "${stance_args[@]}"
+  ./launch.command rallycheck 1080p -Continuous -BaselineMotion -LegacySkin "${stance_args[@]}" -ExportMotion -FramesFrom=0 -FramesTo=18.005
   cp Saved/rallycheck.log "$folder/$log.log"
   ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Frames/Frame%d.png -frames:v 1080 -an \
     -c:v libx264 -crf 15 -g 12 -pix_fmt yuv420p -movflags +faststart "$folder/$name.mp4"

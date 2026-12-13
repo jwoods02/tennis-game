@@ -604,6 +604,8 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                 const V Error=Target-Pelvis;
                 const V Pull=V(Error.X,Error.Y,0)*8.;
                 V Ahead=Travel+(Intent*(Flight*.43)).GetClampedToMaxSize(143.)+Pull.GetClampedToMaxSize(128.);
+                if (!HasTarget && !G.Holding)
+                    Ahead=Ahead.GetClampedToMaxSize(FMath::Max(Speed,G.PreviousStick.Size2D()*G.RunCap));
                 if (HasTarget && DistanceAhead>=0. && Flight>.028)
                 {
                     const V CourseAxis=Travel.GetSafeNormal2D();

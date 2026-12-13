@@ -48,7 +48,16 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("bounces"),Game.B.Bounces);
     Json->WriteValue(TEXT("feedback"),Actor.Feedback);
     Json->WriteValue(TEXT("miss"),Actor.MissReason);
-    Json->WriteValue(TEXT("plannedReleaseMs"),FMath::RoundToInt(Match.ReleaseAt*1000));
+    static const bool TimingReview=FParse::Param(FCommandLine::Get(),TEXT("TimingReview"));
+    const bool Manual=!Far && (!bDemo || TimingReview);
+    if (!Manual) Json->WriteValue(TEXT("plannedReleaseMs"),FMath::RoundToInt(Match.ReleaseAt*1000));
+    if (Manual && Actor.ShowBar())
+    {
+        Json->WriteValue(TEXT("contactInMs"),FMath::RoundToInt(Actor.ContactIn()*1000));
+        Json->WriteValue(TEXT("barMs"),FMath::RoundToInt(Actor.ReleaseMark()*1000));
+        Json->WriteValue(TEXT("barLocked"),Actor.Released);
+        Json->WriteValue(TEXT("inGreen"),Actor.InGreen());
+    }
     Json->WriteValue(TEXT("result"),Game.Feedback);
     Json->WriteValue(TEXT("score"),Match.Score());
     Json->WriteValue(TEXT("court"),Game.Settings.Value(Tennis::Setting::Surface));

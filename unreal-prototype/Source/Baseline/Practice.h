@@ -7,6 +7,7 @@ namespace Tennis
 constexpr double Step = 1.0 / 240;
 constexpr double Windup = .155;
 constexpr double Green = .078;
+constexpr double ReleaseCenter = .75;
 constexpr double AdjustmentLimit = 56;
 constexpr double AdjustmentWindow = .38;
 constexpr double PlantTime = .24;
@@ -93,11 +94,16 @@ struct Practice
     bool Holding = false, Automatic = false, Committed = false, Landed = false;
     bool Rallying=false, ModelStroke=false;
     SwingIntent Delivery{};
-    bool Assist=false, Rescued=false;
+    bool Assist=false, Rescued=false, Released=false;
     double AssistDistance=0, CarryDistance=0, RunCap=640;
     FVector ReadFrom{}, UnassistedVelocity{};
     FString MissReason;
     FString Feedback;
+    double ContactIn() const { return (HitFrame-Frame)*Step; }
+    double ReleaseMark() const { return Released ? Error : -ReleaseIn; }
+    bool InGreen() const { return FMath::Abs(ReleaseMark())<Green; }
+    bool ShowMark() const { return Released && (State==Phase::Incoming || Swing<.85); }
+    bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     FVector Target() const;
     bool OutsideStrikeZone(FVector Reach) const;
     void Feed();

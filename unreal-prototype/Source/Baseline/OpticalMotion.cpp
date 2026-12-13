@@ -183,6 +183,8 @@ void OriginalLegs(Pose& P,const OpticalFrame& Frame,V Origin,double Weight)
 void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Drive,const Practice& G)
 {
     Practice Prediction=G;
+    const bool Preview=G.Assist && !G.Holding && !G.Committed;
+    if (Preview) Prediction.Press();
     while (Prediction.Frame<Prediction.HitFrame)
     {
         Prediction.Move(FVector::ZeroVector);
@@ -197,10 +199,13 @@ void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Driv
         Target=Landing+Rest+(Target-Landing-Rest).GetClampedToMaxSize(26.);
     }
     Type=G.Return;
-    Charge=FMath::Min(1.,G.Charge+FMath::Max(G.ReleaseIn,0.)/.68);
-    Clip=Library.Select(Drive,Target-Landing,Run,Type,Charge);
+    Charge=FMath::Min(1.,Prediction.Charge+FMath::Max(G.ReleaseIn,0.)/.68);
+    const bool Keep=Anticipating && Clip;
+    Anticipating=Preview;
+    if (!Keep) Clip=Library.Select(Drive,Target-Landing,Run,Type,Charge);
     Read=true;
     Released=false;
+    if (Keep) return;
     Speed=Raw ? 1. : FMath::Lerp(.78,1.09,Charge);
     if (Clip && G.ModelStroke && !Raw)
     {
@@ -234,10 +239,12 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
     {
         Clip=nullptr;
         PhaseWeight=Influence=0;
-        Read=false;
+        Read=Anticipating=false;
     }
-    if (Incoming && !Read && Drive.Wing==G.Side && (G.Holding || G.Committed) &&
-        T>=-33 && T<0 && G.Return!=Stroke::Slice)
+    const bool Aiming=G.Holding || G.Committed;
+    const bool ReadAhead=G.Assist && T>=-24 && G.Frame<G.HitFrame && !G.Released;
+    if (Incoming && Drive.Wing==G.Side && T>=-33 && T<0 && G.Return!=Stroke::Slice &&
+        ((!Read && (Aiming || ReadAhead)) || (Anticipating && Aiming)))
         Prepare(Library,Drive,G);
     if (G.Committed && Clip && !Released)
     {

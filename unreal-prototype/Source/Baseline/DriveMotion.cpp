@@ -73,15 +73,23 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool
     const bool Incoming=G.State==Phase::Incoming && G.HitFrame>0;
     const double Since=60*(G.Swing-G.Duration);
     const bool Swing=Since<=48;
-    const double Until=(G.HitFrame-G.Frame)*Step*60;
+    const double Until=G.ContactIn()*60;
+    const bool Manual=Adaptive && G.Assist;
     // A change of side travels back through the common ready pose.
     if (!Swing && Frame>0 && !Releasing) Frame=-60;
     if (Adaptive && Incoming && (G.Holding || G.Committed) && Until>-1.)
         Planned=G.Contact;
     if (Adaptive && Incoming && G.Holding && Frame>=-1 && Until<=1.) Releasing=true;
-    if (!Incoming || Frame<-30 || Frame>=44 || G.Committed) Releasing=false;
+    if (Frame<-30 || Frame>=48 || G.Committed) Releasing=false;
     if (Releasing && !G.Committed)
         Frame+=Step*58.;
+    else if (Manual && Incoming && Wing==G.Side && (G.Holding || G.Committed) && Until>0 && Frame>=-24. && Frame<0.)
+    {
+        // Pay off the delay from a late preparation over the remaining swing. Arrive at normal speed.
+        const double Prior=Until+Step*60;
+        const double Delay=FMath::Max(0.,-Frame-Prior);
+        Frame=-Until-Delay*FMath::Square(Until/Prior);
+    }
     else if (Swing)
     {
         Wing=G.Side;
@@ -95,8 +103,11 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point,bool
     else
     {
         if (Frame<=-59.99) Wing=G.Side;
-        const double Limit=G.Holding ? -1. : -24.;
-        const double Target=Incoming && Wing==G.Side ? FMath::Clamp(-Until,-60.,Limit) : -60.;
+        const bool Read=Incoming && Wing==G.Side && (!Manual || G.Holding || Until>=0);
+        const double Limit=G.Holding ? -1. : Manual ? -12. : -24.;
+        double Target=Read ? FMath::Clamp(-Until,-60.,Limit) : -60.;
+        if (Manual && Read && !G.Holding && Until<17.)
+            Target=-12.-.05*FMath::Square(FMath::Max(0.,Until-7.));
         Frame+=FMath::Clamp(Target-Frame,(Incoming ? -132. : -85.)*Step,125*Step);
     }
     const double T=Frame;

@@ -80,6 +80,13 @@ USkeletalMeshComponent* ABaselineGameMode::CreateAthlete(USkeletalMesh* Mesh,boo
                         Evaluations[int(Far)],Game.FeedNumber,int(Far),Drive.Wing,Drive.Frame,Drive.Height,
                         Pelvis.X,Pelvis.Y,Pelvis.Z,Drive.Hips,Drive.Turn,State.Player.X,State.Player.Y,Drive.Split,Drive.Shoes[0].Heel,Drive.Shoes[1].Heel);
                     UE_LOG(LogTemp,Display,TEXT("DriveFoot %d %d %.4f %.4f"),Evaluations[int(Far)],int(Far),Drive.Shoes[0].Yaw,Drive.Shoes[1].Yaw);
+                    auto Orientation=[&](int Bone)
+                    {
+                        return (Actual[Bone].GetRotation()*BindPose[Bone].GetRotation().Inverse()).Rotator();
+                    };
+                    const FRotator Look=Orientation(HeadBones[1]);
+                    UE_LOG(LogTemp,Display,TEXT("DriveHead %d %d %.4f %.4f %.4f"),Evaluations[int(Far)],int(Far),
+                        Look.Yaw,Look.Pitch,Orientation(SpineBones[2]).Yaw);
                 }
                 if (!Far && !StudyFolder.IsEmpty())
                 {
