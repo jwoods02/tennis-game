@@ -8,7 +8,9 @@ Use `./unreal-prototype/launch.command rally 1080p` for the sharper graphics tes
 
 Run `./unreal-prototype/launch.command rally` and press X. Each point starts with a feed to you. Move into position with the left stick, then hold A to aim. Release in the green. Press B to cycle through topspin, flat, slice and high loop. The next point starts automatically. Games use deuce and advantage. There are no serves or sets yet.
 
-Both players use C's stabilised joint solver. With the four local tracks from **Test motion from video**, they also blend in the captured movement around contact. Missing tracks fall back to the game pose. The packaged Mac app predates rally mode.
+Both mannequins use [live forehands and two-handed backhands](docs/animation.md#unreal-rally). A shared footwork controller and two authored swings adapt to the incoming ball. Rally mode needs no Blender export or local video tracks. To play the previous pose system, run `./unreal-prototype/launch.command rally 1080p -LegacyPose`. The packaged Mac app predates rally mode.
+
+The [six-feed review](docs/animation.md#compare-six-groundstrokes) lines up low, middle and high balls at contact, from behind and from court level. Open `unreal-prototype/Saved/Drives/index.html` after generating the videos.
 
 `./unreal-prototype/launch.command check` tests the drill, rally, movement and stress simulations. It fails if any of the four doesn't pass. `./unreal-prototype/launch.command rallycheck` runs both sides automatically and saves screenshots to `unreal-prototype/Saved/Rally*.png`.
 
@@ -45,7 +47,7 @@ Run `./unreal-prototype/launch.command check` for the physics, movement and stre
 
 The editor drill starts with the skeletal mannequin. Run `./unreal-prototype/launch.command play` and use RB or R to switch between the mannequin and the procedural player. The packaged Mac app doesn't include the editor's AnimGenOffline mannequin. The skeleton solver is procedural, not motion capture or Motion Matching.
 
-See the [forehand footwork study](docs/animation.md#compare-the-split-step-forehand-and-recovery) to compare the current rally, procedural footwork and a Blender-authored drive on the same point.
+See the [forehand footwork study](docs/animation.md#compare-the-split-step-forehand-and-recovery) to compare the earlier rally, procedural footwork and a Blender-authored drive on the same point.
 
 ### Test motion from video
 
@@ -65,7 +67,7 @@ open Saved/Capture/motion.html
 
 The 2D overlay is a separate estimate. The 3D pass transforms Vision's coordinates into camera space, removes pelvis translation and smooths the result. Each local `Saved/Capture/stroke*.csv` has 60 rows at 30 Hz. Row 30 (zero-based) is the intended contact. Each row contains a blend weight followed by XYZ triples in centimetres, in the order in `Scripts/retarget.py`. Replace those files to try other estimators on the same strokes.
 
-`CapturedPose.cpp` uses these tracks in comparisons and rallies. The simulation still controls travel, planted feet and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
+`CapturedPose.cpp` uses these tracks in comparisons and `-LegacyPose` rallies. The simulation still controls travel, planted feet and contact. The moving forehand falls back to the game after contact because the estimate turns the torso the wrong way. A side render helps spot errors but cannot validate depth without a second recording.
 
 ### Compare the stabilised hybrid
 

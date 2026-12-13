@@ -49,6 +49,7 @@ void ABaselineGameMode::BeginPlay()
     if (FParse::Param(FCommandLine::Get(),TEXT("Technique"))) ReviewFrame=0;
     bRally=FParse::Param(FCommandLine::Get(),TEXT("Rally"));
     bDemo=FParse::Param(FCommandLine::Get(),TEXT("RallyCheck"));
+    bContinuous=bDemo && FParse::Param(FCommandLine::Get(),TEXT("Continuous"));
     FString Take;
     if (bRally && bDemo && FParse::Value(FCommandLine::Get(),TEXT("FootworkStudy="),Take))
     {
@@ -62,6 +63,12 @@ void ABaselineGameMode::BeginPlay()
             FPlatformMisc::RequestExit(false);
             return;
         }
+    }
+    if (bRally && bDemo && FParse::Param(FCommandLine::Get(),TEXT("DriveReview")))
+    {
+        bCourtLevel=FParse::Param(FCommandLine::Get(),TEXT("CourtLevel"));
+        DriveFolder=FPaths::ProjectSavedDir()/TEXT("Drives")/(bCourtLevel ? TEXT("court") : TEXT("rear"));
+        IFileManager::Get().MakeDirectory(*DriveFolder,true);
     }
     if (ReviewFrame<0 || FParse::Param(FCommandLine::Get(),TEXT("Rig"))) InitRig();
     bFixedFrames=(bCheck || bDemo) && !FParse::Param(FCommandLine::Get(),TEXT("RealTime"));
@@ -87,7 +94,8 @@ void ABaselineGameMode::BeginPlay()
         {
             FarRig=CreateAthlete(Rig->GetSkeletalMeshAsset(),true);
         }
-        for (int i=0;i<4;++i) LoadTrack(i,Tracks[i]);
+        bLiveMotion=Rig && StudyFolder.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("LegacyPose"));
+        if (!bLiveMotion) for (int i=0;i<4;++i) LoadTrack(i,Tracks[i]);
         if (bDemo) Match.Start(Game);
     }
     if (bCheck)
@@ -171,7 +179,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     Stick.X += int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
     Stick.Y += int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
     Stick = Stick.Size()<.14 ? FVector::ZeroVector : Stick.GetClampedToMaxSize(1.);
-    if (bCheck)
+    if (!DriveFolder.IsEmpty()) Stick=ReviewInput();
+    else if (bCheck)
     {
         CheckFrame();
         Stick = Game.Time>7.55 && Game.Time<8.1 ? FVector(0,1,0) : FVector::ZeroVector;
@@ -222,6 +231,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         Accumulator -= Tennis::Step;
         ++Steps;
         const auto Event = PlayStep(Stick);
+        if (bLiveMotion)
+        {
+            Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber);
+            Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber);
+        }
         if (Event!=Tennis::Event::None)
         {
             PlayImpact(Event);
@@ -244,7 +258,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     {
         DrawRallyPlayer(false);
         DrawRallyPlayer(true);
-        if (!StudyFolder.IsEmpty())
+        if (!DriveFolder.IsEmpty()) ReviewDrive();
+        else if (!StudyFolder.IsEmpty())
         {
             const int Frame=FMath::RoundToInt32(Game.Time*60);
             if (Frame>=285 && Frame<465)
@@ -261,7 +276,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             if ((Window || FParse::Param(FCommandLine::Get(),TEXT("SwingFrames"))) && Game.Time>From && Game.Time<To)
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
                     FString::Printf(TEXT("%s%d.png"),Window ? TEXT("Frames/Frame") : TEXT("Swing"),FMath::RoundToInt32(Game.Time*60))),true,false);
-            if (CheckStage<UE_ARRAY_COUNT(Times) && Game.Time>=Times[CheckStage])
+            else if (CheckStage<UE_ARRAY_COUNT(Times) && Game.Time>=Times[CheckStage])
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
                     FString::Printf(TEXT("Rally%d.png"),CheckStage++)),true,false);
             ++StepsPerFrame[FMath::Min(Steps,8)];
@@ -287,6 +302,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         PoseMs.Add((AfterPose-AfterSim)*1000);
         FrameMs.Add(DeltaSeconds*1000);
     }
+    if (!DriveFolder.IsEmpty()) return;
     if (CourtCamera && bGripCamera)
     {
         const FVector Focus=AthleteMesh->GetComponentTransform().TransformPosition(FVector(9,0,0));

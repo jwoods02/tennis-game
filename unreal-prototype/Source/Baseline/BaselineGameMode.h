@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
-#include "Practice.h"
+#include "DriveMotion.h"
 #include "BaselineGameMode.generated.h"
 
 namespace Tennis { struct Pose; }
@@ -36,7 +36,7 @@ public:
     Tennis::Practice Game;
     Tennis::Rally Match;
     bool bRally=false;
-    bool IsFootworkStudy() const { return !StudyFolder.IsEmpty(); }
+    bool IsFootworkStudy() const { return !StudyFolder.IsEmpty() || !DriveFolder.IsEmpty(); }
     double MarkUntil=-1;
     bool bDrill = false;
     bool bFrozen = false;
@@ -49,6 +49,13 @@ private:
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> FarRig;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
     bool bDemo=false;
+    bool bContinuous=false;
+    Tennis::DriveMotion Motion[2];
+    bool bLiveMotion=false;
+    FString DriveFolder;
+    int DriveFrame=0;
+    FVector ReviewInput();
+    void ReviewDrive();
     FString StudyFolder;
     bool bCourtLevel=false;
     bool bGripCamera=false;

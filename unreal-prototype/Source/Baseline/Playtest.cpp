@@ -79,7 +79,7 @@ Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
     const bool Held=Receiver.Holding;
     const int Points=bRally ? Match.Played : Game.Attempts;
     // Let one ball go past in playback to exercise point logging and the next feed.
-    const bool AutoReturn=bDemo && (Match.Played>0 || Match.Hits<6);
+    const bool AutoReturn=bDemo && DriveFolder.IsEmpty() && (bContinuous || Match.Played>0 || Match.Hits<6);
     const Event E=bRally ? Match.Tick(Game,Stick,AutoReturn) : Game.Tick(Stick);
     if (LoggedFeed!=Game.FeedNumber)
     {

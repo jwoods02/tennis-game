@@ -2,18 +2,83 @@
 
 The player needs to see a stroke coming. A short block and a full wind-up should look different before the opponent hits. Foot plants, racket contact and the sound of impact should agree with the simulation.
 
+## Video references
+
+Use only **4:20–7:00** and **9:30–about 16:00** of `Semi-Pro Gameplay - Similar Camera Angle.mp4` for match movement. Skip the vlog sections. Around 12:21, watch the wide reach and how the player turns back into court. Use `High Level Play Example.mp4` for match footwork and the two technique videos for grip, shoulder turn and racket path.
+
+### Reading the practice strokes
+
+In `Alcaraz Slow Mo Technique.mp4`, use **0:55–1:27** for a moderate practice effort. Treat 4–6 out of 10 as an artistic reference. The game’s charge value measures how long the input was held. The two scales have no direct conversion.
+
+[Video Understanding](https://help.openai.com/en/articles/20001708-analyze-uploaded-videos-with-video-understanding) sampled the selected clip and the two Unreal angles. Stepping the 60 fps files locally made the order of the grip change, drop and elbow opening clearer. To check for replays, compare each slow frame to the closest normal-speed image by mean absolute brightness difference over the central court at 96×54. Fitting a line to the matching frame numbers over 1:01.20–1:07.00 and 1:12–1:21 gives slowdowns of about 4.73× and 4.53×. These are two strokes, each shown twice. The cut times are about 1:01.18 and 1:11.53.
+
+Times below are on the original video clock. The impact estimates are visual landmarks. Motion blur and the rear camera obscure the exact moment the ball touches the strings. Finger positions, exact grip bevel, joint torque and pressure under each shoe cannot be recovered reliably here.
+
+Across all 32 seconds there are five distinct contacts. The forehands around **0:57.23** and **1:25.82** stay more grounded than the replayed forehand. **0:56.50** and **1:25.18** show the left hand steadying the racket throat before release. The backhand around **1:23.42** shows a lower pickup while moving left. Compare these alternate landings before adding more lift to a standard drive.
+
+| Practice moment | What to watch | How the Unreal middle ball compares |
+| --- | --- | --- |
+| 0:58.30–0:59.20 | Split, push to the right, two hands turning the racket together. The left hand comes away as the right carries the grip up. | Start from a shared ready grip. Turn the hand around the handle early, then keep its fit through the hit. |
+| 0:59.58–0:59.70 · replay 1:03.19–1:03.55 | The left arm reaches across. The right elbow still has room to open. | The free arm now stays higher, then folds clear of the racket. Its timing is more regular than in the video. |
+| 1:03.79–1:04.27 | The grip travels forward while the head trails and dips. The left elbow folds back and stays up. | At 5 game frames before contact the string centre trails the hitting hand by about 30 cm along the court. The shaft and face are controlled separately. |
+| **0:59.90 · replay 1:04.40** to 1:05.70 | The hitting arm is long, then carries forward before wrapping. The feet draw in underneath the body. | At 1.55 s in the Unreal pair the right elbow is about 142°. It opens a little more over the next two frames. The feet stay farther apart. |
+| 1:09.40–1:09.80 · replay around 1:14–1:16 | The left hand moves onto the upper handle. There is a short reach away from the chest during the turn, then the upper elbow softens. | The game keeps a more compact coil. Both palms share one handle, with the left above the right. |
+| 1:09.93–1:10.07 · replay 1:16.30–1:16.90 | The racket head stays above the hands until late. The front leg steps into the shot as the head drops. | The revised preparation keeps the head up longer. The game still plants wider and more square to the net. |
+| **1:10.13 · replay 1:17.27** to 1:19 | Both arms lengthen into the ball. The hands stay together over the right shoulder. The trailing heel rises and the back leg comes through. | At 4.45 s in the Unreal pair the elbows are about 150° right and 148° left. The mannequin pushes off both legs more evenly. This is the most useful next stance comparison. |
+
+Subtract 55 seconds from the original video clock to seek inside the 32-second cut. Sync the practice and Unreal videos at contact and compare the lead-in and exit independently. The rear cameras, distances travelled and feeds differ. Check the court angle before interpreting a short-looking arm in projection.
+
 ## Unreal rally
 
-Use `0a640c8` as the reference for movement and timing. Judge the stroke from behind at rally speed as well as from the side. On a balanced drive, the hips load over the outside foot, then move across before the trailing foot steps through. The shoulders follow. A running player transfers less weight across the stance.
+Both rally mannequins use a hybrid of authored swing paths and procedural foot placement. The forehand study C supplied the approach to the controls. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) evaluates new curves against each live shot. The fixed Blender take stays in the separate A/B/C study. There is no motion database or nearest-pose search.
 
-The player holds the racket in the right hand at rest. The left hand joins during a two-handed backhand, then leaves during the follow-through. It stays free on a forehand or slice. On a drive the strings close during the drop, then square up as the arm and racket move through contact together. A full drive finishes over the opposite shoulder. A rushed return finishes shorter and a slice stays lower.
+1. [Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) and [Footwork.cpp](../unreal-prototype/Source/Baseline/Footwork.cpp) still own shot selection, player position, timing and contact. The pose reads both players after each 240 Hz simulation step. It cannot move the simulated player or ball.
+2. Each player has an independent turn, load, split and pair of shoes. The pose approaches a shared ready position when the predicted side changes. The swing curves use 60 Hz frame units with zero at contact. A held preparation can approach the hit on late releases. A mistimed swing with no contact can finish at its own pace.
+3. Height changes the crouch, reach, racket drop and upward path continuously. Speed, charge, balance and shot type adjust the transfer and finish. The backhand’s top hand holds the same handle through the wrap. Slice releases that hand. The racket centre is fitted to the simulated ball at impact.
+4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. The earlier optional Vision tracks remain available with `-LegacyPose`.
 
-1. [Footwork.cpp](../unreal-prototype/Source/Baseline/Footwork.cpp) moves the player at 240 Hz. Animation never feeds root motion back into the simulation.
-2. [Athlete.cpp](../unreal-prototype/Source/Baseline/Athlete.cpp) builds the stance, weight shift, arm targets and racket path. [CapturedPose.cpp](../unreal-prototype/Source/Baseline/CapturedPose.cpp) blends the optional upper-body tracks into those targets. The support hand follows the grip rather than a separately estimated wrist.
-3. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) checks the mannequin's bone names at load and caches their indices. It solves the limbs and sends each player a separate snapshot of local bone transforms.
-4. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates that snapshot on a `USkeletalMeshComponent` after the game tick. Unreal can evaluate the pose without reading mutable gameplay state. The animation proxy maps the bones the current level of detail needs back to the mesh.
+### Compare six groundstrokes
 
-This is a native animation instance, not a layered Animation Blueprint. Before fitting a different skeleton, map its rest pose and axes, check the fingers and limb lengths, and decide how to drive twist and corrective bones. The editor mannequin and local motion tracks are not shipping assets.
+Open `Saved/Drives/index.html` from `unreal-prototype`. Compare heights first, select one height to see the entire approach, then switch between court level and behind. Space plays or pauses. Arrow keys step through 60 Hz frames. All six near-player feeds use topspin and about 76% charge. Height labels refer to ball centre in centimetres. The different incoming trajectories also change arrival time and depth.
+
+| Drive | Contact height | Pelvis at load | String rise | Right elbow | Left elbow | Return towards centre |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forehand low | 62 | 62 | 65 | 145° | free | 48 |
+| Forehand middle | 104 | 71 | 59 | 142° | free | 48 |
+| Forehand high | 134 | 75 | 36 | 146° | free | 39 |
+| Backhand low | 61 | 62 | 64 | 150° | 147° | 49 |
+| Backhand middle | 105 | 71 | 53 | 150° | 148° | 48 |
+| Backhand high | 130 | 74 | 37 | 151° | 148° | 38 |
+
+Distances are centimetres. Frame zero is the first rendered sample at or after contact. Load is pelvis height at −9, string rise is the vertical displacement from −3 to +3, and recovery is lateral pelvis travel from +17 to +31. In these six shots the pelvis travels 21–22 cm forward by +15 and rises about 6.5–6.6 cm in the recovery interval. Elbow angles are shoulder–elbow–wrist with 180° straight. At −19 the middle backhand measures 75° right and 85° left. The angles describe the mannequin.
+
+The middle forehand’s hitting face points about 35° down at −5, 2° up at contact and 14° down at +8. The middle backhand moves from 22° down to 4° up to 7° down. These are the elevations of the hitting face normal. The near-vertical contact and slight opening just after it deserve another look. The two ankles are about 77 cm apart on the middle forehand and 81 cm on the middle backhand at contact. The resemblance between those two plants is more conspicuous than the difference in elbow angle.
+
+In the 18-second continuous replay, watch **6.39–8.58 s**. The near player goes from a wide flat forehand through recovery to a backhand released 130 ms late. The game records a rescued hit. Compare it with the lower backhand at **10.81 s** and the waist-high one at **16.09 s**. The original pose and the live pose produced identical playtest records in the six-feed review, standard replay and continuous replay. The largest interpolated distance from the target string centre was 1.09 cm in the review and 0.99 cm across the 13 rally hits. These checks cover those replays only.
+
+Rebuild from `unreal-prototype` with Unreal 5.9, Python 3.10+ and FFmpeg with libx264. Keep the associated `Saved/Playtests` files. The checker compares their recorded events byte for byte, including sampled player and ball positions. The reruns also check joint jumps, grip placement, support hand, plants, recovery, and the string centre interpolated to the simulation hit between video frames. Flat-foot drift excludes pivots, lifts and resets.
+
+```sh
+./launch.command drives court -LegacyPose -AuditOnly
+cp Saved/Drives/court/run.log Saved/Drives/baseline.log
+./launch.command drives court
+./launch.command drives rear
+python3 -B Scripts/check_drives.py --render --reference Saved/Drives/baseline.log
+./launch.command rallycheck 720p -Continuous -LegacyPose
+cp Saved/rallycheck.log Saved/Drives/old-long.log
+./launch.command rallycheck 1080p -Continuous -FramesFrom=0 -FramesTo=18.005
+python3 -B Scripts/check_drives.py --rally --reference Saved/Drives/old-long.log
+```
+
+`--render` also writes `Unreal-court-pair.mp4` and `Unreal-rear-pair.mp4` with both middle shots. `--rally` writes `Rally.mp4`. The standard fixed replay deliberately leaves the seventh ball to test the point reset. `-Continuous` asks the scripted receiver to keep trying. For a quicker check use `./launch.command drives court -AuditOnly` and `python3 -B Scripts/check_drives.py Saved/Drives/court/run.log`. Audit mode refreshes the log only. Keep video files and raw references outside version control.
+
+### How much animation for V1?
+
+Treat the six contacts as test examples for two continuous drive families. A starting budget for baseline play is **24 reference examples**. Test both wings at three heights in three situations (set, running wide, jammed) for 18, plus six slices. Reuse the approach and recovery where the same foot actually takes the weight. Add a variant when the landing foot, balance or finish changes visibly. A neutral step-through backhand is the next useful comparison against the current wide stance.
+
+Flat, slice and loop have modifiers. They have less dedicated coverage than the topspin drives. Serves, volleys and overheads need separate review. If enough real movement clips become available, try Motion Matching for the approach and exit, keeping the shot and the contact constraint independent. A search can only select steps that exist in its library.
+
+### Legacy capture audit
 
 Run `./launch.command audit` from `unreal-prototype`, then `python3 Scripts/check_motion.py Saved/Hybrid/audit.log`. The audit checks the solved motion. The launcher also checks the pelvis, feet and hands after Unreal evaluates them. Run `./launch.command rallycheck 1080p` to check both players together.
 
@@ -25,7 +90,7 @@ For the right-handed forehand drive, aim halfway between Eastern and semi-Wester
 
 On the [two-handed backhand](https://www.tennis.com/news/articles/six-steps-to-the-perfect-two-handed-backhand), the right hand sits low and the left takes an Eastern forehand grip above it. The [top hand drives through the ball](https://www.usta.com/en/home/improve/tips-and-instruction/national/improve-your-game--the-driving-force-in-your-two-handed-b.html). Let the left shoulder follow that reach instead of pulling the palm off the racket.
 
-The rig estimates the palm normal from the wrist and knuckles. Its forehand target is 22.5° from the string normal, not a 22.5° wrist bend. This is an animation approximation, not a measurement of a player's knuckle placement. The audit checks palm roll and distance to the handle for four frames either side of impact and at impact. Pass a second audit log to `check_motion.py` to compare the legs, hip position and torso turn with an earlier build.
+The legacy capture rig estimates the palm normal from the wrist and knuckles. Its forehand target is 22.5° from the string normal, not a 22.5° wrist bend. This is an animation approximation, not a measurement of a player's knuckle placement. The audit checks palm roll and distance to the handle for four frames either side of impact and at impact. Pass a second audit log to `check_motion.py` to compare the legs, hip position and torso turn with an earlier build.
 
 ## Compare the split step, forehand and recovery
 

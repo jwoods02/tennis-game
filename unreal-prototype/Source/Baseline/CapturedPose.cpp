@@ -1,5 +1,6 @@
 #include "BaselineGameMode.h"
 #include "Athlete.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Misc/FileHelper.h"
 
 bool ABaselineGameMode::LoadTrack(int Stroke,TArray<FMotionFrame>& Frames) const
@@ -34,6 +35,13 @@ void ABaselineGameMode::DrawRallyPlayer(bool Far)
     const auto& State=Far ? Match.Opponent : Game;
     auto& Prior=History[int(Far)];
     Tennis::Pose Body(State,Accumulator);
+    if (bLiveMotion && Rig->IsVisible())
+    {
+        Motion[int(Far)].Apply(State,Body);
+        DrawAthlete(Body,Far);
+        Prior.Valid=true;
+        return;
+    }
     const double Since=State.Swing-State.Duration;
     const bool Preparing=State.State==Tennis::Phase::Incoming && !State.Committed && Since>.64;
     if (Preparing && State.ReleaseIn>.55)
