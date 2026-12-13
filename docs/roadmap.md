@@ -2,32 +2,33 @@
 
 Keep [the web prototype](../web-prototype/) playable while we compare engines. The choice depends on whether we can produce convincing tennis and still iterate quickly with AI assistance.
 
-## Playable checkpoint
+## Next: make the baseline rally fun
 
-James preferred the [1080p Mac rally](playtesting.md#unreal-rally-checkpoint) at `eace237`. Use it as the reference for movement, preparation and weight transfer. Both players use the [native animation pipeline](animation.md#unreal-rally). Keep the ball machine and web prototype playable. The older packaged app does not reproduce this rally.
+James plays [`Play Rally.command`](../README.md#rally-against-the-cpu-on-mac). The movement and strokes look good. The ball and the hit don't yet feel right. Work in this order, one playtest at a time.
 
-## Feedback to revisit, one playtest at a time
+1. **Choose the shot directly.** A flat, B topspin, X slice, Y lob. Move start and guides elsewhere.
+2. **Rework the hit.** Contact happens where the ball is when the swing arrives, so the player can take it early or let it drop. Poor timing gives a poor shot, not an air swing. Holding a shot button keeps moving the player to the right spacing, including round a ball at the body. Let them back up to the fence.
+3. **Make the ball a real object.** Draw it in the scene, turn it with its spin, cast a shadow, hit the net and fence, and keep it moving after the point. Offer a stronger shadow as an option.
+4. **Give each shot its own shape and risk.** Heavier topspin that kicks, flat that stays low, slice that skids. Errors come from timing, spacing and power.
+5. **Make power and timing readable.** Show the load in the legs. A timed, balanced forehand should look and feel far better than a stretched one.
+6. **Vary the CPU.** It hits flat for most shots, which hides the differences between strokes.
+
+Serves, net play and full matches come after the rally is fun.
+
+## Later
 
 The order below is a proposal. The test of tactical variety is whether a player can pull the CPU wide with a controlled topspin angle, then hit a flat winner down the line. Trying to hammer the first ball should be a different bet.
 
-1. **Make room for a centre feed.** Prepare early without touching the stick. With time to spare, the player should take small steps to create space for a forehand. Reward ideal spacing with shot quality. Compare an early load, a rushed body ball and a wide feed. Keep the neutral ready stance until the player shows intent, and don't bring back automatic chasing or centre recovery.
-2. **Choose the shot directly.** Try A for topspin, X for flat, B for slice, Y for lob and LB+B for a drop shot. These are candidate bindings, not the current controls. Decide where start and guides move, and keep keyboard alternatives.
-3. **Make power a choice.** Early preparation should leave the option of a controlled shot. Compare angle, pace, precision, timing and recovery off the same feed. A hard drive down the line should demand more precision than a crosscourt rally ball. Decide how the player asks for power separately from getting ready.
-4. **Show the difference without the HUD.** From behind, look for a deeper leg load, a grounded push through contact and a convincing landing. A balanced full drive can lift the player briefly. A rushed return should stay compact. Check knee and calf twitches, traction and foot slip on reversals. Try a split step at opponent contact and subtle weight shifts while waiting.
-5. **Fit one original human athlete.** Compare the mannequin and athlete on a low backhand and running forehand before making another player. Check grip, clothing, proportions, asset rights and packaging.
-6. **Play a complete singles match.** Bring over approaches, volleys and overheads from the web reference. Add first and second serves, faults, returns, sets and tiebreaks. Test passing shots and defensive lobs against the CPU.
-7. **Improve presentation.** Revisit court materials, lighting, the ball and sound. Measure sustained frame time and memory on Mac and a physical iPhone before choosing mobile settings.
+1. **Show the difference without the HUD.** From behind, look for a deeper leg load, a grounded push through contact and a convincing landing. A balanced full drive can lift the player briefly. A rushed return should stay compact. Check knee and calf twitches, traction and foot slip on reversals. Try a split step at opponent contact and subtle weight shifts while waiting.
+2. **Play a complete singles match.** Bring over approaches, volleys and overheads from the web reference. Add first and second serves, faults, returns, sets and tiebreaks. Test passing shots and defensive lobs against the CPU.
+3. **Improve presentation.** Revisit court materials, lighting, the ball and sound. Measure sustained frame time and memory on Mac and a physical iPhone before choosing mobile settings.
 
 ## Decide before adding more realism
 
-The [movement review](playtesting.md#movement-review-after-98f9afc) exposed the following limits. The scripted results describe those test cases, not every player or shot.
+See the [known limits](physics.md#known-limits) of the ball and the hit too.
 
-1. **A mistimed swing misses the ball.** A release more than 160 ms out is an air swing for both players. In 291 scripted Club points the CPU lost 113: 106 air swings and 7 balls it didn't reach. None went long or into the net. Turn large timing errors into poor shots before tuning difficulty.
-2. **The tested shots were too safe.** From a set position, all 1,296 returns released inside the green window landed in across the sampled aims, charges and strokes. No shot went out in the scripted Club points either.
-3. **Competitive is out of reach.** The scripted player lost 152 of 180 points to balls it could not reach. Check the CPU's width and pace against the 1.18 s a shot allows before blaming movement.
-4. **The ball is drawn on the HUD.** Read from the code, not tested: it can't be hidden by a player or the net, casts no real shadow and can't blur. Draw it in the scene before judging contact on a human athlete.
-5. **The [native animation instance](animation.md#unreal-rally) still targets the mannequin.** Verify retargeting and corrective bones on one athlete before building a library of clips.
-6. **The packaged app falls back to the procedural player.** The mannequin loads from an editor-only engine plugin and the motion tracks from `Saved/`. Neither ships.
+1. **Competitive may still be out of reach.** The scripted stand-in won 18 of 60 points and couldn't reach 30 of 630 balls. Check the CPU's width and pace before blaming movement.
+2. **A packaged app can't start.** The mannequin loads from an editor-only engine plugin. Ship our own skeleton data before packaging.
 
 ## Decide before porting
 

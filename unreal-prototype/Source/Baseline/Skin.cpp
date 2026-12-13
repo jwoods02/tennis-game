@@ -1,5 +1,4 @@
 #include "Skin.h"
-#include "Human.h"
 #include "AthleteSurface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -156,12 +155,16 @@ void PoseBones(const HumanPose& P,Bone* Bones)
 }
 }
 
-bool DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
+namespace
+{
+PlayerSkin::Asset Model;
+}
+
+bool LoadSkin() { return Model.Load(); }
+
+void DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
 {
     using namespace PlayerSkin;
-    static Asset Model;
-    static const bool Loaded=Model.Load();
-    if (!Loaded) return false;
 
     Bone Bones[BoneCount];
     PoseBones(Pose,Bones);
@@ -197,6 +200,5 @@ bool DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
         Target.Normals[C]+=Normal;
     }
     for (auto& Normal : Target.Normals) Normal.Normalize();
-    return true;
 }
 }

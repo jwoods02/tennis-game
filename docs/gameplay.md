@@ -1,12 +1,10 @@
 # Gameplay
 
-## Unreal practice
+## Unreal rally
 
-See [the Mac controls](../README.md#practise-on-mac). Try the same backhand against flat, topspin and slice feeds before changing the court. Then try a wide ball. Compare holding A while standing still with starting a run and holding A on the way. The latter should let you prepare without stopping. Try reversing direction after contact: the first step should slow the run before you can push back.
+See [the Mac controls](../README.md#rally-against-the-cpu-on-mac). Try a wide ball. Compare holding A while standing still with starting a run and holding A on the way. The latter should let you prepare without stopping. Try reversing direction after contact: the first step should slow the run before you can push back.
 
-Use Y to check how the predicted bounce, contact and foot position differ. The direction of the incoming ball relative to the player determines the wing. B chooses the return spin separately from the machine's incoming spin.
-
-In Unreal, launch with `-Rally -MixFeeds` to vary the opening ball's placement, speed and spin, and use `-RallySeed=380119` to repeat the opening. Add `-CourtPace` to let the CPU and demo player time their runs and recoveries to the incoming ball while you retain full stick control in manual play. Wide balls can still force a sprint, and both players reset to the middle between points.
+Use Y to check how the predicted bounce, contact and foot position differ. Feeds vary in placement, speed and spin. The CPU times its runs and recoveries to the incoming ball while you keep full stick control. Wide balls can still force a sprint, and both players reset to the middle between points.
 
 ## Web controls
 

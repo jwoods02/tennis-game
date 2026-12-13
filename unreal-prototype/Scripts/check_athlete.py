@@ -6,8 +6,7 @@ from pathlib import Path
 import re
 import statistics
 
-from check_drives import elbow_angle, impacts, playtest, require, samples
-from check_motion import angle
+from pose_trace import angle, elbow_angle, impacts, playtest, require, samples
 
 
 def subtract(a, b):

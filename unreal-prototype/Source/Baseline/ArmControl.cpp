@@ -94,7 +94,7 @@ void Tennis::ArmTrajectory::Advance(Pose& P,const DriveMotion& Drive)
     {
         const double Incline=FMath::DegreesToRadians(12.71+(i ? -P.GripDiagonal : P.TopDiagonal));
         const double Roll=FMath::DegreesToRadians(i ? P.GripRoll : P.TopRoll);
-        const double Fit=i ? P.GripFit : P.Capture*P.SupportGrip;
+        const double Fit=i ? 1. : P.Capture*P.SupportGrip;
         const V Offset(10.48*FMath::Sin(Incline)-Fit*.65,(i ? 1 : -1)*(2.7+Fit*.1),10.48*FMath::Cos(Incline));
         Socket[i]=P.Shoulders[i]+Frame.RotateVector(Q(V::ForwardVector,Roll).RotateVector(Offset))-P.Axis*(i ? 0. : 9.5);
     }

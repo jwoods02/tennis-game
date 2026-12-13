@@ -158,26 +158,6 @@ void Warp(UpperBody& Body,Q& R,const StrokeCapture& C,V Goal,double Closure,doub
         Body.Palm=FMath::Lerp(Body.Palm,Body.Wrist[0]+R.RotateVector(GripOffset(C,0)-V(9.5,0,0)),.5);
 }
 
-void OriginalLegs(Pose& P,const OpticalFrame& Frame,V Origin,double Weight)
-{
-    P.Hip=FMath::Lerp(P.Hip,Origin+Frame[0],Weight);
-    P.Hips=BlendYaw(P.Hips,Across(Frame[12]-Frame[4]),Weight);
-    for (int i=0;i<2;++i)
-    {
-        const int Base=i ? 12 : 4;
-        const V Shoe=Frame[Base+4]-Frame[Base+3];
-        const double Yaw=Shoe.Rotation().Yaw;
-        const double Heel=FMath::Clamp(-Shoe.Rotation().Pitch-11.,0.,69.);
-        const double Radians=FMath::DegreesToRadians(Heel);
-        const double Sole=16*FMath::Sin(Radians)+13.4657*FMath::Cos(Radians);
-        V Ankle=Origin+Frame[Base+2];
-        Ankle.Z=FMath::Max(Sole,Ankle.Z+3.5)-5.4657;
-        P.Ankles[i]=FMath::Lerp(P.Ankles[i],Ankle,Weight);
-        P.FootYaw[i]=BlendYaw(P.FootYaw[i],Yaw,Weight);
-        P.Heel[i]=FMath::Lerp(P.Heel[i],Heel,Weight);
-        P.Knees[i]=FMath::Lerp(P.Knees[i],Origin+Frame[Base+1],Weight);
-    }
-}
 }
 
 void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Drive,const Practice& G)
@@ -206,8 +186,8 @@ void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Driv
     Read=true;
     Released=false;
     if (Keep) return;
-    Speed=Raw ? 1. : FMath::Lerp(.78,1.09,Charge);
-    if (Clip && G.ModelStroke && !Raw)
+    Speed=FMath::Lerp(.78,1.09,Charge);
+    if (Clip)
     {
         const auto Plan=SwingIntent::Plan(Type,Charge,0.,Prediction.Balance,G.Contact-Landing,G.Side);
         Speed=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,1.16);
@@ -217,10 +197,10 @@ void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Driv
 void OpticalMotion::Advance(const StrokeLibrary& Library,DriveMotion& Drive,const Practice& G,int Feed)
 {
     SampleTime(Library,Drive,G,Feed);
-    Pose& Body=Current.Emplace(G);
+    Pose& Body=Current.Emplace();
     Drive.Apply(G,Body);
     Apply(Drive,G,Body);
-    if (!Raw) Path.Advance(Body,Drive);
+    Path.Advance(Body,Drive);
 }
 
 void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,const Practice& G,int Feed)
@@ -228,10 +208,8 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
     using namespace Optics;
     if (Point!=Feed)
     {
-        const bool Original=Raw;
         *this=OpticalMotion{};
         Point=Feed;
-        Raw=Original;
     }
     const double T=Drive.Frame;
     const bool Incoming=G.State==Phase::Incoming && G.HitFrame>0;
@@ -254,14 +232,10 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
     Drive.Stance={};
     if (!Clip) return;
     PhaseWeight=FMath::Min(1.,PhaseWeight+Step*5.);
-    if (!Raw && T<0)
+    if (T<0)
     {
-        double Rate=FMath::Lerp(.78,1.09,Charge);
-        if (G.ModelStroke)
-        {
-            const auto Plan=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,Target-Landing,Drive.Wing);
-            Rate=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,1.16);
-        }
+        const auto Plan=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,Target-Landing,Drive.Wing);
+        const double Rate=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,1.16);
         Speed+=FMath::Clamp(Rate-Speed,-Step*1.8,Step*1.8);
     }
     const double Pre=Clip->Strike/Clip->Hz*60;
@@ -271,7 +245,6 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
     const double Exit=1-Ramp(FMath::Max(8.,Post-4.),Post+10,SourceTime);
     Influence=FMath::Min3(Enter,Exit,Ramp(0,1,PhaseWeight))*Zone(-36,-18,20,42,T);
     SourceFrame=FMath::Clamp(Clip->Strike+SourceTime*Clip->Hz/60,0.,double(Clip->Samples.Num()-1));
-    if (Raw || !Drive.Athletic) return;
     auto& Guide=Drive.Stance;
     const auto Load=Clip->Sample(Clip->Strike-.12*Clip->Hz);
     Guide.Plant=Drive.Wing<0 ? .83 : .35;
@@ -307,10 +280,7 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
 void OpticalMotion::Apply(const DriveMotion& D,const Practice& G,Pose& P) const
 {
     using namespace Optics;
-    P.Constrained=true;
-    P.TopRoll=106.;
-    P.TopDiagonal=9.;
-    if (!Raw) ApplySlice(P,D,G);
+    ApplySlice(P,D,G);
     const double W=Influence;
     if (!Clip || W<=0) return;
     const int Side=Clip->Wing;
@@ -324,31 +294,27 @@ void OpticalMotion::Apply(const DriveMotion& D,const Practice& G,Pose& P) const
     const double Spring=Zone(-13,-3,2,12,T);
     const double After=Back ? Zone(0,5,7,15,T) : Zone(0,9,15,29,T);
     const double Before=Zone(-17,-6,-5,0,T);
-    const double Shape=Raw ? 0 : Flat ? -1. : Loop ? 1. : 0.;
+    const double Shape=Flat ? -1. : Loop ? 1. : 0.;
     const Q Brush(V::ForwardVector,FMath::DegreesToRadians(Side*Shape*(13*After-8*Before)));
     Q R=Brush*Sample.Racket(Side);
     UpperBody Body(*Clip,Sample,R);
-    if (Raw) OriginalLegs(P,Sample,Landing,W);
-    else
+    const V Travel=G.Player-Landing+(Sample[0]-Impact[0])*(1-.85*Race);
+    const double Angle=Flat ? -.025 : Loop ? -.16 : -.094;
+    Warp(Body,R,*Clip,Target+Travel-P.Hip,Angle,-Side*G.Aim.Y*.08,Spring);
+    P.HitWeight=Zone(-6.,-.85,.85,5.4,T)*W;
+    if (P.HitWeight>0.)
     {
-        const V Travel=G.Player-Landing+(Sample[0]-Impact[0])*(1-.85*Race);
-        const double Angle=Flat ? -.025 : Loop ? -.16 : -.094;
-        Warp(Body,R,*Clip,Target+Travel-P.Hip,Angle,-Side*G.Aim.Y*.08,Spring);
-        P.HitWeight=Zone(-6.,-.85,.85,5.4,T)*W;
-        if (P.HitWeight>0.)
-        {
-            const auto Delivery=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,
-                Target-Landing+V(BallRadius,0,0),Side);
-            const V Recorded=Clip->Velocity*Speed;
-            const double Through=FMath::Clamp(Delivery.Forward,Recorded.X*.68,Recorded.X*1.37);
-            const double Lateral=Recorded.Y*.7+G.Aim.Y*Through*.12;
-            const V Tangent(Through,Lateral,Through*Delivery.Lift);
-            const double Seconds=T/60.;
-            const V Curvature=Sample.Strings()-Clip->Reach-Recorded*Seconds;
-            const double Follow=.46+.54*Ramp(.25,2.9,FMath::Abs(T));
-            const double Energy=(G.ModelStroke ? 1. : .7)*(1.-Ramp(1.,4.2,FMath::Abs(T)));
-            P.StringPath=Target+FMath::Lerp(Recorded,Tangent,Energy)*Seconds+Curvature*Follow;
-        }
+        const auto Delivery=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,
+            Target-Landing+V(BallRadius,0,0),Side);
+        const V Recorded=Clip->Velocity*Speed;
+        const double Through=FMath::Clamp(Delivery.Forward,Recorded.X*.68,Recorded.X*1.37);
+        const double Lateral=Recorded.Y*.7+G.Aim.Y*Through*.12;
+        const V Tangent(Through,Lateral,Through*Delivery.Lift);
+        const double Seconds=T/60.;
+        const V Curvature=Sample.Strings()-Clip->Reach-Recorded*Seconds;
+        const double Follow=.46+.54*Ramp(.25,2.9,FMath::Abs(T));
+        const double Energy=1.-Ramp(1.,4.2,FMath::Abs(T));
+        P.StringPath=Target+FMath::Lerp(Recorded,Tangent,Energy)*Seconds+Curvature*Follow;
     }
     const V Offset=V(2*After,-Side*4*After,6*After-7*Before)*Shape;
     P.Capture=W;

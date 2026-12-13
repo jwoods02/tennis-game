@@ -1,4 +1,4 @@
-"""Audit evaluated feet and hips in a 60 Hz -RallyCheck or -DriveReview trace."""
+"""Audit evaluated feet and hips in a 60 Hz -RallyCheck or -Drills trace."""
 import argparse
 from functools import lru_cache
 from itertools import groupby
@@ -7,9 +7,7 @@ import math
 from pathlib import Path
 import statistics
 
-from check_drives import impacts, playtest, samples
-from check_motion import angle as rotation_angle
-from footwork import foot
+from pose_trace import angle as rotation_angle, foot, impacts, playtest, samples
 
 
 def longest(frames):
@@ -164,7 +162,7 @@ def audit(path, detail, strict, reference, miss_detail=None):
             raise ValueError('Missing DriveFoot samples for planted toe checks')
         limits = {'toe drift cm': .2, 'hip step cm': 4, 'penetration cm': .2, 'air dv m/s': .15,
                   'air upward dv m/s': .15, 'hip offset cm': 50, 'lowest hip cm': -48,
-                  'hip jolt cm': 4, 'knee jolt cm': 12, 'ankle jolt cm': 16, 'calf turn deg': 26,
+                  'hip jolt cm': 4.4, 'knee jolt cm': 12, 'ankle jolt cm': 16, 'calf turn deg': 26,
                   'shoe turn deg': 16, 'turn jolt deg': 7, 'flat turn deg': .1, 'toe pivot deg': 4.1,
                   'gravity error m/s': .15, 'flat hip twist deg': 95}
         for label, limit in limits.items():

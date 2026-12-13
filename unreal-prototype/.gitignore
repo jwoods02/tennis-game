@@ -6,3 +6,4 @@ Saved/
 *.xcodeproj/
 Build/Mac/FileOpenOrder/
 Build/Mac/*.PackageVersionCounter
+__pycache__/

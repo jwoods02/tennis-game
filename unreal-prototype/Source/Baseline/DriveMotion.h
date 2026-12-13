@@ -10,14 +10,13 @@ struct CourtLibrary;
 
 struct DriveMotion
 {
-    void Advance(const Practice& Player,const Practice& Other,int Point,bool AllowStep,bool Previous);
+    void Advance(const Practice& Player,const Practice& Other,int Point);
     void Apply(const Practice& Player,Pose& Body) const;
     FVector ContactGoal(const Practice& Player) const;
 
     double Frame=-60;
     int Wing=1;
-    bool StepThrough=false, PreviousMotion=false;
-    bool Athletic=false, Adaptive=false;
+    bool StepThrough=false;
     const CourtLibrary* Footage=nullptr;
     StanceGuide Stance;
     double Stretch=0, Jam=0, Defend=0, Flat=0;
@@ -41,6 +40,5 @@ private:
     double BrakeLean=0;
     void ReadArrival(const Practice& Player);
     FVector ReachShift(const Practice& Player,FVector Target,FVector Nominal,double T) const;
-    void StepFeet(const Practice& Player);
 };
 }

@@ -80,16 +80,12 @@ void ApplySlice(Pose& P,const DriveMotion& D,const Practice& G)
     const V Travel=G.Velocity*(FMath::Clamp(D.Frame,-6.,6.)/60.);
     const V Target=D.ContactGoal(G)+Travel;
     double Speed=FMath::Lerp(.85,1.03,D.Power);
-    double Drive=0.,Drop=1.;
-    if (G.ModelStroke)
-    {
-        const auto Plan=SwingIntent::Plan(Stroke::Slice,G.Charge,G.Error,G.Balance,Target-G.Player,D.Wing);
-        const double Window=1.-FMath::SmoothStep(4.,14.,FMath::Abs(D.Frame));
-        const double Rate=Plan.Forward/(Back ? 1080. : 1000.)*(1.-.12*D.Stretch+.08*D.Jam+.1*D.Defend);
-        Speed=FMath::Lerp(Speed,FMath::Clamp(Rate,.83,Back ? 1.19 : 1.24),Window);
-        Drop=FMath::Clamp(-Plan.Lift*(Back ? 1.51 : 1.4),.4,.82);
-        Drive=FMath::Clamp((Plan.Forward-550.)/680.,.54,1.38)*(Back ? 1. : 1.45);
-    }
+    const auto Plan=SwingIntent::Plan(Stroke::Slice,G.Charge,G.Error,G.Balance,Target-G.Player,D.Wing);
+    const double Window=1.-FMath::SmoothStep(4.,14.,FMath::Abs(D.Frame));
+    const double Rate=Plan.Forward/(Back ? 1080. : 1000.)*(1.-.12*D.Stretch+.08*D.Jam+.1*D.Defend);
+    Speed=FMath::Lerp(Speed,FMath::Clamp(Rate,.83,Back ? 1.19 : 1.24),Window);
+    const double Drop=FMath::Clamp(-Plan.Lift*(Back ? 1.51 : 1.4),.4,.82);
+    const double Drive=FMath::Clamp((Plan.Forward-550.)/680.,.54,1.38)*(Back ? 1. : 1.45);
     const double T=D.Frame*FMath::Lerp(Speed,1.,FMath::SmoothStep(10.,32.,FMath::Abs(D.Frame)));
     const double Late=FMath::SmoothStep(0.,8.,T)*(1-FMath::SmoothStep(18.,32.,T));
     const double Set=FMath::SmoothStep(-22.,-10.,T)*(1-FMath::SmoothStep(1.,18.,T));
