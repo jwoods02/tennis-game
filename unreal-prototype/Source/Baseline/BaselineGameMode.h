@@ -51,6 +51,7 @@ private:
     bool bDemo=false;
     FString StudyFolder;
     bool bCourtLevel=false;
+    bool bGripCamera=false;
     TArray<FString> StudyTrack;
     void StudyPose(Tennis::Pose& Body);
     FString PlaytestFile;

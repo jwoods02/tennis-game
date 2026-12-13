@@ -10,13 +10,14 @@ verify_pose() {
 }
 case "${1:-play}" in
   footwork)
-    [[ ${2:-} == [ABC] && ( ${3:-} == court || ${3:-} == rally ) ]] || { echo "Usage: launch.command footwork A|B|C court|rally"; exit 1; }
+    [[ ${2:-} == [ABC] && ( ${3:-} == court || ${3:-} == rally || ${3:-} == grip ) ]] || { echo "Usage: launch.command footwork A|B|C court|rally|grip"; exit 1; }
     if [[ $2 != A && ! -f "Saved/Footwork/$2.csv" ]]; then echo "Generate $2.csv first. See docs/animation.md."; exit 1; fi
     folder="$PWD/Saved/Footwork/$2-$3"
     mkdir -p "$folder"
     args=(/Game/Academy/California -game -Rally -RallyCheck "-FootworkStudy=$2" -unattended -nosplash -windowed -ResX=1280 -ResY=720
       '-ExecCmds=t.MaxFPS 120,r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5' "-abslog=$folder/run.log")
-    if [[ $3 == court ]]; then args+=(-CourtLevel); fi ;;
+    if [[ $3 == court ]]; then args+=(-CourtLevel); fi
+    if [[ $3 == grip ]]; then args+=(-GripCamera); fi ;;
   rally|rallycheck)
     case "${2:-720p}" in
       720p) display=(-ResX=1280 -ResY=720 '-ExecCmds=t.MaxFPS 60') ;;

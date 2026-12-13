@@ -37,7 +37,7 @@ The study covers frames 285–464 of the fixed Club rally. The near player runs 
 | --- | --- | --- |
 | A | Existing rally pose, including local upper-body tracks when present | How long the player stands still around the far hit |
 | B | [Procedural footwork](../unreal-prototype/Scripts/footwork.py) fitted to the recorded run | Stance targets, toe pivots, compression and a left-foot plant during braking |
-| C | [Blender controls](../unreal-prototype/Scripts/forehand_blender.py) for the feet, pelvis, torso, arms and racket, with Unreal's joint and grip solve | Left-hand release, outside-leg drive, racket wrap and return to ready |
+| C | [Blender controls](../unreal-prototype/Scripts/forehand_blender.py) for the feet, pelvis, torso, arms and racket, with Unreal's joint and grip solve | Lateral push and gather, left-hand release, string angle, racket lag and return to ready |
 
 B uses the timing of the two hits and peak speeds in both directions. C uses keyed curves with world-space foot anchors and upper-body offsets relative to the moving player. Both use the game's racket path at impact. They share a higher visual pelvis rise limit and carry leg-reach corrections through the spine. Neither supplies root motion to gameplay. The changes are tested together, so this comparison cannot attribute a preference to one joint or parameter.
 
@@ -45,7 +45,15 @@ B uses the timing of the two hits and peak speeds in both directions. C uses key
 
 Start at 320 with the left hand near the racket throat. It releases during the turn, reaches across by 369, then the elbow leads the hand back as the hitting arm comes through. At 390 the free arm folds towards the ribs. The hand waits clear of the racket during the wrap and returns to the throat by 428.
 
-A hand position alone leaves the elbow free to swivel. The original C used a fixed elbow guide behind the shoulder. The revised track animates both guides, the left palm direction, the hitting hand direction and head angles. Unreal solves the left elbow using the forearm plus the open palm as one link, then places the wrist along that line. The racket hand keeps its forehand grip through the finish. These controls fade in and out within the study.
+A hand position alone leaves the elbow free to swivel. The original C used a fixed elbow guide behind the shoulder. The revised track animates both guides, the left palm direction, the racket frame and head angles. Unreal solves the left elbow using the forearm plus the open palm as one link, then places the wrist along that line. The racket hand keeps its forehand grip through the finish. These controls fade in and out within the study.
+
+### Follow the shoes and racket in C
+
+The left foot holds through frame 328 as the right foot opens. The left foot then gathers under the body for a second push at 344–345. Both shoes stay on their own side during this run. Check pelvis height as well as ankle position. Holding a plant too long at this speed forces the rig to lower the pelvis to keep a leg connected.
+
+The shaft direction controls where the tip points. The hitting face normal controls how the string bed rolls around the shaft. In C, the strings tilt towards the court at 375. At 378 the centre of the strings trails the hand by about 29 cm along the net direction. It passes the hand and rises through the hit. At 388 the hitting side still tilts down by about 7°. The underlying replay is a flat forehand.
+
+C uses a separate grip control for the rotation around the handle and the angle across the palm. Unreal curls each finger individually, with the index finger further up the handle. The checker transforms the shaft and face into hand space and checks that both stay fixed relative to the hand through the stroke. The grip angles are mannequin settings. The contact frames, string tilt and step spacing in this test belong to this one shot. A slice, a two-handed backhand or a stretched arrival needs its own targets.
 
 ### Rebuild on Mac
 
@@ -63,11 +71,13 @@ done
 python3 -B Scripts/check_footwork.py --render
 ```
 
-The Blender script saves 12 animated control objects and nine timing markers in `Saved/Footwork/Forehand.blend`. Edit the keys in the script to regenerate C. The mannequin is evaluated in Unreal. The study uses the [native pose path](../unreal-prototype/Source/Baseline/FootworkStudy.cpp) and requires no Motion Matching database.
+For a close-up, run `./launch.command footwork C grip` and then `python3 -B Scripts/check_footwork.py --grip --render`. This checks the third camera against the same point and writes `Saved/Footwork/grip.mp4`. The camera tracks a point on the handle. Use the court cameras to judge the full swing path.
+
+The Blender script saves 13 animated control objects and nine timing markers in `Saved/Footwork/Forehand.blend`. Edit the keys in the script to regenerate C. The mannequin is evaluated in Unreal. The study uses the [native pose path](../unreal-prototype/Source/Baseline/FootworkStudy.cpp) and requires no Motion Matching database.
 
 Run the checker without `--render` for the numerical checks alone. It compares all six event logs byte for byte, player and ball samples every frame, and the racket centre and orientation on frames 382–385. It checks the hand against the grip and verifies the leg motion on the evaluated skeleton. In these takes the original `RallyLeg` progress field still describes the simulation. The checker uses the evaluated ankle position to test the left plant on frames 418–425.
 
-C also records shoulder, elbow, wrist and palm positions plus wrist orientation. The checker flags abrupt turns, wrist bends, elbow jumps and hand overlap. It checks the reach, fold and ready position. These are review thresholds for this shot. The angle from the forearm to the wrist-to-palm line peaked at 36° on the hitting side in the revision, down from 111° in the original C. This measure can reveal a bad hand pose but cannot establish anatomical accuracy or finger contact.
+C also records shoulder, elbow, wrist and palm positions plus wrist orientation. The checker flags abrupt turns, wrist bends, elbow jumps and hand overlap. It checks the reach, fold and ready position. These are review thresholds for this shot. The angle from the forearm to the wrist-to-palm line peaked at 41° on the hitting side with the fitted grip, down from 111° in the original C. This measure can reveal a bad hand pose but cannot establish anatomical accuracy or finger contact.
 
 Between frames 375 and 390 the pelvis rose about 12 cm in A, 24 cm in B and 21 cm in revised C, down from 30 cm in the first C. Those are measurements of this mannequin. Judge whether the extra lift suits the ball. Both alternatives rely on advance knowledge of this one replay. A live test needs several arrival speeds and a way to redirect on new input before deciding how to select motion during play.
 

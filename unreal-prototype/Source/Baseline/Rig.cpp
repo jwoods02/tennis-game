@@ -21,7 +21,7 @@ V GripDirection(const Tennis::Pose& P,const Tennis::Practice& State,V Reach,bool
     const bool Slice=State.Return==Tennis::Stroke::Slice;
     constexpr double ForehandDrive=90.-22.5;
     const bool StudyGrip=Right && P.ArmControl>0;
-    const double Degrees=StudyGrip ? ForehandDrive : !Right ? -90. : !Forehand ? -45. : Slice ? 135. : ForehandDrive;
+    const double Degrees=StudyGrip ? P.GripRoll : !Right ? -90. : !Forehand ? -45. : Slice ? 135. : ForehandDrive;
     const V Target=Q(P.Axis,FMath::DegreesToRadians(Degrees)).RotateVector(P.Face);
     const double Since=State.Swing-State.Duration;
     const double Prep=FMath::Max(State.Load,State.Side*State.Anticipation);
@@ -272,7 +272,8 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         const double Grip=i ? 1. : P.SupportGrip;
         const V KnuckleDirection=GripDirection(P,State,Reach,i!=0);
         const V Curl=(Across^Fingers).GetSafeNormal()*(i ? -1. : 1.);
-        const V Handle=Across.RotateAngleAxis(i ? -14. : 10.,Curl);
+        const double Fit=i ? P.GripFit : 0.;
+        const V Handle=Across.RotateAngleAxis(i ? FMath::Lerp(-14.,P.GripDiagonal,Fit) : 10.,Curl);
         const Q Closed=FRotationMatrix::MakeFromYX(P.Axis,KnuckleDirection).ToQuat()*
             FRotationMatrix::MakeFromYX(Handle,Fingers).ToQuat().Inverse();
         Q Wrist=Q::Slerp(Aim(Fingers,Reach),Closed,Grip);
@@ -284,7 +285,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
                 if (Grip>=.999)
                 {
                     const Q Aligned=Aim(Previous.RotateVector(Handle),P.Axis)*Previous;
-                    if (!State.Committed && State.Swing-State.Duration>.14)
+                    if (Fit<1. && !State.Committed && State.Swing-State.Duration>.14)
                         Wrist=Q::Slerp(Aligned,Wrist,FMath::Min(1.,.32/FMath::Max(.001,Aligned.AngularDistance(Wrist))));
                 }
                 else Wrist=Q::Slerp(Previous,Wrist,.35);
@@ -304,7 +305,7 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
                 FRotationMatrix::MakeFromXZ(Fingers,Curl).ToQuat().Inverse();
             Wrist=Q::Slerp(Wrist,Open,P.ArmControl);
         }
-        const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Grip*2.7));
+        const V Palm=Wrist.RotateVector(Fingers*.85+Curl*(Grip*2.7+Fit*.1))-P.Axis*(Fit*.65);
         const V Extension=P.Hands[i]-Palm-Shoulder;
         const double ArmLength=V::Dist(Rest(Upper),Rest(L.Lower))+V::Dist(Rest(L.Lower),Rest(Hand));
         // Let the shoulder come forward as the top hand drives through a backhand.
@@ -314,15 +315,18 @@ void ABaselineGameMode::DrawAthlete(const Tennis::Pose& P,bool Far)
         const double Flex=i ? Grip : FMath::Lerp(Grip,.22,P.ArmControl);
         if (Flex>0)
         {
-            for (const auto& Finger : L.Fingers)
+            constexpr double Angles[]={58,134,185};
+            constexpr double Wrapped[][3]={{13,102,156},{53,127,180},{65,133,181},{78,143,180}};
+            for (int f=0;f<4;++f)
             {
+                const auto& Finger=L.Fingers[f];
                 int Parent=Hand;
-                const double Angles[]={58,134,185};
                 for (int j=0;j<3;++j)
                 {
                     const int Joint=Finger[j];
                     const V Position=Global[Parent].TransformPosition(Skeleton.GetRefBonePose()[Joint].GetLocation());
-                    const Q Bend(Across.GetSafeNormal(),FMath::DegreesToRadians(Flex*Angles[j]*(i ? -1. : 1.)));
+                    const double CurlAngle=FMath::Lerp(Angles[j],Wrapped[f][j],Fit);
+                    const Q Bend(Across.GetSafeNormal(),FMath::DegreesToRadians(Flex*CurlAngle*(i ? -1. : 1.)));
                     Place(Joint,State.Player+Position,Wrist*Bend);
                     Parent=Joint;
                 }

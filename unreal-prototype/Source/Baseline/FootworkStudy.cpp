@@ -17,7 +17,8 @@ void ABaselineGameMode::StudyPose(Tennis::Pose& P)
     {
         TArray<FString> Fields;
         StudyTrack[Frame-285].ParseIntoArray(Fields,TEXT(","),false);
-        const bool AuthoredArms=Fields.Num()==43;
+        const bool FittedGrip=Fields.Num()==45;
+        const bool AuthoredArms=Fields.Num()==43 || FittedGrip;
         if ((!AuthoredArms && Fields.Num()!=32) || FCString::Atoi(*Fields[0])!=Frame)
         {
             UE_LOG(LogTemp,Error,TEXT("Invalid study row %d"),Frame);
@@ -41,6 +42,12 @@ void ABaselineGameMode::StudyPose(Tennis::Pose& P)
             P.ArmControl=Value(32);
             P.FreePalm=Point(39);
             P.LookPitch=Value(42);
+        }
+        if (FittedGrip)
+        {
+            P.GripRoll=Value(43);
+            P.GripDiagonal=Value(44);
+            P.GripFit=P.ArmControl;
         }
         const FQuat Lean=FQuat::FindBetweenNormals(FVector::UpVector,(P.Chest-P.Hip).GetSafeNormal());
         const FVector Across=Lean.RotateVector(FRotator(0,P.Turn+90,0).Vector());

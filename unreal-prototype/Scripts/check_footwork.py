@@ -16,7 +16,34 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def check_arms(log):
+def inverse_rotate(q, vector):
+    def cross(a, b):
+        x,y,z = a
+        i,j,k = b
+        return y*k-z*j, z*i-x*k, x*j-y*i
+
+    axis, w = q[:3], q[3]
+    turn = cross(axis, vector)
+    return [v + 2*(a-w*b) for v,a,b in zip(vector,cross(axis,turn),turn)]
+
+
+def check_racket(right, pose):
+    for start in (7,10):
+        local = {f: inverse_rotate(right[f][12:],pose[f][start:start+3]) for f in range(304,451)}
+        reference = local[383]
+        for f in local:
+            require(angle(local[f],reference) < .1, f"Handle turns in the hand at {f}")
+            require(angle(pose[f][start:start+3],pose[f-1][start:start+3]) < 23, f"Racket snap at {f}")
+
+    require(max(angle(pose[305][10:],pose[f][10:]) for f in range(306,321)) < 5, "Face drifts in ready")
+    require(pose[375][12] < -.6, "Face stays open during the drop")
+    require(max(pose[f][12] for f in range(386,392)) < .08, "Face opens during extension")
+    require(right[378][9] - pose[378][4] > 20, "Hand fails to lead the head")
+    require(pose[388][4] > right[388][9], "Head fails to pass the hand")
+    require(all(pose[f][6] > pose[f-1][6] for f in range(382,392)), "Racket stops rising through contact")
+
+
+def check_arms(log, pose):
     left, right = (trace(log, f"StudyArm{i}") for i in range(2))
 
     def wrist(sample):
@@ -32,6 +59,7 @@ def check_arms(log):
             if f > frames.start:
                 require(angle(track[f][12:],track[f-1][12:]) < 26, f"Wrist snap at {f}")
                 require(math.dist(track[f][3:6],track[f-1][3:6]) < 17, f"Elbow snap at {f}")
+    check_racket(right, pose)
     gap = {f: math.dist(left[f][9:12],right[f][9:12]) for f in frames}
     require(min(gap.values()) > 12, "Hands overlap")
     require(gap[320] < 19 and gap[428] < 19, "Free hand misses the return to ready")
@@ -59,7 +87,7 @@ def check(take, camera, reference):
             require(math.dist(pose[f][4:], reference[2][f][4:]) < .001, f"Contact changed at {f}")
     require(max(grip[f][0] for f in frames) < 1, f"Grip error in {folder}")
     if take == "C":
-        check_arms(log)
+        check_arms(log, pose)
     legs = [{}, {}]
     for row in log.splitlines():
         if "RallyLeg " in row:
@@ -79,6 +107,15 @@ def check(take, camera, reference):
             for i in (0,1):
                 x,y,z = targets[f][12+3*i:15+3*i]
                 require(math.dist(legs[i][f][3:6], [x,y,z+5.4657]) < .1, f"Missed ankle at {f}")
+        if take == "C":
+            for f in range(318,361):
+                require(legs[1][f][4]-legs[0][f][4] > 15, f"Lost lateral spacing at {f}")
+                require(abs(pelvis[f][2]-targets[f][2]) < 2, f"Leg reach pulls pelvis down at {f}")
+            for side, start, end in ((0,321,328),(1,336,338),(0,344,345)):
+                plant = legs[side][start][3:6]
+                require(abs(plant[2]-13.4657) < .1 and
+                        all(math.dist(plant,legs[side][f][3:6]) < .1 for f in range(start+1,end+1)),
+                        f"Lost support at {start}")
         anchor = legs[0][418][3:6]
         require(max(math.dist(anchor, legs[0][f][3:6]) for f in range(418,426)) < .1,
                 f"Lost braking plant in {folder}")
@@ -110,7 +147,14 @@ if __name__ == "__main__":
         court = check(take, "court", reference)
         require(rally[2:] == court[2:], f"Different takes across cameras for {take}")
         stats[take] = rally[3]
+        if take == "C" and "--grip" in sys.argv:
+            close = check(take,"grip",reference)
+            require(close[2:] == court[2:], "Grip camera changed the take")
     if "--render" in sys.argv:
+        if "--grip" in sys.argv:
+            subprocess.run(["ffmpeg","-v","error","-y","-framerate","60","-start_number","285",
+                            "-i",root/"C-grip/%03d.png","-frames:v","180","-an","-c:v","libx264",
+                            "-crf","15","-g","12","-pix_fmt","yuv420p",root/"grip.mp4"],check=True)
         movie("court","816:680:172:40","court")
         movie("rally","456:380:460:292","rear")
         movie("rally","1280:720:0:0","rally")

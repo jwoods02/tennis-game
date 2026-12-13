@@ -52,9 +52,10 @@ void ABaselineGameMode::BeginPlay()
     FString Take;
     if (bRally && bDemo && FParse::Value(FCommandLine::Get(),TEXT("FootworkStudy="),Take))
     {
+        bGripCamera=FParse::Param(FCommandLine::Get(),TEXT("GripCamera"));
         bCourtLevel=FParse::Param(FCommandLine::Get(),TEXT("CourtLevel"));
         const FString Root=FPaths::ProjectSavedDir()/TEXT("Footwork");
-        StudyFolder=Root/(Take+(bCourtLevel ? TEXT("-court") : TEXT("-rally")));
+        StudyFolder=Root/(Take+(bGripCamera ? TEXT("-grip") : bCourtLevel ? TEXT("-court") : TEXT("-rally")));
         if (Take!=TEXT("A") && (!FFileHelper::LoadFileToStringArray(StudyTrack,*(Root/(Take+TEXT(".csv")))) || StudyTrack.Num()!=180))
         {
             UE_LOG(LogTemp,Error,TEXT("Missing or incomplete footwork track %s"),*Take);
@@ -286,7 +287,14 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         PoseMs.Add((AfterPose-AfterSim)*1000);
         FrameMs.Add(DeltaSeconds*1000);
     }
-    if (CourtCamera && bCourtLevel)
+    if (CourtCamera && bGripCamera)
+    {
+        const FVector Focus=AthleteMesh->GetComponentTransform().TransformPosition(FVector(9,0,0));
+        const FVector Offset(38,125,50);
+        CourtCamera->SetActorLocationAndRotation(Focus+Offset,(-Offset).Rotation());
+        CourtCamera->GetCameraComponent()->SetFieldOfView(38);
+    }
+    else if (CourtCamera && bCourtLevel)
     {
         const FVector Eye(-900,620,134);
         CourtCamera->SetActorLocationAndRotation(Eye,(FVector(-1220,80,90)-Eye).Rotation());
