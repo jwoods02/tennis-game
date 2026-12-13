@@ -36,12 +36,18 @@ The forehand slice uses a shorter finish across the body. Treat it as a design c
 
 ## Unreal rally
 
-Both rally players use hand-authored swing curves and procedural foot placement in Unreal C++. The forehand study C supplied the approach to the controls. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) evaluates new curves against each live shot. The fixed Blender take stays in the separate A/B/C study. There is no motion database or nearest-pose search.
+Both players use a hybrid system in Unreal C++. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) coordinates preparation and recovery. [OpticalMotion.cpp](../unreal-prototype/Source/Baseline/OpticalMotion.cpp) fits one of [20 captured groundstrokes](optical-capture.md) to the planned contact. Slice has its own authored path. [CourtSteps.cpp](../unreal-prototype/Source/Baseline/CourtSteps.cpp) uses [728 captured foot trajectories](court-capture.md) to shape steps between planned foot placements.
+
+For a short manual preparation, the player can start coiling before the button press. The remaining swing catches up gradually so the racket arrives on the scheduled tick. This leaves charge and release scoring under player control. A crowded two-handed backhand gives the elbows more room before the racket locks onto the contact path.
+
+Use the [stroke review](stroke-viewer.md) to compare captured and procedural motion. The older 47-clip library uses `-BaselineMotion -LegacySkin`. Its measurements below describe that earlier version.
+
+### Procedural baseline and shared controls
 
 1. [Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) and [Footwork.cpp](../unreal-prototype/Source/Baseline/Footwork.cpp) still own shot selection, player position, timing and contact. The pose reads both players after each 240 Hz simulation step. It cannot move the simulated player or ball.
 2. Each player has an independent turn, load, split and pair of shoes. The pose approaches a shared ready position when the predicted side changes. The swing curves use 60 Hz frame units with zero at contact. A held preparation can approach the hit on late releases. A mistimed swing with no contact can finish at its own pace.
 3. Height changes the crouch, reach, racket drop and upward path continuously. Speed, charge, balance and shot type adjust the transfer and finish. The backhand’s top hand holds the same handle through the wrap. Slice releases that hand. The racket centre is fitted to the simulated ball at impact.
-4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. [Human.cpp](../unreal-prototype/Source/Baseline/Human.cpp) builds the visible kit, limbs, shoes and gripping fingers over those same joint positions. The 68-bone mannequin stays active underneath. H or LB toggles the human models and mannequins during play. Use `-Mannequin` to start on the rig. The earlier optional Vision tracks remain available with `-LegacyPose`.
+4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs. [AthleteAnimInstance.cpp](../unreal-prototype/Source/Baseline/AthleteAnimInstance.cpp) evaluates each local bone snapshot on the Unreal mannequin. The current player uses the Blender-built [skin](../unreal-prototype/Content/Player/Athlete.skin) through [Skin.cpp](../unreal-prototype/Source/Baseline/Skin.cpp). The earlier model uses [Human.cpp](../unreal-prototype/Source/Baseline/Human.cpp). The 68-bone mannequin stays active underneath. H or LB toggles the human models and mannequins during play. Use `-Mannequin` to start on the rig. The earlier optional Vision tracks remain available with `-LegacyPose`.
 
 ### Timing the reach
 

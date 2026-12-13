@@ -1,5 +1,11 @@
 # Physics
 
+## Unreal rally
+
+The rally simulates the ball in three dimensions at 240 Hz. [BallDisplay.cpp](../unreal-prototype/Source/Baseline/BallDisplay.cpp) draws it on the HUD. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) can end the point on a miss before the ball reaches the fence. The current result state does not provide continuous flight into a physical backstop.
+
+[Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) predicts a post-bounce contact and checks timing and reach. The animation fits the strings to that target. With `-MixFeeds`, the planned swing speed and lift feed into the return calculation. A rendered intersection alone cannot trigger a hit. During a hold the stick aims, momentum carries the run and positioning assistance is capped at 56 cm over the final 380 ms. See the [playtest cases](playtesting.md#next-pass) for remaining limitations.
+
 ## Unreal groundstroke drill
 
 [Ball.cpp](../unreal-prototype/Source/Baseline/Ball.cpp) uses centimetres, seconds and radians. Positive X points down the court from the human, Y points right and Z points up. The ball advances at 240 Hz. Drag depends on air-relative speed squared. The spin vector sets the direction of lift and decays during flight. At the bounce, friction opposes slip at the bottom of the ball, changing both speed and spin. The surface separately controls vertical rebound and player traction.

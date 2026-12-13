@@ -4,7 +4,19 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 ## Unreal rally checkpoint
 
-Run `./unreal-prototype/launch.command rally 1080p`, select Club and press X. Use the editor build, not the older packaged app. For the same upper-body movement, keep the four local [motion tracks](../README.md#test-motion-from-video) available.
+### Captured movement · `e1b7e27`
+
+Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) on Mac and press **X**. This launches the competitive mixed-feed rally with the committed motion packs. Blender and the local reference videos are only needed for authoring or reference work.
+
+1. Try a settled forehand and backhand, then a running return with a short hold. Watch the transition from the split step into the load, the racket through contact and the first push back into court.
+2. Check the release marker against the result. The contact prediction can move during the approach. Holding fixes the target. The centre of green is 155 ms before contact on both wings. The bar freezes on release. A positioning miss can still occur inside green.
+3. Press **M** or D-pad down to mark a suspect moment. From `unreal-prototype`, run `python3 -B Scripts/rally_timing.py --details` to inspect the latest manual rally. See [timing diagnostics](stroke-viewer.md#compare-release-timing) for how to read the fields.
+
+In the playtest before the marker fix, all 49 successful manual returns in the first 234 seconds landed within 1 ms of the predicted game time. Six of 44 green releases missed for spacing. The follow-up paired Unreal test kept all 22 release markers fixed and all 18 successful hits on schedule. These checks measure simulation timing. For a visual comparison, include manual play because automatic rallies generally prepare earlier.
+
+### Next pass
+
+Keep this build as the movement reference. Revisit [ball flight and display](physics.md#unreal-rally), tracking, contact detection and positioning assistance together. Try letting a ball pass through to the back fence, holding while approaching a reachable ball and making room when a ball comes straight at the body. Look for continuous ball travel, a convincing racket intersection and small adjustment steps before the plant.
 
 ### Native animation after `0a640c8`
 
