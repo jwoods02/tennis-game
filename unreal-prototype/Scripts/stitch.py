@@ -6,8 +6,8 @@ then writes it as a take for `launch.command capture film`. With --reel it also 
 of stitched and untouched clips and its key.
 
 The recorded poses are never re-solved. Cuts are cross-faded, and the body is shifted while it is
-moving so that it reaches each logged hit. There is no racket. Needs NumPy and the source trials
-cached by court_capture.py.
+moving so that it reaches each logged hit. The racket follows the optical strokes. Needs NumPy
+and the source trials cached by court_capture.py.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -20,7 +20,8 @@ import struct
 import numpy as np
 
 from continuous_capture import points, rate
-from court_capture import cache, norm, read, root, smooth
+from court_capture import cache, norm, read, smooth
+import racket
 
 STEP = 5
 TICK = STEP/rate
@@ -32,7 +33,7 @@ BASELINE = -1250.
 SWAP = [0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 20, 21, 22, 17, 18, 19,
         28, 29, 30, 31, 32, 23, 24, 25, 26, 27]
 # Costs. A cut between identical poses costs CUT. PACE is the speed error that costs 1 for each 0.1 s.
-CUT, POSE, PACE, REACH, PHANTOM, OFFBEAT = 10., 3., 60., 20., 200., 3.
+CUT, POSE, PACE, REACH, PHANTOM, OFFBEAT, HEIGHT = 10., 3., 60., 20., 200., 3., 12.
 # A stroke is kept whole from 0.8 s before its hit to 0.4 s after.
 LEAD, TAIL = 160, 80
 
@@ -117,6 +118,9 @@ class Trial:
         self.home = (across.min()+across.max())/2*np.array([0, 1])+[np.median(self.position[ground, 0]) if ground else 0, 0]
         if self.usable:
             self.first = max(self.first, ground[0]-160)
+            axes = racket.track(self.pose, self.hits)
+            strings = racket.hand(self.pose)+axes[:, 0]*racket.PALM_TO_CENTER
+            self.contact = {f: strings[racket.crossing(axes, strings, f, side)] for f, side in self.hits if side}
 
         stride = lowpass((np.gradient(joints[:, 13:15], axis=0)*rate).reshape(len(raw), -1), 3, 2)
         lines = [joints[:, b]-joints[:, a] for a, b in ((3, 4), (9, 10))]
@@ -132,9 +136,6 @@ class Trial:
 
 
 def load(path, left):
-
-
-
     return Trial(path, left)
 
 
@@ -151,7 +152,7 @@ class Library:
                     self.left.append(n)
             trials = list(pool.map(load, paths, [int(p.stem[1:3]) in self.left for p in paths]))
         self.trials = [t for t in trials if t.usable]
-        which, frame, hit, zone, wing, reach = [], [], [], [], [], []
+        which, frame, hit, zone, wing, reach, contact = [], [], [], [], [], [], []
         for k, t in enumerate(self.trials):
             frames = np.arange(t.first, t.last-STEP, STEP)
             which.append(np.full(len(frames), k))
@@ -160,10 +161,14 @@ class Library:
             offset = np.full(len(frames), np.nan)
             stroke = np.zeros(len(frames), int)
             travel = np.zeros((len(frames), 2))
+            strings = np.zeros((len(frames), 3))
             for f, s in t.hits:
                 near = np.abs(frames-f)
-                if near.min() <= STEP//2:
-                    side[near.argmin()] = s
+                nearest = near.argmin()
+                if near[nearest] <= STEP//2:
+                    side[nearest] = s
+                    if s:
+                        strings[nearest] = t.contact[f]
                 close = (frames-f >= -LEAD) & (frames-f <= TAIL)
                 offset[close] = (frames-f)[close]
                 stroke[close] = s
@@ -172,10 +177,12 @@ class Library:
             zone.append(offset)
             wing.append(stroke)
             reach.append(travel)
+            contact.append(strings)
         self.which, self.frame, self.hit, self.zone, self.wing, self.reach = map(
             np.concatenate, (which, frame, hit, zone, wing, reach))
         self.feature = np.concatenate([t.feature[f] for t, f in zip(self.trials, frame)])
         self.velocity = np.concatenate([t.velocity[f] for t, f in zip(self.trials, frame)])
+        self.contact = np.concatenate(contact)
         count = len(self.which)
         self.before = np.arange(count)-1
         self.before[np.r_[True, np.diff(self.which) != 0]] = -1
@@ -230,6 +237,10 @@ class Library:
                 cost = cost+PHANTOM*(self.hit != 9)
             else:
                 cost = cost+1e6*(self.hit != side)
+                if rally.contact is not None:
+                    target = rally.contact[s].copy()
+                    target[:2] -= rally.place[s*STEP]
+                    cost += np.sum(((self.contact-target)/[REACH, REACH, HEIGHT])**2, axis=1)
         node = int(cost.argmin())
         path = [node]
         for s in range(steps-1, 0, -1):
@@ -264,6 +275,7 @@ class Recorded(Target):
         self.place = trial.position[a:a+self.steps*STEP]-trial.home+[BASELINE, 0]
         self.pace = trial.velocity[a:a+self.steps*STEP:STEP]
         self.hit = {int(round((f-a)/STEP)): side for f, side in trial.hits if side and f < b-STEP}
+        self.contact = None
         self.mark()
 
 
@@ -275,7 +287,6 @@ class Rally(Target):
             raise SystemExit(f"No Track lines in {log}. Run `launch.command rallycheck` first.")
         time = rows[:, 0]-rows[0, 0]
         self.steps = int(time[-1]/TICK)
-        at = np.arange(self.steps)*TICK
         fine = np.arange(self.steps*STEP)/rate
         self.place = np.stack([np.interp(fine, time, rows[:, c]) for c in (1, 2)], axis=1)
         pace = np.stack([np.interp(fine, time, rows[:, c]) for c in (3, 4)], axis=1)
@@ -283,8 +294,13 @@ class Rally(Target):
         self.ball = np.stack([np.interp(fine, time, rows[:, c]) for c in (5, 6, 7)], axis=1)
         self.ball[np.interp(fine, time, rows[:, 11]) < 1, 2] = -100
         struck = np.flatnonzero((np.diff(rows[:, 8]) > 0) & (rows[:-1, 9] == 0))+1
-        self.hit = {int(round(time[i]/TICK)): int(rows[i-1, 10]) for i in struck}
-        self.hit = {s: side for s, side in self.hit.items() if s < self.steps}
+        self.hit, self.contact, self.contact_frame = {}, {}, {}
+        for i in struck:
+            step = round(float(time[i])/TICK)
+            if step < self.steps:
+                self.hit[step] = int(rows[i-1, 10])
+                self.contact[step] = rows[i, 5:8]
+                self.contact_frame[step] = time[i]*rate
         self.mark()
 
 
@@ -304,6 +320,28 @@ def planted_drift(joints):
             if b-a >= 24:
                 drifts.append(norm(toe[b-6, :2]-toe[a+5, :2]))
     return np.array(drifts)
+
+
+def align_swings(pose, rally, peaks):
+    """Match each shaft crossing to the logged hit between the search's 25 ms ticks."""
+    axes = racket.track(pose, peaks)
+    hand = racket.hand(pose)
+    strings = hand+axes[:, 0]*racket.PALM_TO_CENTER
+    logged, recorded = [0], [0]
+    for step, (peak, side) in zip(sorted(rally.hit), peaks):
+        index = racket.crossing(axes, strings, peak, side)
+        time = rally.contact_frame[step]
+        ball = rally.contact[step]
+        before, after = racket.sample(rally.ball, np.array([time-STEP, time+STEP]))
+        normal = racket.unit(((after-ball)-(ball-before))*[1, 1, 0])
+        if not normal.any():
+            normal = np.array([1., 0, 0])
+        racket.fit(axes, index, side, ball[2]-hand[index, 2], normal)
+        logged.append(time)
+        recorded.append(index)
+    end = len(pose)-1
+    cursor = np.interp(np.arange(len(pose)), logged+[end], recorded+[end])
+    return cursor, racket.orthogonal(racket.sample(axes, cursor))
 
 
 def assemble(library, rally, path):
@@ -330,28 +368,48 @@ def assemble(library, rally, path):
             keep = 1-ease((i+1)/(BLEND+1))
             pose[cut+i] += keep*(old.pose[source]-pose[cut+i])
             pace[cut+i] += keep*(old.velocity[source]-pace[cut+i])
+    hits = sorted(rally.hit)
+    marks = [s*STEP for s in hits]
+    grip = None
+    if rally.contact is not None and hits:
+        peaks = [(s*STEP-int(library.zone[path[s]]), rally.hit[s]) for s in hits]
+        cursor, grip = align_swings(pose, rally, peaks)
+        pose, pace = racket.sample(pose, cursor), racket.sample(pace, cursor)
+        cuts = np.rint(np.interp(cuts, cursor, np.arange(total))).astype(int).tolist()
+        times = np.array([rally.contact_frame[s] for s in hits])
+        marks = np.rint(times).astype(int).tolist()
+        strings = racket.string_centres(pose, grip, times)
     place = rally.place[0]+np.cumsum(pace, axis=0)/rate
 
-    marks = [0]+[s*STEP for s in sorted(rally.hit)]
     shift = np.zeros((total, 2))
     moving = np.maximum(norm(pace)-40, 0)+1
     rows = []
-    for a, b in zip(marks, marks[1:]):
-        need = rally.place[b]-place[b]-shift[a]
+    for i, (s, a, b) in enumerate(zip(hits, [0]+marks, marks)):
+        goal = rally.place[b] if grip is None else rally.contact[s][:2]-strings[i, :2]
+        need = goal-place[b]-shift[a]
         share = np.cumsum(moving[a:b])/moving[a:b].sum()
-        shift[a:b] = shift[a]+need*share[:, None]
+        shift[a+1:b+1] = shift[a]+need*share[:, None]
         shift[b:] = shift[a]+need
         stray = norm(place[a:b]+shift[a:b]-rally.place[a:b]).max()
         between = [g for c, g in zip(cuts, gaps) if a < c <= b]
-        rows.append({"hit": round(b/rate, 2), "side": rally.hit[b//STEP], "moved": float(norm(need)),
+        time = b/rate if grip is None else rally.contact_frame[s]/rate
+        rows.append({"hit": round(float(time), 3), "side": rally.hit[s], "moved": float(norm(need)),
                      "stray": float(stray), "cuts": len(between), "gap": max(between, default=0.)})
     joints = pose.astype(float)
     joints[:, :, :2] += (place+shift)[:, None]
-    return joints, rows, np.array(cuts), np.array(gaps), which, frame
+    if grip is not None:
+        drawn = racket.string_centres(joints, grip, times)
+        for row, miss in zip(rows, norm(drawn-racket.sample(rally.ball, times))):
+            row["strings"] = float(miss)
+    return joints, rows, np.array(cuts), np.array(gaps), which, frame, grip
 
 
-def pack(takes, ball=None):
-    data = bytearray(struct.pack("<4sIII", b"CTN2" if ball is not None else b"CTN1", rate, points, len(takes)))
+def pack(takes, ball=None, grip=None):
+    """CTN1 holds joints. CTN2 adds the ball. CTN3 adds the ball and the racket's shaft and face directions."""
+    if grip is not None and ball is None:
+        raise ValueError("A racket track requires a ball track")
+    magic = b"CTN1" if ball is None else b"CTN2" if grip is None else b"CTN3"
+    data = bytearray(struct.pack("<4sIII", magic, rate, points, len(takes)))
     for joints in takes:
         xyz = np.rint((joints-[BASELINE, 0, 0])*10)
         if not np.all(np.abs(xyz) < 32768):
@@ -359,7 +417,13 @@ def pack(takes, ball=None):
         data.extend(struct.pack("<IIIf", 0, 0, len(xyz), SHOE_PITCH))
         data.extend(xyz.astype("<i2").tobytes())
         if ball is not None:
+            if ball.shape != (len(xyz), 3):
+                raise ValueError("Expected one ball position per frame")
             data.extend(np.rint(np.clip((ball-[BASELINE, 0, 0])*10, -32767, 32767)).astype("<i2").tobytes())
+        if grip is not None:
+            if grip.shape != (len(xyz), 2, 3) or not np.allclose(norm(grip), 1):
+                raise ValueError("Expected two unit racket directions per frame")
+            data.extend(np.rint(grip*30000).astype("<i2").tobytes())
     return bytes(data)
 
 
@@ -375,7 +439,7 @@ def reel(library, seed, count=5, length=4*rate):
     clips, used, rows, gaps = [], set(), [], []
     for t in held:
         target = Recorded(t)
-        joints, balls, cuts, gap, which, _ = assemble(library, target, library.follow(target, without=t.player))
+        joints, balls, cuts, gap, which, _, _ = assemble(library, target, library.follow(target, without=t.player))
         used |= set(which)
         rows += balls
         gaps += list(gap)
@@ -417,13 +481,13 @@ if __name__ == "__main__":
     library = Library(sorted(args.trials.glob("P*.trc")))
     print(f"{len(library.trials)} trials · {len(library.which):,} moments · left-handed players mirrored: {library.left}")
     path = library.follow(rally)
-    joints, rows, cuts, gaps, which, frame = assemble(library, rally, path)
+    joints, rows, cuts, gaps, which, frame, grip = assemble(library, rally, path)
     args.folder.mkdir(parents=True, exist_ok=True)
-    (args.folder / "replay.opt").write_bytes(pack([joints], rally.ball))
+    (args.folder / "replay.opt").write_bytes(pack([joints], rally.ball, grip))
 
-    print(f"{'hit s':>6}{'side':>5}{'cuts':>5}{'worst cut':>10}{'moved cm':>9}{'off path cm':>12}")
+    print(f"{'hit s':>6}{'side':>5}{'cuts':>5}{'worst cut':>10}{'moved cm':>9}{'strings to ball cm':>19}")
     for r in rows:
-        print(f"{r['hit']:6.2f}{r['side']:5}{r['cuts']:5}{r['gap']:10.2f}{r['moved']:9.1f}{r['stray']:12.1f}")
+        print(f"{r['hit']:6.2f}{r['side']:5}{r['cuts']:5}{r['gap']:10.2f}{r['moved']:9.1f}{r['strings']:19.1f}")
     drift = planted_drift(joints)
     source = np.concatenate([planted_drift(t.world(t.first, 4700)) for t in library.trials[::9]])
     summary = summarise(rows, gaps) | {
