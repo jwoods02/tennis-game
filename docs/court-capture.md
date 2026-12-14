@@ -4,6 +4,24 @@
 
 [CourtSteps.opt](../unreal-prototype/Content/Player/CourtSteps.opt) contains 728 derived single-foot swing intervals. We selected, filtered, mirrored, rescaled and resampled trajectories for the game. The source consists of reconstructed 3D joints from eight cameras at 200 Hz, with one serve, eight alternating groundstrokes and a sprint per drill. We used the first available full-resolution trial for each of 15 players (02 for P02 and 01 for the others) and extracted the rally portion between 5.5 and 23.7 seconds. These measurements can inform direction changes, stride timing and body carriage. There are no pressure sensors, measured ball contacts or racket tracks in this pack. Both feet can contribute an interval during one split. The [optical strokes](optical-capture.md) come from a separate dataset.
 
+## Continuous playback
+
+Run `./launch.command capture` in `unreal-prototype` or use [Watch Capture.command](../unreal-prototype/Watch%20Capture.command). This experiment uses the same California court, player skin and material as the rally. It bypasses the gameplay simulation, stance planning, step search, stroke blending, grip and contact solvers. The cameras stay fixed. The cut at the end of a loop is intentional.
+
+[Continuous.opt](../unreal-prototype/Content/Player/Continuous.opt) contains three continuous intervals from the credited 200 Hz eight-camera recordings above. All three use drill 01. We selected stretches with relatively few large jumps in the tracked joints.
+
+| Player | Zero-based sample range, end excluded | Duration |
+| --- | --- | --- |
+| P07 | 1460–4040 | 12.90 s |
+| P05 | 1190–4560 | 16.85 s |
+| P14 | 1690–4640 | 14.75 s |
+
+[The converter](../unreal-prototype/Scripts/continuous_capture.py) changes axes, centres each take, scales to the athlete's leg length, estimates floor height and flat shoe pitch once per recording, and stores millimetre coordinates. The 21 points are nose, ears, shoulders, elbows, wrists, hips, knees, ankles, forefeet, heels and hand centres, left then right for each pair. Each hand centre averages five recorded points. No source frames are spliced or skipped.
+
+[Playback](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) interpolates between samples at display time. The hip midpoint carries the body across the court. The torso and arms follow measured directions at the character's proportions. Shoes follow the recorded heel-to-forefoot direction without toe correction. Individual fingers stay in their rest pose. Markerless tracking noise and differences in proportions can show up as jitter or slight shoe drift. There is no ball or racket in this test.
+
+To verify the shipped asset, use Python with NumPy and run `python3 -B Scripts/continuous_capture.py --check`. Add `--download` if the three original TRC files are missing. Omit `--check` to regenerate it. `python3 -B Scripts/court_test.py -v` checks continuity and rebuilds both assets when their source files are cached.
+
 ## Reproduce the pack
 
 From `unreal-prototype`, use Python 3 with NumPy and curl. Blender 5.3's bundled Python works on this Mac. With cached sources omit `--download`. Without `--check` the converter writes the pack to `--output`, which defaults to the game file.

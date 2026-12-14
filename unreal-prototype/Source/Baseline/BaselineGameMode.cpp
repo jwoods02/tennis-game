@@ -66,6 +66,37 @@ void ABaselineGameMode::BeginPlay()
     bCourt = GetWorld()->GetMapName().EndsWith(TEXT("California"));
     if (!bCourt) return;
     const TCHAR* Flags=FCommandLine::Get();
+    if (FParse::Param(Flags,TEXT("ContinuousCapture")))
+    {
+        if (!Capture.Emplace().Load() || !Tennis::LoadSkin())
+        {
+            UE_LOG(LogTemp,Error,TEXT("Failed to load Continuous.opt or Athlete.skin"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+    else StartRally(Flags);
+    if (!bCourt) return;
+    SetActorHiddenInGame(false);
+    for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
+    {
+        if (It->GetAutoActivatePlayerIndex()!=0) continue;
+        CourtCamera = *It;
+        CourtCamera->GetCameraComponent()->SetFieldOfView(60);
+        auto& Settings = CourtCamera->GetCameraComponent()->PostProcessSettings;
+        Settings.bOverride_AutoExposureBias = true;
+        Settings.AutoExposureBias = -.85f;
+        Settings.bOverride_MotionBlurAmount = true;
+        Settings.MotionBlurAmount = .12f;
+        GetWorld()->GetFirstPlayerController()->SetViewTarget(CourtCamera);
+        break;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Baseline: court camera %s"),*GetNameSafe(CourtCamera));
+}
+
+void ABaselineGameMode::StartRally(const TCHAR* Flags)
+{
     if (FParse::Param(Flags,TEXT("BaselineCheck")))
     {
         const struct { const TCHAR* Name; bool Passed; } Suites[]={
@@ -90,7 +121,6 @@ void ABaselineGameMode::BeginPlay()
         FPlatformMisc::RequestExit(false);
         return;
     }
-    SetActorHiddenInGame(false);
     if (FParse::Param(Flags,TEXT("Competitive"))) Match.Level=1;
     int32 Seed;
     if (FParse::Value(Flags,TEXT("RallySeed="),Seed)) Match.Random.Initialize(Seed);
@@ -114,20 +144,6 @@ void ABaselineGameMode::BeginPlay()
     FarMesh->SetRelativeRotation(FRotator(0,180,0));
     Motion[0].Footage=Motion[1].Footage=&Footage;
     if (bDemo) Match.Start(Game);
-    for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
-    {
-        if (It->GetAutoActivatePlayerIndex()!=0) continue;
-        CourtCamera = *It;
-        CourtCamera->GetCameraComponent()->SetFieldOfView(60);
-        auto& Settings = CourtCamera->GetCameraComponent()->PostProcessSettings;
-        Settings.bOverride_AutoExposureBias = true;
-        Settings.AutoExposureBias = -.85f;
-        Settings.bOverride_MotionBlurAmount = true;
-        Settings.MotionBlurAmount = .12f;
-        GetWorld()->GetFirstPlayerController()->SetViewTarget(CourtCamera);
-        break;
-    }
-    UE_LOG(LogTemp,Display,TEXT("Baseline: court camera %s"),*GetNameSafe(CourtCamera));
 }
 
 void ABaselineGameMode::PlayImpact(Tennis::Event Event)
@@ -161,6 +177,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!bCourt || !PC) return;
+    if (Capture)
+    {
+        if (CourtCamera) Capture->Update(*PC,*CourtCamera,*AthleteMesh,DeltaSeconds);
+        return;
+    }
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P))
     {
@@ -309,7 +330,7 @@ void ABaselineHUD::DrawHUD()
     const float W=Canvas->ClipX, H=Canvas->ClipY, S=FMath::Min(W/1280,H/720);
     const FLinearColor Ink(.006,.023,.034,.88), Lime(.73,1,.05), Paper(.95,.98,1);
     const bool Incoming=G.State==Tennis::Phase::Incoming;
-    if (Incoming || G.State==Tennis::Phase::Outgoing)
+    if (!Mode.Capture && (Incoming || G.State==Tennis::Phase::Outgoing))
     {
         FVector Shown=G.B.P+G.B.V*Mode.Accumulator;
         Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
@@ -323,6 +344,17 @@ void ABaselineHUD::DrawHUD()
         Item.bCentreX=Center;
         Canvas->DrawItem(Item);
     };
+    if (Mode.Capture)
+    {
+        if (!Mode.Capture->ShowControls) return;
+        DrawRect(Ink,24*S,24*S,488*S,43*S);
+        DrawRect(Lime,24*S,24*S,4*S,43*S);
+        Caption(Mode.Capture->Status(),Paper,42*S,36*S,14);
+        DrawRect(Ink,0,H-48*S,W,48*S);
+        Caption(TEXT("Left / Right   Take        Space   Pause        S   Half speed        C   Camera        R   Restart        Up / Down   Step        H   Hide"),
+            Paper,W*.5f,H-32*S,13,true);
+        return;
+    }
     if (G.Time<Mode.MarkUntil)
         Caption(TEXT("Playtest marked"),Lime,W*.5f,36*S,14,true);
     const FString Title = Mode.bDrills ? FString(Mode.DrillName()) : Mode.Match.Score();

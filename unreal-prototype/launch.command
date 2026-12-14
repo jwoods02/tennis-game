@@ -12,7 +12,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [capture | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
   exit 1
 }
 
@@ -43,10 +43,11 @@ replay() {
   python3 -B Scripts/check_poses.py "$log"
 }
 
-[[ $mode == (rally|check|drills|rallycheck|editor) ]] || usage
+[[ $mode == (capture|rally|check|drills|rallycheck|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
+  capture) open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@" ;;
   rally) open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/rally.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
   check)

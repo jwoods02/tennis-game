@@ -115,25 +115,33 @@ void PoseBones(const HumanPose& P,Bone* Bones)
         Arm[Elbow].Place(Bend,P.Elbow[I],Q::Slerp(Upper,Lower,.5));
         Arm[Forearm].Place(Bend,P.Elbow[I],Lower);
 
-        const auto& FingersAt=P.Knuckle[I];
-        const V Across=FingersAt[0][0]-FingersAt[3][0];
-        const V Palm=(FingersAt[1][0]+FingersAt[2][0])*.5-P.Wrist[I];
-        const Q PalmFrame=FRotationMatrix::MakeFromYX(Palm*S,Across).ToQuat();
-        Arm[Hand].Place(Wrist,P.Wrist[I],PalmFrame);
-        for (int D=0;D<5;++D)
+        if (P.Recorded)
         {
-            constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
-                {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
-            constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
-            const double* K=Knuckles[D];
-            V Start=Wrist+V(K[0],S*K[1],K[2]);
-            Q Link=PalmFrame;
-            for (int J=0;J<3;++J)
+            Arm[Hand].Place(Wrist,P.Wrist[I],Swing(Lower,Side,P.HandDirection[I]));
+            for (int D=Fingers;D<LimbCount;++D) Arm[D]=Arm[Hand];
+        }
+        else
+        {
+            const auto& FingersAt=P.Knuckle[I];
+            const V Across=FingersAt[0][0]-FingersAt[3][0];
+            const V Palm=(FingersAt[1][0]+FingersAt[2][0])*.5-P.Wrist[I];
+            const Q PalmFrame=FRotationMatrix::MakeFromYX(Palm*S,Across).ToQuat();
+            Arm[Hand].Place(Wrist,P.Wrist[I],PalmFrame);
+            for (int D=0;D<5;++D)
             {
-                const V A=FingersAt[D][J], B=J==2 ? P.Tip[I][D] : FingersAt[D][J+1];
-                Link=Swing(Link,Side,B-A);
-                Arm[Fingers+3*D+J].Place(Start,A,Link);
-                if (J<2) Start+=Side*Length[D][J];
+                constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
+                    {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
+                constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
+                const double* K=Knuckles[D];
+                V Start=Wrist+V(K[0],S*K[1],K[2]);
+                Q Link=PalmFrame;
+                for (int J=0;J<3;++J)
+                {
+                    const V A=FingersAt[D][J], B=J==2 ? P.Tip[I][D] : FingersAt[D][J+1];
+                    Link=Swing(Link,Side,B-A);
+                    Arm[Fingers+3*D+J].Place(Start,A,Link);
+                    if (J<2) Start+=Side*Length[D][J];
+                }
             }
         }
 
@@ -146,6 +154,11 @@ void PoseBones(const HumanPose& P,Bone* Bones)
         Arm[Knee].Place(Patella,P.Knee[I],Q::Slerp(Quad,Shin,.5));
         Arm[Calf].Place(Patella,P.Knee[I],Shin);
         Arm[Shoe].Place(Ankle,P.Ankle[I],P.Foot[I]);
+        if (P.Recorded)
+        {
+            Arm[Toe]=Arm[Shoe];
+            continue;
+        }
         const V Pivot(16,0,-13.4657);
         const V Sole=P.Foot[I].GetAxisX();
         const Q Flat=FRotationMatrix::MakeFromZX(V::UpVector,Sole).ToQuat();

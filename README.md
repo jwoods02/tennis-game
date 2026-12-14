@@ -2,6 +2,20 @@
 
 A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
 
+## Watch continuous tennis motion on Mac
+
+Double-click [Watch Capture.command](unreal-prototype/Watch%20Capture.command) to watch the same athlete play three [recorded court drills](docs/court-capture.md#continuous-playback). Each take loops at the original speed. Watch the approach, turn and first step back. The recordings have no racket or ball tracks.
+
+| Keyboard | Xbox | Action |
+| --- | --- | --- |
+| Left / Right | D-pad left / right | Previous / next take |
+| Space | A | Pause or resume |
+| S | B | Toggle half speed |
+| C | Y | Cycle through baseline, three-quarter, front and gameplay views |
+| R | X | Restart the take |
+| Up / Down | D-pad up / down | Pause and step forward / back by 1/60 s |
+| H | Menu | Hide or show the controls |
+
 ## Rally against the CPU on Mac
 
 Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and press **X**. It needs Unreal Engine 5.9, Xcode and the Metal toolchain, and runs the game at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.

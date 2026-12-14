@@ -1,4 +1,4 @@
-"""Check the packed court steps with Blender Python or Python 3 with NumPy."""
+"""Check court steps and continuous captures with Blender Python or Python 3 with NumPy."""
 import hashlib
 import struct
 import unittest
@@ -6,6 +6,33 @@ import unittest
 import numpy as np
 
 import court_capture as court
+import continuous_capture as continuous
+
+
+class ContinuousCapture(unittest.TestCase):
+    def test_playback(self):
+        data = continuous.pack.read_bytes()
+        self.assertEqual(struct.unpack_from('<4sIII', data), (b'CTN1', 200, 21, 3))
+        offset = 16
+        for player, first, stop in continuous.takes:
+            with self.subTest(player=player):
+                clip, start, frames, pitch = struct.unpack_from('<IIIf', data, offset)
+                self.assertEqual((clip, start, frames), (player, first, stop-first))
+                self.assertTrue(-20 < pitch < 0)
+                offset += 16
+                joints = np.frombuffer(data, '<i2', frames*63, offset).reshape(frames, 21, 3)*.1
+                offset += frames*126
+                pelvis = joints[:, 9:11].mean(axis=1)
+                self.assertGreater(np.ptp(pelvis[:, 1]), 300)
+                self.assertLess(court.norm(np.diff(joints[:, 3:15], axis=0)).max(), 8)
+                for i, j in [(1, 2), (3, 4), (9, 10), (15, 17), (16, 18), (7, 19), (8, 20)]:
+                    self.assertGreater(court.norm(joints[:, i]-joints[:, j]).min(), 1)
+        self.assertEqual(offset, len(data))
+
+    def test_rebuild(self):
+        if not all((court.cache / f'P{p:02}-01.trc').is_file() for p, _, _ in continuous.takes):
+            self.skipTest('Source drills have not been cached')
+        self.assertEqual(continuous.build(), continuous.pack.read_bytes())
 
 
 class CourtSteps(unittest.TestCase):
