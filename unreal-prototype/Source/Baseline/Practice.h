@@ -125,6 +125,7 @@ struct Practice
     bool InGreen() const { return FMath::Abs(ReleaseMark())<GreenTime(); }
     bool ShowMark() const { return Released && !Controlled && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
+    double BlockWeight() const;
     FVector Target() const;
     const TCHAR* ReachIssue(FVector Reach) const;
     bool OutsideStrikeZone(FVector Reach) const { return ReachIssue(Reach)!=nullptr; }

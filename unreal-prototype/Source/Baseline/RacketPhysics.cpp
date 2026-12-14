@@ -73,7 +73,11 @@ void Practice::PlanRacket()
     const double Height=FMath::SmoothStep(23.,76.,FMath::Abs(Reach.Z-105));
     const double Technique=Assist ? .01*Help().Technique : .55;
     const double Power=Controlled ? FMath::Min(.43,Charge*.7) : Charge;
-    Delivery=SwingIntent::Plan(Return,Power,PhaseError,Balance,Reach,Side);
+    const double Block=BlockWeight();
+    // A compact block needs less room to swing, but crowding still opens the face.
+    const double Tuck=.5*Block*FMath::Min(0.,Gap);
+    const FVector SwingReach=Reach-FVector(0,Side*Tuck,0);
+    Delivery=SwingIntent::Plan(Return,Power,PhaseError,Balance,SwingReach,Side);
     FVector To=Target();
     if (Controlled)
     {
@@ -87,7 +91,8 @@ void Practice::PlanRacket()
     const double Drop=FMath::SmoothStep(ApexBand,.30,FromApex());
     const double ForwardPace=Delivery.Forward*(1.-.075*Drop);
     const double Flight=(Slice ? .87 : Flat ? .54 : .61)+.12*Height;
-    double Speed=.93*FMath::Clamp((.36+.12*Rise-.13*Drop)*Closing+1.36*ForwardPace,Distance/1.28,Distance/Flight);
+    const double Transfer=FMath::Lerp(.36+.12*Rise-.13*Drop,.57,Block);
+    double Speed=.93*FMath::Clamp(Transfer*Closing+1.36*ForwardPace,Distance/1.28,Distance/Flight);
     if (Lob) Speed=FMath::Sqrt(981.*Distance)*(1.035+.205*Power);
     const double Brush=FMath::Clamp(Delivery.Forward*Delivery.Lift*.29,-240.,340.);
     const double Cut=Slice ? Side*(48.+47.*Power) : 0.;
@@ -104,11 +109,12 @@ void Practice::PlanRacket()
     Racket=PrepareSwing(B,Intent);
     Racket.Residual=Residual;
     const double Risk=(.58+.65*Power)*(Flat ? 1.15 : Lob ? .78 : Slice ? .92 : .86);
-    const double Pull=FMath::Sign(Timing)*Rush;
+    const double Pull=FMath::Sign(Timing)*Rush*(1.-.60*Block);
     const double Jam=-FMath::Sign(Gap)*Spacing;
     const double Control=1.25-.55*Technique;
     const double Yaw=Side*Risk*Control*(.072*Pull+.038*Jam+.033*Unsteady);
-    const double Pitch=Risk*Control*(.028*Pull+.016*Jam+.011*Unsteady-.007*Height);
+    const double Crowded=Block*FMath::SmoothStep(10.,55.,-Gap);
+    const double Pitch=Risk*Control*(.028*Pull+.016*Jam+.011*Unsteady-.007*Height)+.07*Crowded;
     const FVector Lateral=FVector::UpVector^Forward;
     const FQuat Twist=FQuat(FVector::UpVector,Yaw)*FQuat(Lateral,-Pitch);
     Racket.Normal=Twist.RotateVector(Racket.Normal);
@@ -116,13 +122,24 @@ void Practice::PlanRacket()
     const double Loss=(Lob ? .34 : .16)*Strain;
     Racket.Velocity=Twist.RotateVector(Racket.Velocity)*(1.-Loss)+Velocity*(Lob ? .025 : .13);
     if (!Flat) Racket.Velocity.Z-=Delivery.Forward*Delivery.Lift*Strain*(1.-Technique);
+    if (!Controlled && (Flat || Return==Stroke::Topspin))
+    {
+        const double ShortSwing=1.-FMath::SmoothStep(.30,.55,Power);
+        const double Mistimed=FMath::SmoothStep(1.,1.6,FMath::Abs(Error)/GreenTime());
+        const double LiftHelp=FMath::SmoothStep(0.,.40,Technique);
+        // Limit the extra lift from targeting without taking away the stroke's own brush.
+        const double ExtraLift=FMath::Max(0.,Racket.Velocity.Z-Delivery.Forward*Delivery.Lift);
+        Racket.Velocity.Z-=ExtraLift*ShortSwing*Mistimed*(1.-LiftHelp)*(1.-Block);
+    }
     Racket.Velocity=Racket.Velocity.GetClampedToMaxSize(3450.);
     const FVector Along=(FVector::UpVector^Racket.Normal).GetSafeNormal()*Side;
     const double Tilt=FMath::Clamp((Reach.Z-100.)/125.,-.56,.60);
     Racket.Axis=Along*FMath::Sqrt(1.-Tilt*Tilt)+(Racket.Normal^Along)*(Side*Tilt);
     const FVector Vertical=(Racket.Normal^Racket.Axis)*Side;
     const double Miss=FMath::Sign(Reach.X-50.)*FMath::Max(0.,FMath::Abs(Reach.X-50.)-8.);
-    FVector Offset=Racket.Axis*(Gap*.19+Miss*.09)+Vertical*(Timing*5.8+Unsteady*2.2+Height*1.8);
+    const double TimingOffset=Timing*5.8*(1.-.65*Block);
+    const double LateralOffset=(Gap-Tuck)*.19+Miss*.09;
+    FVector Offset=Racket.Axis*LateralOffset+Vertical*(TimingOffset+Unsteady*2.2+Height*1.8);
     const double Budget=(Assist ? Help().Centre : 5)*(.42+.58*Balance)*(.68+.32*Power);
     Offset-=Offset.GetClampedToMaxSize(Budget);
     Racket.Offset=Offset.Size();

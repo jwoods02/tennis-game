@@ -45,6 +45,109 @@ bool CheckStrings()
         Clean.V.Z!=Heavy.V.Z && Clean.Spin.Y!=Heavy.Spin.Y && Off.V==Feed.V;
 }
 
+ShotReview PlayDrive(Practice G,double Charge,double Error)
+{
+    G.Charge=Charge;
+    G.Error=Error;
+    ShotReview Review;
+    if (G.Strike()==Event::Hit) Review.Measure(G);
+    return Review;
+}
+
+bool CheckBlocks()
+{
+    Practice Feed;
+    Feed.Assist=true;
+    Feed.Settings.Help=ShotAssists::Profile(2);
+    Feed.B.Bounces=1;
+    Feed.Side=-1;
+    Feed.Player={-1237,-178,0};
+    Feed.Velocity={-29,-302,0};
+    Feed.Balance=.473;
+    Feed.Aim={-.25,.97,0};
+    Feed.B.P={-1189,-276,45};
+    Feed.B.V={-1630,-300,131};
+    Feed.B.Spin={57,-262,2};
+    const auto Running=PlayDrive(Feed,.35,-.041);
+    UE_LOG(LogTemp,Display,TEXT("Running block: %.0f km/h depth %.0f width %.0f cm"),Running.Pace,Running.Landing.X,Running.Landing.Y);
+    bool Valid=Running.Outcome==TEXT("In") && Running.Landing.X>750 && FMath::Abs(Running.Landing.Y)<210;
+
+    Feed.Velocity={};
+    Feed.Balance=1;
+    Feed.Aim={0,1,0};
+    Feed.B.P={-1200,-200,95};
+    Feed.B.Spin={0,-270,0};
+    for (auto Type : {Stroke::Topspin,Stroke::Flat})
+    {
+        Feed.Return=Type;
+        Feed.Player={-1250,-119,0};
+        Feed.B.V={-1000,0,0};
+        const auto Slow=PlayDrive(Feed,.20,-.065);
+        Feed.B.V.X=-1600;
+        const auto Fast=PlayDrive(Feed,.20,-.065), Timed=PlayDrive(Feed,.20,0), Late=PlayDrive(Feed,.20,.065);
+        Feed.Player.Y-=46;
+        const auto Jammed=PlayDrive(Feed,.20,.065);
+        UE_LOG(LogTemp,Display,TEXT("Block %s: pace %.0f to %.0f km/h, depth %.0f cm, width %.0f timed %.0f cm, late %s crowded %s"),
+            Type==Stroke::Topspin ? TEXT("topspin") : TEXT("flat"),Slow.Pace,Fast.Pace,Fast.Landing.X,
+            Fast.Landing.Y,Timed.Landing.Y,*Late.Outcome,*Jammed.Outcome);
+        Valid&=Slow.Hit && Fast.Outcome==TEXT("In") && Fast.Pace>Slow.Pace+10 && Fast.Landing.X>780 &&
+            FMath::Abs(Fast.Landing.Y)<180 && Timed.Outcome==TEXT("In") && Timed.Landing.Y>300 &&
+            Late.Outcome==TEXT("In") && Jammed.Outcome==TEXT("Long");
+    }
+    return Valid;
+}
+
+bool CheckSingleTap()
+{
+    for (double Lane : {-81.,99.})
+    {
+        Practice G;
+        G.Assist=true;
+        G.Settings.Help=ShotAssists::Profile(2);
+        G.Receive({.Depth=895,.Width=Lane,.Pace=3120,.Spin=230,.From=Lane});
+        while (G.Frame<G.HitFrame-30 && G.State==Phase::Incoming) G.Tick({});
+        ShotInput{{},int(Stroke::Topspin),0}.Apply(G);
+        while (G.Frame<G.HitFrame && G.State==Phase::Incoming) G.Tick({});
+        ShotReview Tap;
+        Tap.Measure(G);
+        UE_LOG(LogTemp,Display,TEXT("Single tap wing %d: in %.0f out %.0f km/h depth %.0f width %.0f cm"),
+            G.Side,G.Racket.IncomingPace,Tap.Pace,Tap.Landing.X,Tap.Landing.Y);
+        if (Tap.Outcome!=TEXT("In") || Tap.Charge!=0 || Tap.Landing.X<750 || FMath::Abs(Tap.Landing.Y)>140) return false;
+    }
+    return true;
+}
+
+bool CheckRushedDrives()
+{
+    Practice Feed;
+    Feed.Assist=true;
+    Feed.Settings.Help=ShotAssists::Profile(2);
+    Feed.Player={-1246,352,0};
+    Feed.Balance=.95;
+    Feed.Aim={0,-1,0};
+    Feed.B.P={-1196,451,83};
+    Feed.B.V={-1036,310,-49};
+    Feed.B.Spin={-92,-293,-6};
+    Feed.B.Bounces=1;
+    const auto Rushed=PlayDrive(Feed,.295,-.0825), Timed=PlayDrive(Feed,.295,0), Prepared=PlayDrive(Feed,.80,-.0825);
+    Feed.Settings.Help.Shots[int(Stroke::Topspin)].Technique=40;
+    const auto Assisted=PlayDrive(Feed,.295,-.0825);
+
+    Feed.Side=-1;
+    Feed.Return=Stroke::Flat;
+    Feed.Player={-1251,3,0};
+    Feed.Balance=.98;
+    Feed.Aim={-.06,.95,0};
+    Feed.B.P={-1201,-78,99};
+    Feed.B.V={-898,39,-135};
+    Feed.B.Spin={-12,-281,0};
+    const auto Flat=PlayDrive(Feed,.19,-.174), FlatTimed=PlayDrive(Feed,.19,0);
+    UE_LOG(LogTemp,Display,TEXT("Drive clearance cm: topspin rushed %.0f timed %.0f prepared %.0f assisted %.0f, flat rushed %.0f timed %.0f"),
+        Rushed.Net,Timed.Net,Prepared.Net,Assisted.Net,Flat.Net,FlatTimed.Net);
+    return Rushed.Outcome==TEXT("Net") && Timed.Outcome==TEXT("In") && Timed.Landing.X<640 &&
+        Prepared.Net>0 && Assisted.Net>0 && Flat.Outcome==TEXT("Net") && FlatTimed.Outcome==TEXT("In");
+}
+
 Practice TestSwing(Practice G,Stroke Type,int ReleaseFrames)
 {
     const int Key=int(Type);
@@ -95,7 +198,7 @@ bool CheckAssists()
     const Practice Alone=TestSwing(Wide,Stroke::Flat,37);
     const bool Feet=Helped.AssistDistance>60 && Alone.AssistDistance==0 && Alone.State==Phase::Result;
     UE_LOG(LogTemp,Display,TEXT("Assists: presets %d strings %d controls %d footwork %d held returns in %d/8"),Profiles,Contact,Controls,Feet,Blocks);
-    return Profiles && Contact && Controls && Feet && Blocks==8;
+    return Profiles && Contact && Controls && Feet && Blocks==8 && CheckRushedDrives() && CheckBlocks() && CheckSingleTap();
 }
 }
 

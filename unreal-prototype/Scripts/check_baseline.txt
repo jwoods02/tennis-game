@@ -1,4 +1,10 @@
 Assists: presets 1 strings 1 controls 1 footwork 1 held returns in 8/8
+Drive clearance cm: topspin rushed -14 timed 114 prepared 41 assisted 65, flat rushed -32 timed 171
+Running block: 73 km/h depth 768 width 74 cm
+Block topspin: pace 61 to 83 km/h, depth 921 cm, width 94 timed 394 cm, late In crowded Long
+Block flat: pace 66 to 87 km/h, depth 892 cm, width 106 timed 379 cm, late In crowded Long
+Single tap wing -1: in 55 out 77 km/h depth 1008 width -6 cm
+Single tap wing 1: in 55 out 77 km/h depth 1007 width 6 cm
 Mixed lobs: 1620 trials, 31 rushed out, lowest clearance 89 cm, apex 230 to 511 cm
 Topspin wing -1 hold 67 ms: depth 513 width 395 cm
 Topspin wing -1 hold 642 ms: depth 921 width 360 cm
@@ -57,7 +63,7 @@ Load check: carry 178 assist 0 gap 1 cm: hit
 Load check: carry 180 assist 0 gap 17 cm: hit
 Load check: carry 86 assist 50 gap 95 cm: Move left
 Load check: carry 55 assist 6 gap 72 cm: hit
-Crosscourt bounce: depth 670 width 393 cm
+Crosscourt bounce: depth 696 width 393 cm
 Mixed rally: 26 hits, 3 completed points
 Court pace: wings 27/25, strokes 19/15/12/6, heights 40.4 to 110.7, chases 17 shuffles 25 settled 34/34
 Rally checks: load 1 mixed 1 control 1 pace 1
@@ -79,14 +85,14 @@ Movement push-off: 84% of a free start over 300 ms, 640 cm/s after 800 ms
 Movement checks: momentum 1 coverage 1 arrival 1 push-off 1
 Stress ball: 360 launches, landing within 7.5 cm, tick phase within 0.03 cm, largest energy gain 0.0e+00
 Stress spin at 94 km/h: descent 10.7/15.8/20.9/22.7 deg, pace kept 0.80/0.71/0.78/0.96, second apex 42/66/105/111 cm (slice/flat/topspin/heavy)
-Stress topspin: 540 shots, 89.6% in, 0.0% net, 322/324 in when timed, full swing 108 km/h at 2648 rpm, lowest timed clearance 40 cm, highest 462 cm
-Stress flat: 540 shots, 73.9% in, 4.8% net, 147/156 in when timed, full swing 121 km/h at 479 rpm, lowest timed clearance 3 cm, highest 469 cm
+Stress topspin: 540 shots, 90.4% in, 0.0% net, 323/324 in when timed, full swing 108 km/h at 2648 rpm, lowest timed clearance 40 cm, highest 462 cm
+Stress flat: 540 shots, 75.2% in, 4.8% net, 147/156 in when timed, full swing 121 km/h at 479 rpm, lowest timed clearance 3 cm, highest 469 cm
 Stress slice: 540 shots, 90.4% in, 0.0% net, 324/324 in when timed, full swing 79 km/h at -1868 rpm, lowest timed clearance 48 cm, highest 430 cm
 Stress lob: 540 shots, 94.8% in, 0.0% net, 324/324 in when timed, full swing 71 km/h at 1500 rpm, lowest timed clearance 175 cm, highest 518 cm
-Stress manual rally on Club: 35/60 points won, 12.4 shots a point, 392 shots, 0 out of reach, 0 mistimed, carry 88 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Competitive: 22/60 points won, 15.4 shots a point, 482 shots, 0 out of reach, 0 mistimed, carry 113 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Club, human movement: 45/60 points won, 8.4 shots a point, 275 shots, 3 out of reach, 0 mistimed, carry 113 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Competitive, human movement: 30/60 points won, 8.6 shots a point, 276 shots, 13 out of reach, 0 mistimed, carry 127 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Club, balanced movement: 35/60 points won, 9.3 shots a point, 301 shots, 0 out of reach, 0 mistimed, carry 102 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Competitive, balanced movement: 27/60 points won, 13.2 shots a point, 417 shots, 3 out of reach, 0 mistimed, carry 123 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Club: 38/60 points won, 12.3 shots a point, 389 shots, 0 out of reach, 0 mistimed, carry 97 cm, assist 0 cm, stalled 0 ticks
+Stress manual rally on Competitive: 30/60 points won, 18.7 shots a point, 579 shots, 0 out of reach, 0 mistimed, carry 117 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Club, human movement: 45/60 points won, 8.3 shots a point, 271 shots, 2 out of reach, 0 mistimed, carry 116 cm, assist 2 cm, stalled 0 ticks
+Stress manual rally on Competitive, human movement: 27/60 points won, 9.8 shots a point, 311 shots, 18 out of reach, 0 mistimed, carry 124 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Club, balanced movement: 39/60 points won, 9.8 shots a point, 315 shots, 1 out of reach, 0 mistimed, carry 93 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Competitive, balanced movement: 27/60 points won, 14.4 shots a point, 454 shots, 5 out of reach, 0 mistimed, carry 132 cm, assist 1 cm, stalled 0 ticks
 Stress checks: ball 1 shots 1 sharp 1 human 1 balanced 1

@@ -235,8 +235,10 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     const Event E=Receiver.Tick(Stick);
     Receiver.RunCap=TopSpeed;
     Sender.B=Opposite(Receiver.B);
-    const bool Out=E==Event::Bounce && Receiver.B.Bounces==1 &&
-        (Receiver.B.Bounce.X>=0 || Receiver.B.Bounce.X < -Baseline-BallRadius || FMath::Abs(Receiver.B.Bounce.Y)>Sideline+BallRadius);
+    const bool FirstBounce=E==Event::Bounce && Receiver.B.Bounces==1;
+    const bool Short=FirstBounce && Receiver.B.Bounce.X>=0;
+    const bool Wide=FMath::Abs(Receiver.B.Bounce.Y)>Sideline+BallRadius;
+    const bool Out=FirstBounce && (Short || Wide || Receiver.B.Bounce.X < -Baseline-BallRadius);
     if (Out || E==Event::Net || E==Event::Fence || E==Event::Miss)
     {
         const bool Fault=Out || E==Event::Net || (E==Event::Fence && !Receiver.B.Bounces);
@@ -245,8 +247,8 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         if (!Fault && Receiver.MissReason.IsEmpty())
             Receiver.MissReason=Receiver.Holding ? TEXT("Late release") : !Receiver.HitFrame ? TEXT("No reachable bounce") :
                 TEXT("No swing");
-        const TCHAR* Call=E==Event::Net ? TEXT("Net") : Fault ?
-            (FMath::Abs(Receiver.B.Bounce.Y)>Sideline+BallRadius ? TEXT("Wide") : TEXT("Long")) :
+        const TCHAR* Call=E==Event::Net ? TEXT("Net") : Short ? TEXT("Short") :
+            Fault ? (Wide ? TEXT("Wide") : TEXT("Long")) :
             FarReceiving ? TEXT("Winner") : *Receiver.MissReason;
         Near.Finish(*FString::Printf(TEXT("%s   /   %s"),Winner ? TEXT("CPU point") : TEXT("Your point"),Call));
         Opponent.Finish(Call);

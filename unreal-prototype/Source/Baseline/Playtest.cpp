@@ -56,6 +56,8 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
         Vector(TEXT("face"),Actor.Racket.Normal,Far);
         Vector(TEXT("racketVelocity"),Actor.Racket.Velocity,Far);
         Json->WriteValue(TEXT("offsetCm"),Actor.Racket.Offset);
+        Json->WriteValue(TEXT("incomingKmh"),Actor.Racket.IncomingPace);
+        Json->WriteValue(TEXT("blockWeight"),Actor.BlockWeight());
         Json->WriteValue(TEXT("residualMs"),Actor.Racket.Residual*1000);
         Json->WriteValue(TEXT("swingForwardMps"),Actor.Delivery.Forward*.01);
         Json->WriteValue(TEXT("swingLiftRatio"),Actor.Delivery.Lift);

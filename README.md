@@ -15,7 +15,7 @@ Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game r
 | A or View | Space or Enter | Start the rally |
 | Left stick | WASD | Move. While holding a shot, aim instead. Forward aims deep. |
 | A | Space | Flat drive |
-| B | B | Topspin. Tap and aim across court for a short angle. |
+| B | B | Topspin. On a slower ball, tap and aim across court for a short angle. |
 | X | X | Slice with backspin and sidespin |
 | Y | Y | Lob |
 | D-pad up | G | Show the predicted path, bounce and contact |
@@ -54,6 +54,8 @@ Choose **where to meet the bounce** by moving before you load. Read the highligh
 On a lob, begin backing up early. Hold a shot when Drop lights up to finish the retreat while charging. The back fence limits how long you can wait on a deep lob.
 
 The bar shows when to **release** for the chosen contact. Green is centred 155 ms before the hit. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
+
+Against a fast ball, tap flat or topspin to **block it back**. A quick defensive swing tends to send the ball deep through the middle. Get your feet set and time the release well to steer it towards the lines. If the ball crowds your body, the racket face can open and send it long.
 
 Start moving towards a wide ball, then hold a shot button. The player continues the approach while you aim. The dashed ring marks the setup, with mint for good spacing, amber for a difficult return and coral for a ball you still need to chase. From a standstill the player can adjust up to 1.25 m.
 

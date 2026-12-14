@@ -37,6 +37,12 @@ Try the same incoming lob from three depths. Step forward, settle near the peak,
 
 `check` compares both wings on identical feeds and replays an early retreat into a flat return. `recorded drills` checks that drives and slices still meet the ball at each height. In the logs `fromApexMs` measures when contact happens relative to the top of the bounce, while `timingMs` measures the release relative to the chosen contact. Either can be positive or negative independently. `greenMs` is the allowed release error on either side of the cue.
 
+### Quick returns
+
+In Simulation, tap topspin against a fast ball with the stick centred. Repeat the feed with a wide aim, first on time, then a little early. Compare the landing positions. Move closer to the ball on the next attempt to see how crowding changes the flight. Against a slower ball, try the same short swing on time and early. Check the net clearance on both attempts.
+
+Shot records include `incomingKmh` for the speed at contact and `blockWeight` for the amount of compact blocking in the swing, from zero to one. Compare those with preparation, release error and the next bounce.
+
 ### Read a playtest
 
 Every rally writes a log to `unreal-prototype/Saved/Playtests/`. `rally-` files are yours and `auto-` files come from scripts. Press D-pad down or M during play to mark a moment. A mark can refer to the previous point.

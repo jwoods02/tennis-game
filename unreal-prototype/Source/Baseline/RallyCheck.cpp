@@ -335,8 +335,27 @@ static bool CheckLaterContact()
     return G.State==Phase::Outgoing && G.Frame==Planned && (G.Contact-G.Player).Equals(Forecast,.01);
 }
 
+static bool CheckShortReturn()
+{
+    for (bool FarReceiving : {false,true})
+    {
+        Rally Match;
+        Practice Near;
+        Match.Started=true;
+        Match.FarReceiving=FarReceiving;
+        Practice& Receiver=FarReceiving ? Match.Opponent : Near;
+        Receiver.State=Phase::Incoming;
+        Receiver.B.P={60,0,BallRadius+1};
+        Receiver.B.V={-1200,0,-400};
+        if (Match.Tick(Near,{},false)!=Event::Bounce || Match.Points[int(FarReceiving)]!=1 ||
+            !Near.Feedback.EndsWith(TEXT("Short"))) return false;
+    }
+    return true;
+}
+
 bool CheckRally()
 {
+    if (!CheckShortReturn()) return false;
     const bool Early=CheckEarlyLoad() && CheckLaterContact() && CheckRetreat(), Through=CheckPlayThrough();
     UE_LOG(LogTemp,Display,TEXT("Rally inputs: early load %d play through %d"),Early,Through);
     const bool Load=CheckRunningLoad(), Mixed=CheckMixedRally(), Control=CheckRallyControl(), Court=CheckCourtPace();

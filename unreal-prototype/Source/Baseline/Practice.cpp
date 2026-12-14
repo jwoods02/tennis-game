@@ -26,6 +26,14 @@ double Practice::WindowScale() const
     return 1.+(Offset<0 ? -.20 : .22)*FMath::SmoothStep(ApexBand,.30,FMath::Abs(Offset));
 }
 
+double Practice::BlockWeight() const
+{
+    if (!Assist || Controlled || (Return!=Stroke::Topspin && Return!=Stroke::Flat)) return 0.;
+    const double IncomingSpeed=HitFrame>0 && Path.IsValidIndex(HitFrame) ?
+        FVector::Dist2D(Path[HitFrame-1],Path[HitFrame])/Step : B.V.Size2D();
+    return FMath::SmoothStep(1080.,1400.,IncomingSpeed)*(1.-FMath::SmoothStep(.30,.48,Charge));
+}
+
 FVector Practice::Target() const
 {
     const double Cross=FMath::SmoothStep(50.,290.,-Contact.Y*Aim.Y);
@@ -36,8 +44,17 @@ FVector Practice::Target() const
     const double Depth=(Lob ? 902. : 932.)+Aim.X*(Lob ? 142. : 210.)-Angle*(Lob ? 45. : 162.);
     const double Width=(Lob ? 310. : 356.)+Angle*34.;
     const double Margin=Assist ? Help().Margin : 0.;
-    return {FMath::Lerp(Depth,710.+Aim.X*156.-Wide*192.,Tap)-Margin*FMath::Max(0.,Aim.X),
+    FVector To{FMath::Lerp(Depth,710.+Aim.X*156.-Wide*192.,Tap)-Margin*FMath::Max(0.,Aim.X),
         Aim.Y*(FMath::Lerp(Width,393.,Tap)-Margin),0};
+    const double Block=BlockWeight();
+    if (Block>0)
+    {
+        const double Redirect=(1.-FMath::SmoothStep(.20,1.,FMath::Abs(Error)/GreenTime()))*
+            Balance*(1.-SwingIntent::SpacingError(Contact-Player,Side));
+        To.X=FMath::Lerp(To.X,1010.+Aim.X*85.-Margin-Angle*90.*Redirect,Block);
+        To.Y*=1.-.9*Block*(1.-Redirect);
+    }
+    return To;
 }
 
 void Practice::Predict()
