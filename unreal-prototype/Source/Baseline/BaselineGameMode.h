@@ -7,6 +7,7 @@
 #include "CourtLibrary.h"
 #include "OpticalMotion.h"
 #include "ContinuousCapture.h"
+#include "RecordedRally.h"
 #include "BaselineGameMode.generated.h"
 
 namespace Tennis { struct Pose; }
@@ -31,6 +32,7 @@ public:
     Tennis::Practice Game;
     Tennis::Rally Match;
     TOptional<Tennis::ContinuousCapture> Capture;
+    TOptional<Tennis::RecordedRally> Recorded;
     bool bDrills=false;
     const TCHAR* DrillName() const;
     double MarkUntil=-1;
@@ -60,6 +62,7 @@ private:
     bool bCourtLevel=false;
     bool PreparePlayers();
     void StartRally(const TCHAR* Flags);
+    void PlayRecorded(APlayerController& PC,double DeltaSeconds);
     void AdvanceSimulation(FVector Stick);
     void FollowPlayer(double Elapsed);
     void ReviewRally(int Steps,double DeltaSeconds);

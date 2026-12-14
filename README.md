@@ -16,6 +16,18 @@ Double-click [Watch Capture.command](unreal-prototype/Watch%20Capture.command) t
 | Up / Down | D-pad up / down | Pause and step forward / back by 1/60 s |
 | H | Menu | Hide or show the controls |
 
+## Play the recorded rally on Mac
+
+Double-click [Play Recorded.command](unreal-prototype/Play%20Recorded.command). The athlete only ever plays [court recordings](docs/court-capture.md), untouched, and moves on their own. Each ball is fed to where the next recorded stroke will be. You time the swing and aim it.
+
+| Xbox | Keyboard | Action |
+| --- | --- | --- |
+| Hold A, then release | Space | Load, then swing. Release in the green. |
+| Left stick while holding | WASD | Aim. Forward aims deep. |
+| B | B | Cycle topspin, flat, slice and high loop |
+
+This is the first step of the [animation plan](docs/animation-plan.md#recorded-rally). There is no opponent, the balls alternate sides, and the racket is a stand-in that follows the forearm.
+
 ## Rally against the CPU on Mac
 
 Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and press **X**. It needs Unreal Engine 5.9, Xcode and the Metal toolchain, and runs the game at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
@@ -49,6 +61,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command drills` | Replays 20 scripted feeds and checks every pose. |
 | `./launch.command rallycheck` | Replays a 33-second automatic rally and checks every pose. |
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
+| `./launch.command recorded film` | Films 40 seconds of the recorded rally with a scripted player as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
 | `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings cut together](docs/animation-plan.md#step-2-first-look) and writes a take for `capture film`. Needs NumPy and the source trials. |

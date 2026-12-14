@@ -68,19 +68,9 @@ bool ContinuousCapture::Load(const FString& Path)
     return !Reader.IsError() && Reader.AtEnd();
 }
 
-HumanPose ContinuousCapture::Take::Sample(double Seconds) const
+HumanPose PoseFromJoints(const FVector* Joints, float ShoePitch)
 {
-    const double Cursor = FMath::Min(Seconds*SampleRate, double(Frames.Num()-1));
-    const int32 A = FMath::Min(FMath::FloorToInt(Cursor), Frames.Num()-2);
-    auto Read = [&](int32 FrameIndex, int32 Marker)
-    {
-        const auto& V = Frames[FrameIndex].Markers[Marker];
-        return FVector(V[0], V[1], V[2])*.1 + FVector(BaselineX, 0, 0);
-    };
-    auto Joint = [&](int32 Marker)
-    {
-        return FMath::Lerp(Read(A, Marker), Read(A+1, Marker), Cursor-A);
-    };
+    auto Joint = [&](int32 Marker) { return Joints[Marker]; };
 
     HumanPose P{};
     P.Recorded = true;
@@ -108,6 +98,21 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds) const
         P.Foot[i] = Shoe.Quaternion();
     }
     return P;
+}
+
+HumanPose ContinuousCapture::Take::Sample(double Seconds) const
+{
+    const double Cursor = FMath::Min(Seconds*SampleRate, double(Frames.Num()-1));
+    const int32 A = FMath::Min(FMath::FloorToInt(Cursor), Frames.Num()-2);
+    auto Read = [&](int32 FrameIndex, int32 Marker)
+    {
+        const auto& V = Frames[FrameIndex].Markers[Marker];
+        return FVector(V[0], V[1], V[2])*.1 + FVector(BaselineX, 0, 0);
+    };
+    FVector Joints[MarkerCount];
+    for (int32 Marker = 0; Marker < MarkerCount; ++Marker)
+        Joints[Marker] = FMath::Lerp(Read(A, Marker), Read(A+1, Marker), Cursor-A);
+    return PoseFromJoints(Joints, ShoePitch);
 }
 
 void ContinuousCapture::StartFilm(const FString& Folder, int32 Angle)

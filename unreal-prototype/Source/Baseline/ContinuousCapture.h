@@ -8,6 +8,8 @@ class UProceduralMeshComponent;
 namespace Tennis
 {
 struct HumanPose;
+// Builds the athlete's pose from the 21 recorded points, in the order continuous_capture.py writes them.
+HumanPose PoseFromJoints(const FVector* Joints, float ShoePitch);
 
 class ContinuousCapture
 {

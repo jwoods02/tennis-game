@@ -78,6 +78,21 @@ void ABaselineGameMode::BeginPlay()
             return;
         }
     }
+    else if (FParse::Param(Flags,TEXT("RecordedRally")))
+    {
+        if (!Recorded.Emplace().Load() || !Tennis::LoadSkin())
+        {
+            UE_LOG(LogTemp,Error,TEXT("Failed to load Rally.opt or Athlete.skin"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Match.Started=true;
+        bDemo=FParse::Param(Flags,TEXT("AutoPlay"));
+        bFilm=FParse::Param(Flags,TEXT("Film"));
+        FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
+        FilmFolder=FPaths::ProjectSavedDir()/TEXT("Recorded/Frames");
+    }
     else StartRally(Flags);
     if (!bCourt) return;
     if (Capture && FParse::Param(Flags,TEXT("Film")))
@@ -191,6 +206,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         if (CourtCamera) Capture->Update(*PC,*CourtCamera,*AthleteMesh,DeltaSeconds);
         return;
     }
+    if (Recorded)
+    {
+        PlayRecorded(*PC,DeltaSeconds);
+        return;
+    }
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P))
     {
@@ -264,6 +284,42 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         if (bDemo) ReviewRally(Steps,DeltaSeconds);
         FollowPlayer(Elapsed);
     }
+}
+
+void ABaselineGameMode::PlayRecorded(APlayerController& PC,double DeltaSeconds)
+{
+    FVector Stick(PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftY),PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0);
+    Stick.X += int(PC.IsInputKeyDown(EKeys::W))-int(PC.IsInputKeyDown(EKeys::S));
+    Stick.Y += int(PC.IsInputKeyDown(EKeys::D))-int(PC.IsInputKeyDown(EKeys::A));
+    Stick = Stick.Size()<.14 ? FVector::ZeroVector : Stick.GetClampedToMaxSize(1.);
+    if (PC.WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) || PC.WasInputKeyJustPressed(EKeys::B))
+        Game.Settings.Change(Tennis::Setting::Return,1);
+    bool Held=PC.IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom) || PC.IsInputKeyDown(EKeys::SpaceBar);
+    if (bDemo)
+    {
+        // A scripted player for films and checks: prepare early, release on time, aim to alternate corners.
+        DeltaSeconds=1./60;
+        Held=Game.State==Tennis::Phase::Incoming && Game.HitFrame && Game.ReleaseIn<.5 && Game.ReleaseIn>.004;
+        Stick=FVector(.3,Game.FeedNumber%2 ? .6 : -.6,0);
+        if (bFilm) Film(++DrillFrame);
+        if (Game.Time>ReviewSeconds)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Recorded playback: %s"),*Recorded->Title());
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+    Accumulator += FMath::Min(DeltaSeconds,.08);
+    for (;Accumulator>=Tennis::Step;Accumulator-=Tennis::Step)
+        PlayImpact(Recorded->Advance(Game,Held,Stick));
+    if (SoundUntil>0 && Game.Time>=SoundUntil)
+    {
+        ImpactSound->Stop();
+        SoundUntil=0;
+    }
+    Recorded->Draw(*AthleteMesh);
+    if (!CourtCamera) return;
+    CameraY += (Recorded->Root().Y*.38-CameraY)*(1-FMath::Exp(-6*DeltaSeconds));
+    CourtCamera->SetActorLocationAndRotation(FVector(-2380,CameraY,825),FRotator(-24.2,0,0));
 }
 
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
@@ -349,6 +405,7 @@ void ABaselineHUD::DrawHUD()
         Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
         DrawBall(Shown);
     }
+    if (Mode.Recorded && Mode.Recorded->Tail) DrawBall(Mode.Recorded->Tail->P);
     auto Caption=[&](const FString& Text,FLinearColor Color,float Left,float Top,float Size,bool Center=false)
     {
         auto Font=GEngine->GetMediumFont()->GetLegacySlateFontInfo();
@@ -372,7 +429,7 @@ void ABaselineHUD::DrawHUD()
     }
     if (G.Time<Mode.MarkUntil)
         Caption(TEXT("Playtest marked"),Lime,W*.5f,36*S,14,true);
-    const FString Title = Mode.bDrills ? FString(Mode.DrillName()) : Mode.Match.Score();
+    const FString Title = Mode.Recorded ? Mode.Recorded->Title() : Mode.bDrills ? FString(Mode.DrillName()) : Mode.Match.Score();
     DrawRect(Ink,24*S,24*S,380*S,43*S);
     DrawRect(Lime,24*S,24*S,4*S,43*S);
     Caption(Title,Paper,42*S,36*S,14);

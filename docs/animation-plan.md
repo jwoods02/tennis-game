@@ -107,6 +107,22 @@ These figures come from one untuned search. We stopped tuning it on purpose. The
 
 The steps above take the game's rally and make the recordings follow it. Build the next playable version the other way round. The athlete plays recorded passages untouched, and the game feeds balls that those passages can reach. Widen what it can do one movement at a time, and judge each addition by playing it.
 
+### Recorded rally
+
+Built on 14 December. James has not played it yet.
+
+`Play Recorded.command` starts a rally where the athlete is only ever a court recording. [rally_pack.py](../unreal-prototype/Scripts/rally_pack.py) packs eight takes, their 64 strokes and 672 places where one take can cut to another between matching poses. After each stroke [RecordedRally.cpp](../unreal-prototype/Source/Baseline/RecordedRally.cpp) carries on with the same take or cuts to another, cross-fades for a fifth of a second, and launches a feed that reaches the next recorded stroke on time. Nothing moves or re-poses the body. The player's timing, aim and shot choice decide the ball, using the same hit as the main rally.
+
+In a 40-second scripted run the strings were within 18 cm of the ball on all 17 hits, with a median of 5 cm.
+
+What it leaves out, on purpose:
+
+- **Movement control.** The athlete runs on their own. None of the 672 cuts leads back to the same side, so every ball goes to the other side.
+- **A real racket.** The recordings have none. The racket continues the line of the right forearm, which puts some contacts as low as 45 cm.
+- **An opponent, a split step and a grip.** The fingers stay open.
+
+Play it before adding any of these. Add the one whose absence shows most.
+
 ### Steps 3 to 5
 
 Step 3 ports the search to C++ and lets the simulation own the player's position, with the body kept within a short distance of it. Log every ball where no recording fits. Step 4 borrows the racket's angle from the closest [optical stroke](optical-capture.md). Write both up in more detail when steps 1 and 2 have reported.

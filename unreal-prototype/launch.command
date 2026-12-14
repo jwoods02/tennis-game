@@ -12,7 +12,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [capture [film [takes.opt]] | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [recorded [film] | capture [film [takes.opt]] | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
   exit 1
 }
 
@@ -62,13 +62,27 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (capture|rally|check|drills|rallycheck|editor) ]] || usage
+[[ $mode == (recorded|capture|rally|check|drills|rallycheck|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
   capture)
     if [[ ${1:-} == film ]]; then shift; film_capture "$@"
     else open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@"
+    fi ;;
+  recorded)
+    if [[ ${1:-} == film ]]; then
+      shift
+      folder="$PWD/Saved/Recorded"
+      rm -rf "$folder/Frames"; mkdir -p "$folder"
+      "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -RecordedRally -AutoPlay -Film -ReviewSeconds=40 \
+        "-abslog=$folder/run.log" "$@" > "$folder/console.log" 2>&1
+      grep 'Recorded playback:' "$folder/run.log" || { print -u2 "Incomplete run. See $folder/run.log"; exit 1; }
+      ffmpeg -v error -y -framerate 60 -start_number 1 -i "$folder/Frames/Frame%d.png" -an \
+        -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "$folder/Recorded.mp4"
+      rm -rf "$folder/Frames"
+      print "Film: $folder/Recorded.mp4"
+    else open -n "${editor%/Contents/*}" --args $court $screen -RecordedRally "-abslog=$PWD/Saved/recorded.log" "$@"
     fi ;;
   rally) open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/rally.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
