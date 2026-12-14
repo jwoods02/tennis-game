@@ -2,27 +2,50 @@
 
 Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
 
+## Baseline rally v2
+
+**14 December 2026** · Git tag `baseline-rally-v2` · Playtested gameplay `1d14c36`. The checkpoint adds logging, report fixes and these notes without changing the rally. The earlier `baseline-rally-v1` preserves the version before contact timing. See the [physics decisions](physics.md#design-decisions) and [100 recorded results](../unreal-prototype/Scripts/check_baseline.txt).
+
+### Issues and fixes
+
+| What we saw | Decision | How to catch a regression |
+| --- | --- | --- |
+| Stretched taps against pace often died just over the net. | Plan the swing before applying delivery losses. Use incoming speed relative to the swing available from this stance. Let off-centre contact recoil and twist the racket. | [Assist checks](../unreal-prototype/Source/Baseline/AssistCheck.cpp) put 526 of 720 stretched attempts deep through the middle. No in-bounds return landed within 3.5 m of the net. Check the short angle and cramped long miss too. |
+| Too many slow loops and big drives, too few ordinary rallies. | Narrow the flat and topspin swing speed range. Let the CPU aim more centrally under pressure. Keep high, deep returns playable. | On Balanced movement the [scripted player](../unreal-prototype/Source/Baseline/StressCheck.cpp) averaged 11.8 shots per point against Club and 13.4 against Competitive over 60 points each. Also play a short angle followed by a flat drive. |
+| A backhand stayed selected even with 50% forehand preference. | Reduce the penalty for switching and compare the reachable stances again at load. Keep the wing fixed while aiming. | Run around a body ball. A wide backhand must remain playable even with 100% preference. |
+| A well-positioned player could miss by releasing just past the planned tick. | Keep the original timing error and test contact against the moving ball on the next tick. Continue an approach when lateral momentum also carries the player towards the setup. | Test an in-reach late hit, a ball past the player and a held button in Simulation. The last two should miss. |
+| Moving and aiming share a stick. Loading early can leave the player short. | Keep the current handoff at the player's request. The approach continues while the stick aims. | Compare starting from rest with loading on the run. Check the setup ring, travel and remaining gap before changing reach. |
+
+**Watch in future sessions.** Slow balls sometimes felt late in the first v2 playtest. In points 18–28 against Club with Simulation assists and Balanced movement, 9 of 12 contacts below 35 km/h and 7 of 12 faster contacts came after green. Three other attempts ended with the button held too long. The release cue stayed within 1 ms of its time at load. Keep the timing window unchanged. The speed split describes this small sample only.
+
+The report now distinguishes a late strike scheduled on the next tick from a moving timing cue. Four such strikes had been flagged as clock errors. The original release errors remain visible. The first 297 seconds of the session passed all 85 release checks.
+
+### Keep the record useful
+
+1. Mark the moment with **M** or D-pad down. Save the build, point, hit, settings and what felt wrong. Use **R** to repeat the feed and **T** to compare identical inputs while the point is still available.
+2. Add a dated entry above the [earlier sessions](#unreal-rally-history). Record the observation, evidence, decision, test and any remaining doubt. A decision to leave the game alone is useful too. Keep raw sessions local.
+3. Reproduce the problem and a nearby shot that should still work. Run the [checks](#test-a-change) and review changes before accepting new numbers. From `unreal-prototype`, use `git diff baseline-rally-v2 -- Scripts/check_baseline.txt` to compare later accepted results with this checkpoint. Keep earlier tags in place.
+
 ## Test a change
 
-Run `check`, `recorded drills` and `recorded check` from `unreal-prototype` after changing the ball, the hit or movement. All three run without a window. Use `recorded film` to watch the same 33 seconds in `Saved/Recorded/Recorded.mp4`.
+Run `check`, `practicecheck`, `recorded drills` and `recorded check` from `unreal-prototype` after changing the ball, the hit or movement. These run without a window. Use `recorded film` to watch the same 33 seconds in `Saved/Recorded/Recorded.mp4`.
 
 | Command | What fails it |
 | --- | --- |
 | `./launch.command check` | Energy gained in flight or at a bounce, spin acting the wrong way, a release scored at the wrong time, loss of shot variety or control, or movement outside its [figures](physics.md#movement) |
-| `./launch.command recorded drills` | An upward slice, a lost weight shift, sliding forefeet during the wait, a different backhand path on a last-tick release, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
-| `./launch.command recorded check` | Missing hits from either side, a wrong support grip, a misplaced far racket or a string centre more than one ball radius from contact |
-| `./launch.command drills` | A classic animation pose outside its limits on any of the same 20 feeds |
-| `./launch.command rallycheck` | The classic pose limits over a 33-second rally between two scripted players |
+| `./launch.command practicecheck` | Replaying inputs changes the flight, changing timing help has no effect, or leaving practice changes the live point. Add `screens` to capture the menu and both reviews. |
+| `./launch.command recorded drills` | An upward slice, a lost weight shift, sliding forefeet during the wait, a different backhand preparation before the final contact adjustment, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
+| `./launch.command recorded check` | Missing hits from either side, a wrong support grip, a misplaced far racket or a simulated face or string centre that disagrees with the recorded pose |
 
 `check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Green describes timing. The stress checks allow errors on timed shots and check that risky drives can miss.
 
-The last four drills cover a body ball, a lob, a short ball and a ball left to hit the fence. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
+The last four drills cover a body ball, a lob, a short ball and a ball left to hit the fence. Watch them with `./launch.command recorded drills film`. Append new drills to the end of the list.
 
-For classic body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`.
+### Repeatable returns
 
-```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Rally/motion.bin Saved/Drills/motion.bin
-```
+Try **R** for a new attempt, then **T** twice to check the same inputs. Turn down centring or release correction for just that stroke. Compare the new return with the previous one. Use **F** for quarter speed, **P** to tune and **Backspace** to return. Try both wings and a late stretch. On Simulation hold through contact once to check the missed release.
+
+Each practice restart restores the incoming ball, players, animation and random stream. The live clock and score resume when you leave. Practice rows have `mode=practice` and can revisit an earlier simulation time. `timingMs` is raw release error, `residualMs` is the error after help and `offsetCm` measures displacement on the string bed. A held swing has `intent=held` and no manual timing sample.
 
 ### Contact timing
 
@@ -30,11 +53,23 @@ Try the same incoming lob from three depths. Step forward, settle near the peak,
 
 `check` compares both wings on identical feeds and replays an early retreat into a flat return. `recorded drills` checks that drives and slices still meet the ball at each height. In the logs `fromApexMs` measures when contact happens relative to the top of the bounce, while `timingMs` measures the release relative to the chosen contact. Either can be positive or negative independently. `greenMs` is the allowed release error on either side of the cue.
 
+### Quick returns
+
+In Simulation, tap topspin against a fast ball with the stick centred. Repeat the feed with a wide aim, first on time, then a little early. Compare the landing positions. Move closer to the ball on the next attempt to see how crowding changes the flight. Against a slower ball, try the same short swing on time and early. Check the net clearance on both attempts.
+
+To test the late window, load early and wait until the ball reaches you. Release while it is passing, then try again holding until it is behind you. The first can still hit with a late penalty. The second should miss. To test forehand preference, run around a ball near the body and compare 0% and 50%. On a wide backhand, even 100% should respect reach.
+
+The `check` command samples 720 stretched flat and topspin contacts across both wings, varying speed, height, release error, spacing and preparation. It counts landings past the service line within 2.1 m of the centre separately from landings within 3.5 m of the net. Those distances are test measurements only.
+
+Shot records include `incomingKmh` for the speed at contact and `blockWeight` for the amount of compact blocking in the swing, from zero to one. Compare those with preparation, release error and the next bounce.
+
 ### Read a playtest
 
 Every rally writes a log to `unreal-prototype/Saved/Playtests/`. `rally-` files are yours and `auto-` files come from scripts. Press D-pad down or M during play to mark a moment. A mark can refer to the previous point.
 
-Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one point. Run `python3 -B Scripts/rally_timing.py --details` for release timing, spacing and misses. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. `carryCm` tracks motion from the run and `assistCm` counts adjustments from a standing load. Check `quality`, `feedback` and `gapCm` alongside the shot and the subsequent bounce, net or fence event.
+New feed records include the initial random seed and, when launched from a Git checkout, the revision. A `-dirty` suffix means tracked Unreal project files had local edits. Check the assist preset, movement, court and CPU level at the event because they can change mid-session. A seed repeats the starting random sequence. The local event log does not store every input tick for later playback.
+
+Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one point or `--practice` for practice only. Run `python3 -B Scripts/rally_timing.py --details` for release timing, spacing and misses. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. `carryCm` tracks motion from the run and `assistCm` counts adjustments from a standing load. Check `quality`, `feedback` and `gapCm` alongside the shot and the subsequent bounce, net or fence event.
 
 ## Unreal rally history
 

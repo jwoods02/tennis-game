@@ -2,19 +2,47 @@
 
 ## Unreal rally
 
+### Design decisions
+
+The [playtested baseline](playtesting.md#baseline-rally-v2) separates the shot the player wants, the swing they can deliver and the ball that leaves the strings. The player chooses a stroke and direction. The simulation supplies the racket motion needed to attempt it. This keeps four buttons playable while leaving room to improve through footwork, preparation and timing.
+
+| Question | Where to look first | What to preserve |
+| --- | --- | --- |
+| Could the player reach it? | [Movement](../unreal-prototype/Source/Baseline/Movement.cpp) and [contact planning](../unreal-prototype/Source/Baseline/Practice.cpp) | Project momentum and braking on both wings. Timing the release well cannot put the feet in position. |
+| Why did the swing come out that way? | [Swing planning and impact](../unreal-prototype/Source/Baseline/RacketPhysics.cpp) | Estimate a clean swing first. Re-solving for the same landing point after reducing swing speed gave weak drives artificial loft. |
+| Why did a block go down the middle? | Swing preparation and aiming in `Practice.cpp` | A compact swing has less control over direction. The neutral aim is a gameplay choice. The collision still decides pace and spin, and a poor strike can go long or hit the net. |
+| What should difficulty change? | [Assists](../unreal-prototype/Source/Baseline/ShotAssists.cpp) and [CPU decisions](../unreal-prototype/Source/Baseline/Rally.cpp) | Adjust help with preparation, timing and execution. Both players share the same racket, air and court response. |
+| Did it look wrong or fly wrong? | Compare the practice review with [recorded motion](../unreal-prototype/Source/Baseline/RecordedRally.cpp) | The pose follows the simulated impact. Check the racket alignment separately from the ball trajectory. |
+
+Use a reported shot to construct a repeatable test. Change the cause that also explains nearby contacts. Keep net clearance, service-line depth and placement percentages as measurements. Never steer a ball after impact to meet them.
+
+### Flight and contact planning
+
 [Ball.cpp](../unreal-prototype/Source/Baseline/Ball.cpp) uses centimetres, seconds and radians. Positive X points down the court from the human, Y points right and Z points up. The ball advances at 240 Hz. Drag depends on air-relative speed squared. The spin vector sets the direction of lift and decays during flight. At the bounce, friction opposes slip at the bottom of the ball, changing both speed and spin. The pause menu can change the court's friction, bounce and traction, and add wind or altitude.
 
 The ball mass, radius and drag are based on typical tennis balls and [Cross and Lindsey's free-flight measurements](https://twu.tennis-warehouse.com/learning_center/aerodynamics2.php). The lift curve, decay, string response, surface presets and air settings are tuning choices, not measurements of particular courts or equipment.
 
-[Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) projects the incoming ball with the flight integrator. Both wings compete on travel, momentum, available time and height. Pressing a shot locks the wing. If the predicted plant still misses, the approach can follow the same bounce up to 117 ms later. Players can retreat to 17.75 m from the net. Release timing is measured against a cue 155 ms before contact. Letting go more than 240 ms ahead of that cue misses. Holding through the last tick gives a late return when the ball is in reach.
+[Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) projects the incoming ball with the flight integrator. Both wings compete on travel, momentum, available time and height. With a forehand preference, pressing a shot compares both projected stances again using the current footwork and reach limits. The press locks the wing. If the predicted plant still misses, the approach can follow the same bounce up to 117 ms later. Players can retreat to 17.75 m from the net. Release timing is measured against a cue 155 ms before contact. Letting go more than 240 ms ahead of that cue misses. With Hold to rally enabled, keeping the button down requests a compact swing on the last tick. Turning it off requires a release. A player still holding at the planned tick can release while the next ball position is within reach. Contact advances with the ball, and the timing penalty still uses the original cue.
 
-The launch solver estimates a playable angle and speed for the intended landing point in still air, including curvature from sidespin. Timing, incoming ball speed and spin, reach, balance and contact height affect the outgoing velocity and spin. The flight is then free to miss. A clean full drive gets more pace and less margin than a controlled return. A sideways topspin tap targets about 5.2 m past the net. As charge builds the target moves deeper. The animation fits the strings to the simulated contact.
+### Racket impact
+
+At release, the planner forecasts the remaining steps to the plant. It estimates the speed and brush of a clean swing at that height and preparation level. The flight solver estimates a trajectory in still air. [RacketPhysics.cpp](../unreal-prototype/Source/Baseline/RacketPhysics.cpp) inverts a centred impact to estimate the racket face and velocity that would produce it. The player may deliver less speed, less brush or a different face angle because of mistiming, movement or poor spacing. A loss of swing speed does not trigger a new trajectory calculation to compensate with extra loft.
+
+The planner compares incoming horizontal speed at contact with the speed of a short swing from the player's stance. As the ball gets faster relative to that swing, a short flat or topspin stroke blends into a compact block. Preparation gives the player more room to drive, and a stretch limits how much of that preparation they can use. Blocks need less space to swing. Timing, balance and spacing determine how much the player can redirect the ball away from the normal rally aim. A wide topspin tap with good control can still produce a short angle.
+
+Both players use the same impact calculation. The ball must meet the elliptical string bed while closing on the racket face. The racket model uses a mass of 0.30 kg, a balance point 18 cm below the string centre and moments of inertia of 120 and 15 kg cm² about the transverse and shaft axes. These are prototype assumptions. For distances `a` along the shaft and `b` across it from the balance point, the inverse mass seen by the ball along the face normal is `1/m + a²/I_transverse + b²/I_shaft`. A strike towards the tip causes more recoil than a strike towards the throat. A strike across the strings twists the racket.
+
+Tangential slip includes the ball's spin. The part of the tangential impulse perpendicular to the lever arm can rotate the racket in the string plane. Grip limits the total tangential impulse. The two impulses determine outgoing velocity and spin. Flight and bounce use only the resulting ball state and court conditions. The recorded pose blends into the simulated racket centre, face and velocity over the final 75 ms when possible.
+
+The model approximates a stroke as a planned meeting on one 240 Hz tick. It does not integrate a free-swinging rigid racket or deform individual strings. A miss outside the strings counts as a missed stroke. The estimated response coefficients and controller mappings need playtesting.
+
+[ShotAssists.cpp](../unreal-prototype/Source/Baseline/ShotAssists.cpp) defines the presets and slider limits. Release correction absorbs a fraction of raw timing error up to 80 ms. The physics constants and the racket dimensions stay fixed. Reach controls how much of a physically bounded stretch the player attempts. Aim margin moves intended wide and deep targets inwards. Holding requests less acceleration and a more central target than a full manual release.
 
 ### Choosing the contact
 
 The simulation locates the top of the first bounce from the change in vertical velocity. While the player moves, the planner compares candidate positions with the depth the player is heading for, including braking distance. On high bounces, a sustained retreat can line up a falling ball before the player gets there. Pressing a stroke fixes the intended contact. Later stick movements aim the shot.
 
-The timing cue uses a separate clock. Within 85 ms of the peak, the green margin is 78 ms on either side. Farther from the peak the margin changes smoothly, reaching 62 ms on the rise and 95 ms on the drop. A clean rising strike redirects more incoming speed and demands a more precise face. A falling ball contributes less pace and amplifies errors less. Low or shoulder-high contact, poor spacing and movement still affect the result.
+The timing cue uses a separate clock. For 50% release correction, within 85 ms of the peak, the green margin is 78 ms on either side. Farther from the peak the margin changes smoothly, reaching 62 ms on the rise and 95 ms on the drop. Other correction settings scale those widths between 65% and 135%. A rising strike redirects more incoming speed and demands a more precise face. A falling ball contributes less pace. Low or shoulder-high contact, poor spacing and movement still affect the result.
 
 Lobs use a lower arc and less topspin than the first rally build. A neutral lob targets 9.02 m past the net. The trajectory and the available space behind the baseline determine which phases are reachable.
 
@@ -34,7 +62,7 @@ The adult racket uses [Babolat's published 27-inch specifications](https://babol
 
 ### Two players
 
-The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. The CPU chooses a target based on the sender’s position and momentum, the incoming ball and the distance it must run. Players recover manually.
+The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/Rally.cpp) rotates position, velocity, spin and wind by half a turn for the other player. The CPU chooses a target based on the sender’s position and momentum, the incoming ball and the distance it must run. Recovery assistance applies only with a neutral stick.
 
 ### Movement
 
@@ -50,7 +78,7 @@ The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/
 | Stop from sprint, cm | 90 | 122 | 192 |
 | Full reversal, seconds | 0.76 | 1.10 | 1.84 |
 
-Play Rally starts on Balanced. The classic comparison starts on Sharp. Change movement in the pause menu. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) also tunes ball pace, opening feeds and CPU width.
+Play Rally starts on Balanced. Change movement in the pause menu. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) also checks whether the opening feed is reachable. Movement presets share the same shot pace model and CPU placement policy.
 
 A standing load allows up to 125 cm of adjustment. Start moving towards the setup before or as you press to continue a longer approach while aiming. With time to spare the player brakes to set up 250 ms early. A late chase can carry through contact. Stick control resumes after a 240 ms plant, with the push rising from 70% to full over another 250 ms.
 
@@ -64,7 +92,7 @@ The same file hits 2,160 returns across all four strokes, three charge levels, f
 
 ### Performance checks
 
-At `58ec610` the 1080p rally held a 16.67 ms median frame interval on an Apple M6 at 60 frames a second. Uncapped, the same editor build ran at a 6.9 ms median and 8.9 ms at the 95th percentile. These are single runs of the editor build, not a packaged app or a long session. Add `-RealTime` to `rallycheck film` to time rendered frames. The `Rally pacing` line in `Saved/Rally/run.log` has the result, though saving each frame slows it down.
+At `58ec610` the 1080p rally held a 16.67 ms median frame interval on an Apple M6 at 60 frames a second. Uncapped, the same editor build ran at a 6.9 ms median and 8.9 ms at the 95th percentile. These are single runs of the editor build, not a packaged app or a long session. Add `-RealTime` to `recorded film` to time rendered frames. The `Rally pacing` line in `Saved/Recorded/run.log` has the result, though saving each frame slows it down.
 
 For an iPhone test, use a physical device with the mobile renderer, repeat the drill under sustained play and check frame pacing, memory and thermal throttling. The Mac test does not establish a mobile frame rate.
 

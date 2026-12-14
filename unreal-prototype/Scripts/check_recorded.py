@@ -33,11 +33,15 @@ def audit(log):
                 f"Wrong contact at point {point}")
         require(math.dist([sign*strings[0], sign*strings[1], strings[2]], court_strings) < .01,
                 f"Wrong mesh placement on frame {frame}")
-        gap = math.dist(ball, strings)
-        require(gap <= 3.35, f"Point {point} at {event['ms']} ms, strings {gap:.2f} cm from ball centre")
+        gap = math.dist(event["strings"], court_strings)
+        require(gap < .02, f"Point {point} at {event['ms']} ms, rendered strings {gap:.2f} cm from simulated centre")
+        require(abs(math.dist(ball, strings) - math.hypot(3.35, event["offsetCm"])) < .02,
+                f"Contact misses the string bed at frame {frame}")
+        face = [sign * row[7], sign * row[8], row[9]]
+        require(abs(sum(a*b for a,b in zip(face, event["face"]))) > .999 * math.hypot(*event["face"]), f"Face mismatch at frame {frame}")
         gaps.append(gap)
     cpu = sum(e["actor"] == "cpu" for e in shots)
-    print(f"{len(shots)-cpu} human and {cpu} CPU returns · furthest string centre {max(gaps):.2f} cm from ball centre")
+    print(f"{len(shots)-cpu} human and {cpu} CPU returns · largest string position error {max(gaps):.3f} cm")
 
 
 if __name__ == "__main__":

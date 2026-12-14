@@ -9,7 +9,7 @@ import re
 import sys
 
 BASELINE = Path(__file__).with_name("check_baseline.txt")
-SUITES = ("Stroke", "Rally", "Movement", "Stress")
+SUITES = ("Assists", "Stroke", "Rally", "Movement", "Stress")
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("log", type=Path)

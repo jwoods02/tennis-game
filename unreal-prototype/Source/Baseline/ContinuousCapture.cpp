@@ -84,7 +84,6 @@ HumanPose PoseFromJoints(const FVector* Joints, float ShoePitch)
     auto Joint = [&](int32 Marker) { return Joints[Marker]; };
 
     HumanPose P{};
-    P.Recorded = true;
     const FVector Ears = (Joint(EarL)+Joint(EarR))*.5;
     const FVector Shoulders = (Joint(ShoulderL)+Joint(ShoulderR))*.5;
     P.Hip = (Joint(HipL)+Joint(HipR))*.5;

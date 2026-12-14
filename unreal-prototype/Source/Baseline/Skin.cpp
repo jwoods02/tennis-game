@@ -120,7 +120,7 @@ void PoseBones(const HumanPose& P,Bone* Bones)
         Arm[Elbow].Place(Bend,P.Elbow[I],Q::Slerp(Upper,Lower,.5));
         Arm[Forearm].Place(Bend,P.Elbow[I],Lower);
 
-        if (P.Recorded && !P.ArticulatedHands)
+        if (!P.ArticulatedHands)
         {
             Arm[Hand].Place(Wrist,P.Wrist[I],Swing(Lower,Side,P.HandDirection[I]));
             for (int D=Fingers;D<LimbCount;++D) Arm[D]=Arm[Hand];
@@ -156,16 +156,7 @@ void PoseBones(const HumanPose& P,Bone* Bones)
         Arm[Knee].Place(Patella,P.Knee[I],Q::Slerp(Quad,Shin,.5));
         Arm[Calf].Place(Patella,P.Knee[I],Shin);
         Arm[Shoe].Place(Ankle,P.Ankle[I],P.Foot[I]);
-        if (P.Recorded)
-        {
-            Arm[Toe]=Arm[Shoe];
-            continue;
-        }
-        const V Pivot(16,0,-13.4657);
-        const V Sole=P.Foot[I].GetAxisX();
-        const Q Flat=FRotationMatrix::MakeFromZX(V::UpVector,Sole).ToQuat();
-        const double Roll=FMath::SmoothStep(0.,.32,-Sole.Z);
-        Arm[Toe].Place(Ankle+Pivot,P.Ankle[I]+P.Foot[I].RotateVector(Pivot),Q::Slerp(P.Foot[I],Flat,Roll));
+        Arm[Toe]=Arm[Shoe];
     }
 }
 }
@@ -180,15 +171,15 @@ bool LoadSkin() { return Model.Load(); }
 void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
 {
     using namespace PlayerSkin;
-    Racket.Hands[1]=Body.Wrist[1]+Body.HandDirection[1]*8.5;
-    Racket.Racket=Racket.Hands[1]+Racket.Axis*Racquet::PalmToCenter;
+    Racket.Hand=Body.Wrist[1]+Body.HandDirection[1]*8.5;
+    Racket.Racket=Racket.Hand+Racket.Axis*Racquet::PalmToCenter;
     Body.ArticulatedHands=true;
     const V Axis=Racket.Axis;
     for (int I=0;I<2;++I)
     {
         const double Side=I ? 1. : -1.;
         const V Palm=Body.Wrist[I]+Body.HandDirection[I]*8.5;
-        const V Handle=Racket.Hands[1]+Axis*(I ? 0. : 9.5);
+        const V Handle=Racket.Hand+Axis*(I ? 0. : 9.5);
         const double Grip=I ? 1. : FMath::Max(Racket.SupportGrip,1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle)));
         // The forearm can line up with the shaft at contact and flip the palm over.
         const V Guide=Body.Wrist[I]-Body.Shoulder[I]-V::UpVector*26.975;
@@ -216,7 +207,7 @@ void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
             Joint[2]=Joint[1]+Ahead*Length[D][1];
             Body.Tip[I][D]=Joint[2]+Ahead*(Length[D][1]*.82);
         }
-        Grasp(Body.Knuckle[I],Body.Tip[I],Wrist,FMath::Lerp(Palm,Handle,Grip),Axis,Grip,I,Racket.Hands[1],Racket.Face);
+        Grasp(Body.Knuckle[I],Body.Tip[I],Wrist,FMath::Lerp(Palm,Handle,Grip),Axis,Grip,I,Racket.Hand,Racket.Face);
     }
 }
 
@@ -233,14 +224,11 @@ void DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
         const auto& W=Model.Groups[I];
         auto& Frame=Groups[I];
         Frame.Mix(Bones[W.A],Bones[W.B],W.Blend/65535.);
-        if (Target.Record) Target.Bases.Append({FVector3f(Frame.Origin),FVector3f(Frame.X),
-            FVector3f(Frame.Y),FVector3f(Frame.Z)});
     }
     if (Target.BuildTopology)
     {
         Target.Indices.Append(Model.Indices);
         Target.Colors.Append(Model.Kit[int(Far)]);
-        if (Target.Record) Target.Coordinates.Append(Model.Bind);
     }
     Target.Vertices.Reserve(Model.Bind.Num());
     for (const FVector4f& Point : Model.Bind)

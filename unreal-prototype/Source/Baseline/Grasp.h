@@ -5,26 +5,6 @@
 
 namespace Tennis
 {
-inline void GuideSupport(Pose& P)
-{
-    if (P.SupportGrip>=1.) return;
-
-    const FVector Across=P.Face^P.Axis;
-    const FVector Cradle=P.Hands[1]+P.Axis*21.3+P.Face*8.+Across*1.8;
-    const double Grip=P.SupportGrip;
-    const double Distance=FVector::Dist(P.Hands[0],P.Hands[1]+P.Axis*16.);
-    // Ease the free hand toward the throat without accelerating the last few centimetres of reach.
-    const double Gap=FMath::Max(0.,Distance-7.);
-    const double Reach=(1.-FMath::SmoothStep(26.,50.,Distance))/(1.+FMath::Square(Gap/9.));
-    const double Catch=1.-FMath::SmoothStep(7.,32.-8.*Grip,Distance);
-    const double Close=FMath::Lerp(Reach,Catch,FMath::SmoothStep(0.,.36,Grip));
-    const FVector Dorsal=FQuat(P.Axis,FMath::DegreesToRadians(P.TopRoll-90.)).RotateVector(P.Face);
-    // Peel away from the handle before sliding up to the throat.
-    const FVector Guide=FMath::Lerp(Cradle,P.Hands[1]+P.Axis*9.5,FMath::SmoothStep(.04,.94,Grip))
-        + (Dorsal*10.-Across*8.8-P.Face*7.3)*(Grip*(1.-Grip));
-    P.Hands[0]=FMath::Lerp(P.Hands[0],Guide,Close);
-}
-
 inline void Grasp(FVector (&Knuckle)[5][3],FVector (&Tip)[5],FVector Wrist,FVector Palm,FVector Axis,double Grip,int Hand,
                   FVector Handle,FVector Face)
 {

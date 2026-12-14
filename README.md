@@ -2,11 +2,13 @@
 
 A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
 
+The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
+
 ## Rally against the CPU on Mac
 
-Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.
+Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move towards the ball, hold **B** to prepare topspin and aim with the stick. Keep holding through contact for a controlled rally ball. For a bigger swing, prepare early and release in the green.
 
-Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The rally starts on Balanced movement against a Competitive CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game. For comparison, run `./launch.command classic` from `unreal-prototype` for the original animation and Sharp movement.
+Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The first session starts with Accessible shot assists, Balanced movement and a Club CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game.
 
 Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game runs at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
 
@@ -15,16 +17,33 @@ Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game r
 | A or View | Space or Enter | Start the rally |
 | Left stick | WASD | Move. While holding a shot, aim instead. Forward aims deep. |
 | A | Space | Flat drive |
-| B | B | Topspin. Tap and aim across court for a short angle. |
+| B | B | Topspin. On a slower ball, tap and aim across court for a short angle. |
 | X | X | Slice with backspin and sidespin |
 | Y | Y | Lob |
 | D-pad up | G | Show the predicted path, bounce and contact |
 | D-pad down | M | Mark this moment in the playtest log |
-| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air or movement |
+| Menu, then D-pad | P, then arrows | Pause and change settings. A or Enter selects an action. |
+| LB / RB | Q / E | Change pause tabs to tune controls or an individual shot |
+| D-pad left | R | Practise the same incoming ball |
+| D-pad right | T | Replay your previous inputs with current assists |
+| Right stick click | F | Toggle quarter speed in practice |
+| View | Backspace | Leave practice and resume the live point |
 
-Change **Movement** in the pause menu to compare [starting, stopping and ball pace](docs/physics.md#movement) with the same animation.
+### Try the same ball again
 
-Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For an easier opponent, pause and change **CPU level** to Club.
+Press **R** after a return or miss. Your live point pauses. Play the incoming ball from the same position and momentum, then inspect the dashed intended flight and solid actual flight at the bounce. The left panel shows preparation, balance, spacing, raw and assisted timing, pace, spin, net clearance and depth. Positive timing is late. The racket diagram shows where the ball met the strings. Press **R** again for another attempt, or **Backspace** to continue the match with its original score.
+
+To isolate one setting, hit a topspin shot slightly late. Press **P** and use **E** to reach Topspin. Reduce **Release correction** with the arrows, then press **T**. This replays the same stick and button inputs with the new setting. Repeated **T** runs keep the same inputs. Playing another attempt yourself records a new set. The Practice tab offers the same actions on a controller.
+
+### Tune how it plays
+
+**Accessible** helps with timing, recovery and safe aim. **Balanced** gives you manual recovery and more control near the lines. **Simulation** requires a release, with minimal automatic movement. Editing a slider makes the setup **Custom**. Resume to save the current setup locally. On Match, choose slot A or B and select Save or Load to compare two setups. The three files live in `Saved/ShotAssists0.txt` through `ShotAssists2.txt`.
+
+Each of Flat, Topspin, Slice and Lob has separate footwork, timing, centring, swing technique, emergency reach and aim settings. The Controls tab changes hold behaviour, braking, preferred wing, contact phase, recovery, preparation, shot switching and stick smoothing. Change **Movement** separately to compare [starting and stopping](docs/physics.md#movement).
+
+### Play a point
+
+Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For a tougher opponent, pause and change **CPU level** to Competitive.
 
 Choose **where to meet the bounce** by moving before you load. Read the highlighted phase below the shot buttons. Once you hold a shot the contact is set and the stick aims.
 
@@ -36,11 +55,13 @@ Choose **where to meet the bounce** by moving before you load. Read the highligh
 
 On a lob, begin backing up early. Hold a shot when Drop lights up to finish the retreat while charging. The back fence limits how long you can wait on a deep lob.
 
-The bar shows when to **release** for the chosen contact. Green is centred 155 ms before the hit. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
+The bar shows when to **release** for the chosen contact. Green is centred 155 ms before the hit. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away. In Simulation, **Release now** means you can still attempt a late swing while the ball is within reach. Holding all the way through misses.
 
-Start moving towards a wide ball, then hold a shot button. The player continues the approach while you aim. The dashed ring marks the setup, with mint for good spacing, amber for a difficult return and coral for a ball you still need to chase. From a standstill the player can adjust up to 1.25 m.
+Against a fast ball, tap flat or topspin to **block it back**. A quick defensive swing tends to send the ball deep through the middle. Get your feet set and time the release well to steer it towards the lines. For a short angle, aim wide and use a short topspin swing. Crowded contact can still send the ball long.
 
-A full load takes 620 ms. Switch strokes by pressing another shot button with more than 260 ms to contact. Let go in green for the strongest return. Holding through contact gives a late block. After a 240 ms plant, steer back into court yourself.
+Start moving towards a wide ball, then hold a shot button. The player continues the approach while you aim. The dashed ring marks the setup, with mint for good spacing, amber for a difficult return and coral for a ball you still need to chase. From a standstill the player can adjust up to 1.25 m. For an inside-out forehand, start moving around the ball before loading. **Forehand preference** gives the forehand more weight when both stances are reachable.
+
+A full load takes 620 ms including any early preparation. Switch strokes before the shot choice locks, 180 ms before contact on Accessible or 260 ms on Balanced. After a 240 ms plant, steer back into court. Moving the stick overrides automatic recovery.
 
 ## Watch continuous tennis motion on Mac
 
@@ -64,16 +85,14 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | --- | --- |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |
-| `./launch.command drills` | Checks the classic animation on 20 scripted feeds. |
-| `./launch.command rallycheck` | Checks the classic animation over a 33-second automatic rally. |
-| `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
+| `./launch.command practicecheck` | Checks input replay, tuning, a manual retry and returning to the point. Add `screens` for rendered menu and review captures in `Saved/Practice/`. |
 | `./launch.command recorded check` | Checks both players’ contacts, grip and racket placement over a 33-second automatic rally. |
 | `./launch.command recorded drills` | Checks 20 feeds, recovery in both directions and an on-time backhand against a last-tick release. |
 | `./launch.command recorded film` | Films the same rally as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
-| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
-| `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point. |
+| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `recorded check` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
+| `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point or `--practice` for the repeated attempts. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 
 ## Play the web reference

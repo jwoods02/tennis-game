@@ -40,22 +40,13 @@ The forehand slice uses a shorter finish across the body. Treat it as a design c
 
 [Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) and [Movement.cpp](../unreal-prototype/Source/Baseline/Movement.cpp) own the shot, the player's position, timing and contact. The pose reads both players after each 240 Hz step. It cannot move the simulated player or ball.
 
-Play Rally uses [recorded motion for both players](animation-plan.md#recorded-rally). The game loads `Rally.opt` and `Athlete.skin` once. Each player has independent step selection, swing timing, recovery and grip. The far mesh turns 180° to place the opponent on the other side of the net.
+Play Rally uses [recorded motion for both players](animation-plan.md#recorded-rally). The game loads `Rally.opt`, `Slices.opt` and `Athlete.skin` once. Each player has independent step selection, swing timing, recovery and grip. The far mesh turns 180° to place the opponent on the other side of the net.
 
-### Classic animation
+[RecordedRally.cpp](../unreal-prototype/Source/Baseline/RecordedRally.cpp) chooses steps and swings, blends between them and brings the racket to the simulated contact. [Skin.cpp](../unreal-prototype/Source/Baseline/Skin.cpp) places the hands on the handle and draws the player. The [recorded animation checks](playtesting.md#test-a-change) cover grip, string position and both players’ returns.
 
-Run `./launch.command classic` to compare against the original animation.
+## Earlier animation experiments
 
-1. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) coordinates preparation, body turn, pressure and recovery. Swing curves use 60 Hz frame units with zero at contact.
-2. [CourtSteps.cpp](../unreal-prototype/Source/Baseline/CourtSteps.cpp) plans each foot and shapes the step with [728 captured foot trajectories](court-capture.md).
-3. [OpticalMotion.cpp](../unreal-prototype/Source/Baseline/OpticalMotion.cpp) fits one of [20 captured groundstrokes](optical-capture.md) to the planned contact. Slice has its own authored path in [SliceMotion.cpp](../unreal-prototype/Source/Baseline/SliceMotion.cpp).
-4. [Rig.cpp](../unreal-prototype/Source/Baseline/Rig.cpp) solves the shoulders, elbows, wrists, fingers and legs on the bones of Unreal's mannequin, which stays hidden. [Skin.cpp](../unreal-prototype/Source/Baseline/Skin.cpp) draws the Blender-built [player](../unreal-prototype/Content/Player/Athlete.skin) from those bones.
-
-For a short manual preparation, the player can start coiling before the button press. The remaining swing catches up gradually so the racket arrives on the scheduled tick. This leaves charge and release scoring under player control. A crowded two-handed backhand gives the elbows more room before the racket locks onto the contact path.
-
-Classic mode stops with a message if the mannequin, `Groundstrokes.opt`, `CourtSteps.opt` or `Athlete.skin` is missing. The mannequin comes from an editor-only engine plugin, so this comparison mode needs the editor.
-
-`./launch.command drills` and `rallycheck` fail if a planted toe slides, a foot sinks, a grip opens, the strings miss the ball or a joint jumps too far between frames. See [testing](playtesting.md#test-a-change).
+The following measurements describe the earlier procedural rig. The current rally uses recorded motion.
 
 ### Timing the reach
 

@@ -17,17 +17,27 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
         Json->WriteArrayEnd();
     };
     Json->WriteValue(TEXT("event"),Kind);
+    if (FCString::Strcmp(Kind,TEXT("feed"))==0)
+    {
+        FString Revision;
+        if (FParse::Value(FCommandLine::Get(),TEXT("PlaytestRevision="),Revision))
+            Json->WriteValue(TEXT("revision"),Revision);
+        Json->WriteValue(TEXT("rallySeed"),Match.Random.GetInitialSeed());
+    }
     Json->WriteValue(TEXT("ms"),FMath::RoundToInt(Game.Time*1000));
     Json->WriteValue(TEXT("point"),Game.FeedNumber);
     Json->WriteValue(TEXT("hits"),Match.Hits);
     Json->WriteValue(TEXT("actor"),Far ? TEXT("cpu") : TEXT("human"));
-    Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : TEXT("rally"));
-    Json->WriteValue(TEXT("automated"),bDemo);
-    if (bRecorded) Json->WriteValue(TEXT("recorded"),true);
+    Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : bTrial ? TEXT("practice") : TEXT("rally"));
+    Json->WriteValue(TEXT("automated"),bDemo || bPracticeCheck || bWatching);
+    Json->WriteValue(TEXT("recorded"),true);
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("lob")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
-    Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : TEXT("manual"));
+    Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : Actor.Controlled ? TEXT("held") : TEXT("manual"));
+    Json->WriteValue(TEXT("assists"),Actor.Assist ? Actor.Settings.Help.Name() : TEXT("CPU"));
+    if (Actor.Assist && (FCString::Strcmp(Kind,TEXT("load"))==0 || FCString::Strcmp(Kind,TEXT("shot"))==0))
+        Json->WriteValue(TEXT("assistSettings"),Actor.Settings.Help.Encode());
     Json->WriteValue(TEXT("holding"),Actor.Holding);
     Json->WriteValue(TEXT("committed"),Actor.Committed);
     Json->WriteValue(TEXT("charge"),Actor.Charge);
@@ -49,6 +59,13 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("horizontalKmh"),Game.B.V.Size2D()*.036);
     if (Actor.State==Tennis::Phase::Outgoing)
     {
+        Vector(TEXT("strings"),Actor.Racket.Centre,Far);
+        Vector(TEXT("face"),Actor.Racket.Normal,Far);
+        Vector(TEXT("racketVelocity"),Actor.Racket.Velocity,Far);
+        Json->WriteValue(TEXT("offsetCm"),Actor.Racket.Offset);
+        Json->WriteValue(TEXT("incomingKmh"),Actor.Racket.IncomingPace);
+        Json->WriteValue(TEXT("blockWeight"),Actor.BlockWeight());
+        Json->WriteValue(TEXT("residualMs"),Actor.Racket.Residual*1000);
         Json->WriteValue(TEXT("swingForwardMps"),Actor.Delivery.Forward*.01);
         Json->WriteValue(TEXT("swingLiftRatio"),Actor.Delivery.Lift);
     }

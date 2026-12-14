@@ -5,8 +5,8 @@ namespace Tennis
 namespace
 {
 // World distances are centimetres. Spin is angular velocity in rad/s.
-constexpr double Radius=BallRadius, Mass=.0577, Drag=.507, InertiaRatio=.63;
-constexpr double AreaOverMass=PI*Radius*Radius/(2.e6*Mass);
+constexpr double Radius=BallRadius, Drag=.507;
+constexpr double AreaOverMass=PI*Radius*Radius/(2.e6*BallMass);
 const FVector Up(0,0,1);
 
 FVector Acceleration(FVector Air, FVector Spin, double Density)
@@ -41,12 +41,11 @@ const TCHAR* MatchSettings::Value(Setting Key) const { return Rows[int(Key)].Opt
 
 const Athletics& Athletics::For(const MatchSettings& Config)
 {
-    static const Athletics Sharp{.CarryEase=.45,.BallPace=.94,.Width=.95};
-    // Starting and stopping follow professional match tracking. The ball slows to give the time back.
+    static const Athletics Sharp{.CarryEase=.45};
     static const Athletics Human{.Top=590, .Push=1250, .Fade=1150, .Brake=900, .Gather=760, .CarryEase=.3,
-        .ReachSpeed=520, .ReachDelay=.3, .FeedLead=.8, .FeedPace=400, .BallPace=.92, .Width=.9};
+        .ReachSpeed=520, .ReachDelay=.3, .FeedLead=.8, .FeedPace=400};
     static const Athletics Balanced{.Top=615, .Push=1670, .Fade=1320, .Brake=1530, .Gather=1300, .CarryEase=.37,
-        .ReachSpeed=550, .ReachDelay=.22, .FeedLead=.69, .FeedPace=430, .BallPace=.93, .Width=.925};
+        .ReachSpeed=550, .ReachDelay=.22, .FeedLead=.69, .FeedPace=430};
     const int Mode=Config.Get(Setting::Movement);
     return Mode==2 ? Balanced : Mode==1 ? Human : Sharp;
 }
@@ -160,9 +159,9 @@ Event Ball::Advance(bool Boundaries)
     const FVector Arm=-Up*Radius;
     const FVector Slip=FVector(V.X,V.Y,0)+(Spin^Arm);
     // Limit tangential impulse both by available grip and by the onset of rolling.
-    const FVector Kick=(-Slip*(InertiaRatio/(1+InertiaRatio))).GetClampedToMaxSize(Court.Friction*Normal);
+    const FVector Kick=(-Slip*(BallInertia/(1+BallInertia))).GetClampedToMaxSize(Court.Friction*Normal);
     V+=Kick+Up*Normal;
-    Spin+=(Arm^Kick)/(InertiaRatio*Radius*Radius);
+    Spin+=(Arm^Kick)/(BallInertia*Radius*Radius);
     P=Bounce+V*Remaining;
     ++Bounces;
     return Event::Bounce;

@@ -37,9 +37,9 @@ void Practice::Move(FVector Stick)
         const double TimeLeft=ContactIn();
         const double Overrun=Speed*Speed/(2*Brake)-(Gap|Velocity.GetSafeNormal2D());
         if (Assist && Distance<140 && Side*Velocity.Y>0)
-            Brake+=Grip*Body.Gather*FMath::SmoothStep(18.,65.,Overrun);
+            Brake+=Settings.Help.Brake*.01*Grip*Body.Gather*FMath::SmoothStep(18.,65.,Overrun);
 
-        const double Set=Assist ? .25 : .08;
+        const double Set=Assist ? .08+.0017*Settings.Help.Brake : .08;
         const double Window=FMath::Max(Step,TimeLeft-Set);
         const double Even=Distance/Window;
         const double Cruise=2*Even+FMath::Max(0.,Even-Along);

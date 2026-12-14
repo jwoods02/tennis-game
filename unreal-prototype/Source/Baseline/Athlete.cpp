@@ -11,7 +11,7 @@ constexpr uint32 Strings=0xb1bfc5, Handle=0xe9eaea, Accent=0x32aca9, Frame=0x162
 
 void DrawRacket(Surface& M,const Pose& P)
 {
-    const V Grip=P.Hands[1], D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
+    const V Grip=P.Hand, D=P.Axis, R=P.Racket, W=(P.Face^D).GetSafeNormal();
     using namespace Racquet;
     M.Tube(Grip-D*ButtToPalm,Grip+D*14,1.76,Handle,12);
     M.Tube(Grip+D*14,Grip+D*17,1.36,Frame);

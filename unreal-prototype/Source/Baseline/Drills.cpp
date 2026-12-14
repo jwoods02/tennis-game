@@ -113,7 +113,7 @@ bool CheckContactHeights(const Tennis::RecordedRally& Source)
                 Motion.Advance(G,G.FeedNumber);
             }
             if (G.State!=Phase::Outgoing || (Offset==0 && G.Contact.Z<160)) return false;
-            Worst=FMath::Max(Worst,FVector::Dist(Motion.Grip.Racket,G.Contact));
+            Worst=FMath::Max(Worst,FVector::Dist(Motion.Grip.Racket,G.Racket.Centre));
         }
     }
     UE_LOG(LogTemp,Display,TEXT("Recorded lob returns: maximum gap %.3f cm"),Worst);
@@ -139,7 +139,7 @@ bool CheckCuts(const Tennis::RecordedRally& Source)
             const Event E = G.Tick({});
             Motion.Advance(G,G.FeedNumber);
             if (G.HitFrame-G.Frame==5) Before = Motion.Grip.Racket.Z;
-            if (E==Event::Miss || (E==Event::Hit && !Motion.Grip.Racket.Equals(G.Contact,.01))) return false;
+            if (E==Event::Miss || (E==Event::Hit && !Motion.Grip.Racket.Equals(G.Racket.Centre,.01))) return false;
             if (G.State!=Phase::Outgoing) continue;
             if (G.Swing-G.Duration<4.5*Step) continue;
             const double Vertical = (Motion.Grip.Racket.Z-Before)/(10*Step);
@@ -173,14 +173,14 @@ bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
         Late.Tick({});
         NormalMotion.Advance(OnTime,OnTime.FeedNumber);
         LateMotion.Advance(Late,Late.FeedNumber);
-        if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
+        if (Late.ContactIn()>=.075 && !NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
         {
             UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),
                 Late.ContactIn()*1000, FVector::Dist(NormalMotion.Grip.Racket,LateMotion.Grip.Racket));
             return false;
         }
     }
-    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Contact,.001);
+    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Racket.Centre,.001) && Late.Racket.Offset>OnTime.Racket.Offset;
 }
 }
 
@@ -191,7 +191,7 @@ FVector ABaselineGameMode::DrillInput()
     using namespace Tennis;
     const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
     const Drill& D=Drills[Take];
-    if (bRecorded && DrillFrame==0)
+    if (DrillFrame==0)
     {
         UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Lob return contacts: %s"), CheckContactHeights(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
@@ -205,7 +205,6 @@ FVector ABaselineGameMode::DrillInput()
         Match.Start(Game);
         Game.Receive(D.Ball);
         Game.Return=D.Shot;
-        History[0]=History[1]=FStrokeHistory{};
         UE_LOG(LogTemp,Display,TEXT("Challenge %d %s"),Take,D.Name);
     }
     if (Game.State==Phase::Outgoing)
@@ -230,7 +229,6 @@ void ABaselineGameMode::AdvanceDrill()
     else FollowPlayer(1./60);
     if (bFilm) Film(DrillFrame+1);
     if (++DrillFrame<Count*DrillFrames) return;
-    PoseStream.Reset();
     UE_LOG(LogTemp,Display,TEXT("Drives complete: %d frames"),DrillFrame);
     FPlatformMisc::RequestExit(false);
 }
