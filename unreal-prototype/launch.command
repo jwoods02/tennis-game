@@ -12,7 +12,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [capture | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [capture [film [takes.opt]] | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
   exit 1
 }
 
@@ -43,11 +43,33 @@ replay() {
   python3 -B Scripts/check_poses.py "$log"
 }
 
+# Film every take in a capture file, one MP4 each. Defaults to the shipped takes.
+film_capture() {
+  local folder="$PWD/Saved/Capture"
+  local -a takes=()
+  if [[ ${1:-} == *.opt ]]; then takes=("-CaptureFile=${1:A}"); shift; fi
+  command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
+  rm -rf "$folder/Frames" "$folder"/Take*.mp4(N)
+  mkdir -p "$folder"
+  "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -ContinuousCapture -Film $takes \
+    "-abslog=$folder/run.log" "$@" > "$folder/console.log" 2>&1
+  grep 'Capture film:' "$folder/run.log" || { print -u2 "Incomplete run. See $folder/run.log"; exit 1; }
+  for frames in "$folder"/Frames/Take*(/N); do
+    ffmpeg -v error -y -framerate 60 -start_number 1 -i "$frames/Frame%d.png" -an \
+      -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "$folder/${frames:t}.mp4"
+  done
+  rm -rf "$folder/Frames"
+  print "Films: $folder/Take*.mp4"
+}
+
 [[ $mode == (capture|rally|check|drills|rallycheck|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
-  capture) open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@" ;;
+  capture)
+    if [[ ${1:-} == film ]]; then shift; film_capture "$@"
+    else open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@"
+    fi ;;
   rally) open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/rally.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
   check)

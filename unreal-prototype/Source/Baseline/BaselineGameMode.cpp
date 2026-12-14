@@ -68,9 +68,11 @@ void ABaselineGameMode::BeginPlay()
     const TCHAR* Flags=FCommandLine::Get();
     if (FParse::Param(Flags,TEXT("ContinuousCapture")))
     {
-        if (!Capture.Emplace().Load() || !Tennis::LoadSkin())
+        FString Takes=FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt");
+        FParse::Value(Flags,TEXT("CaptureFile="),Takes);
+        if (!Capture.Emplace().Load(Takes) || !Tennis::LoadSkin())
         {
-            UE_LOG(LogTemp,Error,TEXT("Failed to load Continuous.opt or Athlete.skin"));
+            UE_LOG(LogTemp,Error,TEXT("Failed to load %s or Athlete.skin"),*Takes);
             bCourt=false;
             FPlatformMisc::RequestExit(false);
             return;
@@ -78,6 +80,12 @@ void ABaselineGameMode::BeginPlay()
     }
     else StartRally(Flags);
     if (!bCourt) return;
+    if (Capture && FParse::Param(Flags,TEXT("Film")))
+    {
+        int32 Angle=1;
+        FParse::Value(Flags,TEXT("CaptureView="),Angle);
+        Capture->StartFilm(FPaths::ProjectSavedDir()/TEXT("Capture/Frames"),Angle);
+    }
     SetActorHiddenInGame(false);
     for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
     {

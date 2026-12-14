@@ -12,7 +12,9 @@ struct HumanPose;
 class ContinuousCapture
 {
 public:
-    bool Load();
+    bool Load(const FString& Path);
+    // Plays every take once at 60 frames a second, saves each frame and quits.
+    void StartFilm(const FString& Folder, int32 Angle);
     void Update(APlayerController& Controller, ACameraActor& Camera, UProceduralMeshComponent& Athlete, double Delta);
     FString Status() const;
     bool ShowControls = true;
@@ -31,7 +33,10 @@ private:
         HumanPose Sample(double Seconds) const;
     };
 
+    void Draw(ACameraActor& Camera, UProceduralMeshComponent& Athlete) const;
     TArray<Take> Takes;
+    FString FilmFolder;
+    int32 FilmTick = 0;
     int32 Selected = 0, View = 0;
     double Time = 0;
     bool Paused = false, Slow = false;

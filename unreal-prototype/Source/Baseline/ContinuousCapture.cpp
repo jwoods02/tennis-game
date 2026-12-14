@@ -7,6 +7,7 @@
 #include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/MemoryReader.h"
+#include "UnrealClient.h"
 
 namespace Tennis
 {
@@ -34,10 +35,9 @@ const CaptureView Views[] = {
 };
 }
 
-bool ContinuousCapture::Load()
+bool ContinuousCapture::Load(const FString& Path)
 {
     TArray<uint8> Bytes;
-    const FString Path = FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt");
     if (!FFileHelper::LoadFileToArray(Bytes, *Path) || Bytes.Num() < 16) return false;
     FMemoryReader Reader(Bytes);
     int32 Magic, Rate, Points, Count;
@@ -103,8 +103,50 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds) const
     return P;
 }
 
+void ContinuousCapture::StartFilm(const FString& Folder, int32 Angle)
+{
+    FilmFolder = Folder;
+    View = FMath::Clamp(Angle, 0, int32(UE_ARRAY_COUNT(Views))-1);
+    ShowControls = false;
+}
+
+void ContinuousCapture::Draw(ACameraActor& Camera, UProceduralMeshComponent& Athlete) const
+{
+    const HumanPose Body = Takes[Selected].Sample(Time);
+    static thread_local Surface Skin;
+    Skin.BeginFrame(!Athlete.GetNumSections());
+    DrawSkin(Skin, Body, false);
+    Skin.Apply(Athlete);
+
+    const CaptureView& Angle = Views[View];
+    Camera.GetCameraComponent()->SetFieldOfView(Angle.FieldOfView);
+    Camera.SetActorLocationAndRotation(Angle.Position, Angle.Rotation);
+}
+
 void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Camera, UProceduralMeshComponent& Athlete, double Delta)
 {
+    if (!FilmFolder.IsEmpty())
+    {
+        // Hold the first pose while the renderer settles.
+        constexpr int32 Settle = 45;
+        Time = FMath::Max(0, FilmTick-Settle)/60.;
+        if (Time > (Takes[Selected].Frames.Num()-1)/SampleRate)
+        {
+            FilmTick = 0;
+            if (++Selected < Takes.Num()) return;
+            Selected = Takes.Num()-1;
+            UE_LOG(LogTemp, Display, TEXT("Capture film: %d takes"), Takes.Num());
+            FilmFolder.Reset();
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Draw(Camera, Athlete);
+        if (FilmTick >= Settle)
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FilmFolder/
+                FString::Printf(TEXT("Take%02d/Frame%d.png"), Selected+1, FilmTick-Settle+1)), false, false);
+        ++FilmTick;
+        return;
+    }
     auto Pressed = [&](FKey Key, FKey Button)
     {
         return Controller.WasInputKeyJustPressed(Key) || Controller.WasInputKeyJustPressed(Button);
@@ -127,15 +169,7 @@ void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Came
         Time = FMath::Clamp(Time + StepFrames/60., 0., Duration-1./SampleRate);
     }
     if (!Paused) Time = FMath::Fmod(Time + Delta*(Slow ? .5 : 1.), Duration);
-    const HumanPose Body = Clip.Sample(Time);
-    static thread_local Surface Skin;
-    Skin.BeginFrame(!Athlete.GetNumSections());
-    DrawSkin(Skin, Body, false);
-    Skin.Apply(Athlete);
-
-    const CaptureView& Angle = Views[View];
-    Camera.GetCameraComponent()->SetFieldOfView(Angle.FieldOfView);
-    Camera.SetActorLocationAndRotation(Angle.Position, Angle.Rotation);
+    Draw(Camera, Athlete);
 }
 
 FString ContinuousCapture::Status() const
