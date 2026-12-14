@@ -13,6 +13,7 @@ public:
     bool Load();
     void Advance(const Practice& Game);
     void Draw(UProceduralMeshComponent& Athlete) const;
+    const HumanPose& CurrentBody() const { return Body; }
     Pose Grip;
 
 private:
@@ -33,7 +34,7 @@ private:
     struct StepClip { int32 Start, End; };
     struct Passage
     {
-        double Cursor = 0, Speed = 0, Age = 0, Blend = .18;
+        double Cursor = 0, Speed = 0, Age = 0, Blend = .18, LoadSide = 1;
         int32 End = 0, Shot = INDEX_NONE;
         FQuat Turn = FQuat::Identity, Fit = FQuat::Identity;
         FVector Shift{};
@@ -44,7 +45,7 @@ private:
     double Distance(const Frame& Sample, const FQuat& Turn) const;
     Passage Run(FVector Velocity, bool Braking) const;
     Passage Prepare(const Practice& Game, double PhaseTime) const;
-    FQuat Stance(FVector* Out) const;
+    FQuat Stance(const Passage& Clip, FVector* Out) const;
     void Sample(const Practice& Game);
 
     TArray<Frame> Frames;
@@ -52,7 +53,7 @@ private:
     TArray<StepClip> Steps;
     TArray<Passage> Active;
     float ShoePitch = 0;
-    double SearchIn = 0, Clock = 0, StillTime = 0, TurnIn = 0;
+    double SearchIn = 0, TurnIn = 0;
     int32 Feed = -1;
     FVector Joints[Points]{};
     HumanPose Body;

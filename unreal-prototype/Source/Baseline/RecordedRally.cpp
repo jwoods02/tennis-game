@@ -172,15 +172,17 @@ void RecordedRally::Advance(const Practice& Game)
 {
     if (Feed!=Game.FeedNumber)
     {
-        Active.Reset();
-        Active.AddDefaulted();
-        SearchIn = TurnIn = StillTime = 0;
+        if (Active.Num()!=1 || !Active[0].Ready())
+        {
+            Active.Reset();
+            Active.AddDefaulted();
+        }
+        SearchIn = TurnIn = 0;
         Feed = Game.FeedNumber;
     }
-    Clock += Step;
     const double Speed = Game.Velocity.Size2D();
     const bool Incoming = Game.State==Phase::Incoming;
-    StillTime = Speed<35 ? StillTime+Step : 0.;
+    const double Deceleration = -(Game.Velocity.GetSafeNormal2D()|Game.Effort);
     const double Turn = Incoming && Game.HitFrame && (!Game.Released || Game.Committed) ?
         Game.Side*FMath::SmoothStep(0.,.46,.78-Game.ContactIn()) : 0.;
     TurnIn += (Turn-TurnIn)*Step*10;
@@ -213,20 +215,23 @@ void RecordedRally::Advance(const Practice& Game)
         Clip.Speed = Swinging ? 1. : 0.;
         SearchIn = 0;
     }
-    else if (StillTime>0)
+    else if (Speed<35 || (Speed<110 && Deceleration>180))
     {
-        // A reversal passes through zero speed. Only settle into the idle pose if the player stays put.
-        Passage& Last = Active.Last();
-        if (Last.Shot==INDEX_NONE) Last.Speed *= FMath::Exp(-Step/.075);
-        if (!Last.Ready() && (StillTime>=.32 || Last.Shot!=INDEX_NONE))
-            Active.AddDefaulted_GetRef().Blend = .32;
+        if (!Active.Last().Ready())
+        {
+            Passage& Ready = Active.AddDefaulted_GetRef();
+            Ready.Blend = .30;
+            FVector Feet = (Joints[13]+Joints[14])*.5;
+            Feet.Z = 0;
+            Ready.LoadSide = Feet.Y<0 ? 1. : -1.;
+            Ready.Shift = (Feet-Game.Velocity*.05).GetClampedToMaxSize(7.);
+        }
         SearchIn = 0;
     }
     else if (SearchIn<=0)
     {
-        const bool Braking = (Game.Velocity|Game.Effort)<0;
         const FVector Forecast = (Game.Effort*.07).GetClampedToMaxSize(FMath::Min(60.,Speed*.4));
-        const Passage Next = Run(Game.Velocity+Forecast,Braking);
+        const Passage Next = Run(Game.Velocity+Forecast,Deceleration>0);
         if (Next.Age>0) Active.Last() = Next;
         else Active.Add(Next);
         SearchIn = .13;
@@ -235,13 +240,24 @@ void RecordedRally::Advance(const Practice& Game)
     Sample(Game);
 }
 
-FQuat RecordedRally::Stance(FVector* Out) const
+FQuat RecordedRally::Stance(const Passage& Clip, FVector* Out) const
 {
     using V = FVector;
-    const double Sway = FMath::Sin(Clock*4.7);
-    const V Hip(-3, Sway*2.6+TurnIn*3.5, 83.5+1.1*FMath::Sin(Clock*6.));
+    // P10-04, samples 4945–5025. Hip rise (cm) and heel rolls (degrees), softened for stationary feet.
+    static const V Keys[] = {{0,0,0},{.5,1,0},{1.6,5,3},{3,7,10},{4,4,14},
+        {3.8,2,9},{2.5,0,6},{.8,0,1},{0,0,0}};
+    constexpr int Last = UE_ARRAY_COUNT(Keys)-1;
+    const double Cycle = FMath::Fmod(Clip.Age/.4,2.);
+    const double Lead = Cycle<1. ? Clip.LoadSide : -Clip.LoadSide;
+    const double Phase = Cycle<1. ? Cycle : Cycle-1.;
+    const int K = FMath::Min(Last-1,FMath::FloorToInt(Phase*Last));
+    const V StepPose = FMath::CubicInterp(Keys[K], K ? (Keys[K+1]-Keys[K-1])*.5 : V::ZeroVector,
+        Keys[K+1], K+1<Last ? (Keys[K+2]-Keys[K])*.5 : V::ZeroVector, Phase*Last-K);
+    const double Energy = 1.-.4*FMath::SmoothStep(.4,1.4,Clip.Age);
+    const double Sway = Lead*FMath::Cos(PI*Phase);
+    const V Hip = Clip.Shift+V(-5, Sway*5.*Energy+TurnIn*3.5, 82.+(StepPose.X-2.)*Energy);
     const FQuat Turn(V::UpVector, -.11+TurnIn*.38+.075*Sway);
-    const V Chest = Hip+Turn.RotateVector(V(13,0,46));
+    const V Chest = Hip+Turn.RotateVector(V(16,-1.5*Sway,45));
     const V Head = Chest+V(8,0,21);
     Out[0] = Head+V(9,0,-1);
     for (int I=0; I<2; ++I)
@@ -253,10 +269,13 @@ FQuat RecordedRally::Stance(FVector* Out) const
         Out[7+I] = Chest+Turn.RotateVector(V(32,Side*9,-22-Side*4+.9*Sway));
         Out[19+I] = Out[7+I]+Turn.RotateVector(V(7,-Side*4,3));
         Out[9+I] = Hip+V(0,Side*10,0);
-        const V Ankle(-Side*3,Side*31,13.4657);
+        const double Heel = Energy*FMath::Max(0., Side==Lead ? StepPose.Y : StepPose.Z);
+        const V Pivot(16,0,-13.4657);
+        const V Ankle = Clip.Shift+V(-Side*3,Side*32,13.4657)+FRotator(0,Side*14,0).RotateVector(
+            Pivot-FRotator(-Heel,0,0).RotateVector(Pivot));
         Out[13+I] = Ankle;
-        Out[11+I] = BendPoint(Out[9+I],Ankle,Hip+V(48,Side*42,-31),42.572,40.197).Key;
-        const V Sole = FRotator(ShoePitch,Side*14,0).Vector();
+        Out[11+I] = BendPoint(Out[9+I],Ankle,Hip+V(48,Side*24,-31),42.572,40.197).Key;
+        const V Sole = FRotator(ShoePitch-Heel,Side*14,0).Vector();
         Out[17+I] = Ankle-Sole*5;
         Out[15+I] = Ankle+Sole*17;
     }
@@ -272,7 +291,7 @@ void RecordedRally::Sample(const Practice& Game)
         FVector Target[Points];
         FQuat Hold;
         double Support = 0;
-        if (Clip.Ready()) Hold = Stance(Target);
+        if (Clip.Ready()) Hold = Stance(Clip,Target);
         else
         {
             const int32 Index = FMath::FloorToInt(Clip.Cursor);

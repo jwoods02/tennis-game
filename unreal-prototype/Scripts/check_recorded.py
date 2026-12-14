@@ -14,6 +14,7 @@ def audit(log):
     grips = samples(log, "RecordedGrip", (0,), 2)
     near = [(frame, row) for (frame, far), row in hits.items() if not far]
     if "Drives complete:" in log:
+        require("Active recovery: passed" in log, "Ready stance lost continuity, weight transfer or toe contact")
         require("Last-tick backhand: passed" in log, "Late release changed the backhand path")
     require(shots and len(near) == len(shots), "Missing recorded impacts")
     gaps = []
