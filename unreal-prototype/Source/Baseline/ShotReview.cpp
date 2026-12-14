@@ -1,0 +1,62 @@
+#include "ShotReview.h"
+
+namespace Tennis
+{
+void ShotInput::Apply(Practice& Player) const
+{
+    if (Pressed>=0) Player.Press(Stroke(Pressed),Stick);
+    if (Player.Holding && !(Held & (1<<int(Player.Return))))
+    {
+        if (Player.Charge==0) Player.Aim=Stick;
+        Player.Release();
+    }
+}
+
+static Ball Follow(Ball Probe,TArray<FVector>& Points)
+{
+    Points.Reset();
+    for (int I=0;I<1200;++I)
+    {
+        if (I%6==0) Points.Add(Probe.P);
+        const Event E=Probe.Advance();
+        if (E==Event::Bounce || E==Event::Net || E==Event::Fence) break;
+    }
+    Points.Add(Probe.Bounces ? Probe.Bounce : Probe.P);
+    return Probe;
+}
+
+void ShotReview::Measure(const Practice& G)
+{
+    *this=ShotReview{};
+    Hit=G.State==Phase::Outgoing;
+    Feedback=Hit ? G.Feedback : G.MissReason;
+    Contact=G.Contact;
+    Setup=G.Setup;
+    Balance=G.Balance;
+    Charge=G.Charge;
+    Raw=G.Error*1000;
+    Residual=G.Racket.Residual*1000;
+    Gap=FVector::Dist2D(G.Setup,G.Player);
+    if (!Hit)
+    {
+        Outcome=TEXT("Miss");
+        return;
+    }
+    Follow(G.Racket.Intended,Plan);
+    const Ball End=Follow(G.B,Flight);
+    Net=End.NetClearance;
+    Landing=Flight.Last();
+    Outcome=Net<0 ? TEXT("Net") : Landing.X<=0 ? TEXT("Short") :
+        FMath::Abs(Landing.Y)>Sideline+BallRadius ? TEXT("Wide") :
+        !End.Bounces || Landing.X>Baseline+BallRadius ? TEXT("Long") : TEXT("In");
+    Offset=G.Racket.Offset;
+    Pace=G.Pace;
+    Spin=(G.B.Spin|(FVector::UpVector^G.B.V.GetSafeNormal2D()))*30/PI;
+}
+
+FString ShotReview::Summary() const
+{
+    if (!Hit) return Feedback;
+    return FString::Printf(TEXT("%s    %.0f km/h    %+.0f rpm"),*Outcome,Pace,Spin);
+}
+}

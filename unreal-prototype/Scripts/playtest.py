@@ -9,6 +9,7 @@ folder = Path(__file__).resolve().parents[1] / "Saved" / "Playtests"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("file", nargs="?", type=Path)
 parser.add_argument("--point", type=int)
+parser.add_argument("--practice", action="store_true", help="show practice attempts only")
 args = parser.parse_args()
 path = args.file or max(folder.glob("rally-*.jsonl"), default=None)
 if not path:
@@ -20,6 +21,8 @@ with path.open() as stream:
         if not line.endswith("\n"):
             break
         event = json.loads(line)
+        if args.practice != (event.get("mode") == "practice"):
+            continue
         if args.point is None or event["point"] == args.point:
             events.append(event)
 
@@ -41,8 +44,11 @@ for e in events:
         print(f"{prefix}  {e['result']}  {e['score']}")
     elif kind == "shot":
         phase = f"  {e['contactPhase']} ({e['fromApexMs']:+} ms from apex)" if e.get('contactPhase') else ""
+        timing = "" if e["intent"] == "held" else f"  {e['timingMs']:+} ms"
+        if e["intent"] != "held" and "residualMs" in e:
+            timing += f" -> {e['residualMs']:+.0f} ms"
         print(f"{prefix}  {e['wing']} {e['stroke']} {e['horizontalKmh']:.0f} km/h{phase}"
-              f"  height {e['contact'][2]:.0f} cm  {e['timingMs']:+} ms"
+              f"  height {e['contact'][2]:.0f} cm{timing}"
               f"  {e['intent']}  {e['feedback']}")
     elif args.point is not None and kind != "sample":
         print(f"{prefix}  {kind}  setup gap {e['gapCm']:.0f} cm"

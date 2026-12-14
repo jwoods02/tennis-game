@@ -12,7 +12,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | capture [film [takes.opt]] | classic | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | capture [film [takes.opt]] | classic | practicecheck [screens] | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
   exit 1
 }
 
@@ -65,7 +65,7 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|rally|classic|check|drills|rallycheck|editor) ]] || usage
+[[ $mode == (recorded|capture|rally|classic|practicecheck|check|drills|rallycheck|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
@@ -80,10 +80,19 @@ case $mode in
     elif [[ ${1:-} == (film|check) ]]; then
       if [[ $1 == check ]]; then shift; fi
       replay Recorded 'Rally playback:' '-RecordedRally -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
-    else open -n "${editor%/Contents/*}" --args $court $screen -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/$mode.log" "$@"
+    else open -n "${editor%/Contents/*}" --args $court $screen -RallySeed=380119 "-abslog=$PWD/Saved/$mode.log" "$@"
     fi ;;
   classic) open -n "${editor%/Contents/*}" --args $court $screen -ClassicAnimation -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/classic.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
+  practicecheck)
+    view=($headless)
+    if [[ ${1:-} == screens ]]; then
+      shift
+      view=($screen -unattended -Film)
+    fi
+    mkdir -p Saved/Practice
+    "$editor" $court $view -PracticeCheck -RecordedRally "-abslog=$PWD/Saved/Practice/run.log" "$@" > Saved/Practice/console.log 2>&1
+    grep 'Practice playback: passed' Saved/Practice/run.log ;;
   check)
     accept=()
     if [[ ${1:-} == accept ]]; then accept=(--accept); shift; fi

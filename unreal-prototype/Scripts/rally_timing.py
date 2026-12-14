@@ -101,8 +101,12 @@ def inspect_release(events, outcome, green_ms):
     offset = release["timingMs"]
     if expired:
         offset = release["ms"] - target(live[-1]) if live else None
+    window = green_ms if green_ms is not None else release.get("greenMs", GREEN_MS)
+    green = offset is not None and abs(offset) < window
+    if green_ms is None and "inGreen" in release:
+        green = release["inGreen"]
     return dict(wing=release["wing"], ms=release["ms"], offset=offset, expired=expired,
-                green=offset is not None and abs(offset) < green_ms, outcome=outcome,
+                green=green, outcome=outcome,
                 load_gap=live[load].get("gapCm") if load is not None else None, gap=release.get("gapCm"),
                 before=span(before), visible=span(e for e in before if e["releaseInMs"] <= BAR_MS),
                 held=span(held), pre_switches=switches(before), held_switches=switches(held))
@@ -119,7 +123,7 @@ def outcome(events):
     return "unfinished"
 
 
-def analyze(events, green_ms=GREEN_MS):
+def analyze(events, green_ms=None):
     outcomes = Counter()
     releases = []
     for key, group in turns(events).items():
@@ -137,7 +141,8 @@ def analyze(events, green_ms=GREEN_MS):
 def locked(e, offset):
     if not e.get("barLocked") or e.get("barMs") != offset:
         return False
-    if "inGreen" in e and e["inGreen"] != (abs(offset) < GREEN_MS):
+    window = e.get("greenMs", GREEN_MS)
+    if "inGreen" in e and abs(offset) != window and e["inGreen"] != (abs(offset) < window):
         return False
     if e["event"] == "release":
         return abs(e["contactInMs"] - (WINDUP_MS - offset)) <= 1
@@ -223,8 +228,9 @@ def summary(outcomes, releases, green_ms):
     held = [t for r in releases for t in r["held_switches"]]
     print(f"  Releases (median, + late)   all {release_summary(releases)}"
           f"   FH {release_summary(releases, 'forehand')}   BH {release_summary(releases, 'backhand')}")
+    band = "recorded green" if green_ms is None else f"green |error| < {green_ms} ms"
     print(f"  Contacts   {rate(contacts, count)} ({outcomes['rescued']} rescued)"
-          f"   green |error| < {green_ms} ms  {rate(sum(r['outcome'] in hits for r in green), len(green))}"
+          f"   {band}  {rate(sum(r['outcome'] in hits for r in green), len(green))}"
           f" ({sum(r['outcome'] == 'rescued' for r in green)} rescued)"
           f"   outside  {rate(sum(r['outcome'] in hits for r in outside), len(outside))}")
     print(f"  Misses     {missed_spacing} spacing ({sum(r['outcome'] in spacing for r in green)} in green)"
@@ -263,17 +269,18 @@ def main():
     parser.add_argument("--point", type=int, help="only this point number")
     parser.add_argument("--through-ms", type=int, help="stop at this simulation time, inclusive")
     parser.add_argument("--details", action="store_true", help="show each release and target spans")
-    parser.add_argument("--green-ms", type=int, default=GREEN_MS, help="green half-width in ms (default %(default)s)")
+    parser.add_argument("--green-ms", type=int, help="override the recorded green half-width in ms")
     args = parser.parse_args()
     files = args.files or sorted(PLAYTESTS.glob("rally-*.jsonl"))[-1:]
     if not files:
         parser.error("No manual rally playtest found")
-    if args.green_ms <= 0:
+    if args.green_ms is not None and args.green_ms <= 0:
         parser.error("--green-ms must be positive")
     for file in files:
         try:
             path = playtest(file)
-            events = [e for e in read(path) if (args.point is None or e["point"] == args.point)
+            events = [e for e in read(path) if e.get("mode") != "practice"
+                      and (args.point is None or e["point"] == args.point)
                       and (args.through_ms is None or e["ms"] <= args.through_ms)]
             mode = session_mode(events)
             outcomes, releases = analyze(events, args.green_ms)

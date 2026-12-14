@@ -20,6 +20,13 @@ class RallyTiming(unittest.TestCase):
         with self.assertRaises(ValueError):
             timing.session_mode([event("feed", 0, 600, automated=True, mode="drill")])
 
+    def test_per_shot_assistance_and_explicit_override(self):
+        release = event("release", 500, -83, timingMs=83, greenMs=94, inGreen=True, barMs=83,
+                        contactInMs=72, barLocked=True)
+        self.assertTrue(timing.analyze([release])[1][0]["green"])
+        self.assertFalse(timing.analyze([release], 78)[1][0]["green"])
+        self.assertTrue(timing.locked(release, 83))
+
     def test_frozen_tail_cannot_drift_or_switch(self):
         events = [event("feed", 0, 1000), event("load", 450, 550), event("sample", 1195, -195),
                   event("sample", 1210, -205, "backhand"), event("sample", 1310, -205),

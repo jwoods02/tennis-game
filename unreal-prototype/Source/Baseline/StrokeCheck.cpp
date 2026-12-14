@@ -113,7 +113,7 @@ bool CheckReleaseTiming()
             for (int i=LoadAt;i>FMath::Max(1,A.TicksLeft);--i) G.Tick({});
             if (!A.TicksLeft)
             {
-                if (G.Tick({})!=Event::Hit || G.Holding || !G.Rescued) return false;
+                if (G.Tick({})!=Event::Hit || G.Holding || !G.Controlled || G.Error!=0 || G.Feedback!=TEXT("Rally swing")) return false;
                 continue;
             }
             G.Release();
@@ -299,7 +299,7 @@ bool CheckWindows()
                 Lob ? TEXT("lob") : TEXT("drive"),Wing,G.WindowName(),1000*G.FromApex(),G.Contact.Z,-G.Contact.X,1000*G.GreenTime(),G.Pace);
             Valid&=G.State==Phase::Outgoing && G.Side==Wing && G.Frame==Plan && G.InGreen() &&
                 G.Contact.Equals(Feed.Path[Plan],.01) && FMath::Abs(G.FromApex()-PhaseOffset*Step)<.10 && Plan>Last+22;
-            Valid&=G.GreenTime()>Margin && (PhaseOffset!=0 || G.GreenTime()==Green);
+            Valid&=G.GreenTime()>Margin && (PhaseOffset!=0 || G.GreenTime()==Green*G.TimingScale());
             if (PhaseOffset<0) RisePace=G.Pace;
             if (Lob && PhaseOffset>0) Valid&=G.Pace<RisePace;
             Margin=G.GreenTime();

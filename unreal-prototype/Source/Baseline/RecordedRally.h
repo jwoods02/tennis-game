@@ -45,7 +45,7 @@ public:
         float ShoePitch = 0;
     };
 
-    explicit RecordedRally(const Library& Source) : Clips(Source) {}
+    explicit RecordedRally(const Library& Source) : Clips(&Source) {}
     void Advance(const Practice& Game, int32 Point);
     void Draw(UProceduralMeshComponent& Athlete, bool Far) const;
     const HumanPose& CurrentBody() const { return Body; }
@@ -58,7 +58,7 @@ private:
     FQuat Stance(const Passage& Clip, FVector* Out) const;
     void Sample(const Practice& Game);
 
-    const Library& Clips;
+    const Library* Clips;
     TArray<Passage> Active;
     double SearchIn = 0, TurnIn = 0;
     int32 Feed = -1;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ShotAssists.h"
 
 namespace Tennis
 {
@@ -8,7 +9,6 @@ constexpr double Step = 1.0 / 240;
 constexpr double Windup = .155;
 constexpr double Green = .078;
 constexpr double ReleaseCenter = .75;
-constexpr double AdjustmentLimit = 125;
 constexpr double FullLoad = .62;
 constexpr double EarlyLimit = .24;
 constexpr double PlantTime = .24;
@@ -18,20 +18,21 @@ constexpr double BackLimit = BackFence-125;
 constexpr double ApexBand = .085;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
-constexpr double BallRadius = 3.35;
+constexpr double BallRadius = 3.35, BallMass=.0577, BallInertia=.63;
 
 enum class Phase { Free, Incoming, Outgoing, Result };
 enum class Event { None, Bounce, Net, Fence, Hit, Miss };
-enum class Stroke { Topspin, Flat, Slice, Lob };
 
 struct SwingIntent
 {
     double Forward, Lift;
+    static double SpacingError(FVector Reach,int Wing);
     static SwingIntent Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing);
 };
 enum class Setting { Surface, Air, Movement, Count };
 struct MatchSettings
 {
+    ShotAssists Help;
     int Values[int(Setting::Count)]{};
     int Get(Setting Key) const { return Values[int(Key)]; }
     void Change(Setting Key, int Delta);
@@ -43,7 +44,7 @@ struct MatchSettings
 struct Athletics
 {
     double Top=640, Push=2180, Fade=1500, Brake=2250, Gather=1900, CarryEase=.66;
-    double ReachSpeed=575, ReachDelay=.14, FeedLead=.58, FeedPace=465, BallPace=1, Width=1;
+    double ReachSpeed=575, ReachDelay=.14, FeedLead=.58, FeedPace=465;
     static const Athletics& For(const MatchSettings& Config);
 };
 
@@ -71,6 +72,14 @@ struct Ball
     void Fly(double Seconds);
 };
 
+struct RacketImpact
+{
+    FVector Centre{}, Normal{}, Velocity{}, Axis{};
+    double Offset=0, Residual=0, IncomingPace=0, IncomingSpin=0;
+    Ball Intended;
+    bool Apply(Ball& Incoming) const;
+};
+
 // Where a feed lands and how it gets there. Depth and width are measured at the bounce, from the net and the centre line.
 struct FeedShot
 {
@@ -85,7 +94,7 @@ struct Practice
     Stroke Return = Stroke::Topspin;
     TArray<FVector> Path;
     int Frame=0, HitFrame=0, FirstBounce=0, ApexFrame=0, Side=1, FeedNumber=0;
-    FVector Setup{}, Approach{}, PreviousStick{};
+    FVector Setup{}, LoadPosition{}, Approach{}, PreviousStick{};
     double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;
     FVector Player{-1250,0,0}, Velocity{}, Effort{}, Aim{}, Contact{-1200,100,100};
@@ -94,6 +103,13 @@ struct Practice
     double ReleaseIn = 0, Error = 0, Grace = 0, Pace = 0, Duration = Windup;
     bool Holding = false, Committed = false;
     SwingIntent Delivery{};
+    RacketImpact Racket;
+    bool Controlled=false;
+    const StrokeHelp& Help() const { return Settings.Help.Shots[int(Return)]; }
+    double TimingScale() const { return Assist ? .65+.007*Help().Timing : 1.; }
+    double TimingResidual() const;
+    void PlanRacket();
+    void ForecastRacket();
     bool Assist=false, Rescued=false, Released=false;
     double AssistDistance=0, CarryDistance=0, RunCap=640;
     FVector ReadFrom{};
@@ -105,12 +121,13 @@ struct Practice
     double FromApex() const { return ApexFrame && HitFrame ? (HitFrame-ApexFrame)*Step : 0.; }
     const TCHAR* WindowName() const;
     double WindowScale() const;
-    double GreenTime() const { return Green*WindowScale(); }
+    double GreenTime() const { return Green*WindowScale()*TimingScale(); }
     bool InGreen() const { return FMath::Abs(ReleaseMark())<GreenTime(); }
-    bool ShowMark() const { return Released && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
+    bool ShowMark() const { return Released && !Controlled && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     FVector Target() const;
-    bool OutsideStrikeZone(FVector Reach) const;
+    const TCHAR* ReachIssue(FVector Reach) const;
+    bool OutsideStrikeZone(FVector Reach) const { return ReachIssue(Reach)!=nullptr; }
     void Receive(const FeedShot& Shot);
     void Predict();
     void Plan();

@@ -113,7 +113,7 @@ bool CheckContactHeights(const Tennis::RecordedRally& Source)
                 Motion.Advance(G,G.FeedNumber);
             }
             if (G.State!=Phase::Outgoing || (Offset==0 && G.Contact.Z<160)) return false;
-            Worst=FMath::Max(Worst,FVector::Dist(Motion.Grip.Racket,G.Contact));
+            Worst=FMath::Max(Worst,FVector::Dist(Motion.Grip.Racket,G.Racket.Centre));
         }
     }
     UE_LOG(LogTemp,Display,TEXT("Recorded lob returns: maximum gap %.3f cm"),Worst);
@@ -139,7 +139,7 @@ bool CheckCuts(const Tennis::RecordedRally& Source)
             const Event E = G.Tick({});
             Motion.Advance(G,G.FeedNumber);
             if (G.HitFrame-G.Frame==5) Before = Motion.Grip.Racket.Z;
-            if (E==Event::Miss || (E==Event::Hit && !Motion.Grip.Racket.Equals(G.Contact,.01))) return false;
+            if (E==Event::Miss || (E==Event::Hit && !Motion.Grip.Racket.Equals(G.Racket.Centre,.01))) return false;
             if (G.State!=Phase::Outgoing) continue;
             if (G.Swing-G.Duration<4.5*Step) continue;
             const double Vertical = (Motion.Grip.Racket.Z-Before)/(10*Step);
@@ -173,14 +173,14 @@ bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
         Late.Tick({});
         NormalMotion.Advance(OnTime,OnTime.FeedNumber);
         LateMotion.Advance(Late,Late.FeedNumber);
-        if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
+        if (Late.ContactIn()>=.075 && !NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
         {
             UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),
                 Late.ContactIn()*1000, FVector::Dist(NormalMotion.Grip.Racket,LateMotion.Grip.Racket));
             return false;
         }
     }
-    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Contact,.001);
+    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Racket.Centre,.001) && Late.Racket.Offset>OnTime.Racket.Offset;
 }
 }
 

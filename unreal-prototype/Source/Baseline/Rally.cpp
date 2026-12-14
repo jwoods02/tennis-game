@@ -148,7 +148,7 @@ void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
     Decision=Lob ? TEXT("lob deep") : Body ? TEXT("play the body") : WrongFoot ? TEXT("wrong foot") :
         Drive ? TEXT("attack open court") : Angle ? TEXT("short angle") :
         Cut ? TEXT("skid low") : TEXT("push deep");
-    const double Coverage=(Club ? .87 : 1.)*Athletics::For(Receiver.Settings).Width;
+    const double Coverage=Club ? .78 : .90;
     const double Width=(Lob ? .63 : Cut && !Angle ? .69 : 1.)*Coverage;
     const double Depth=Lob ? .59 : Angle ? -.84 : Cut ? Random.FRandRange(-.5f,.58f) :
         Drive ? Random.FRandRange(-.32f,.56f) : Random.FRandRange(.06f,.82f);
@@ -156,7 +156,7 @@ void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
         Direction*Width*Random.FRandRange(Drive || Angle ? .78f : .48f,1.f);
     Placement=FVector(Depth,Lane,0);
     Receiver.Return=Choice;
-    ReleaseAt=Random.FRandRange(-1.f,1.f)*(.092+.093*Pressure+(Club ? .048 : 0.));
+    ReleaseAt=Random.FRandRange(-1.f,1.f)*(.092+.093*Pressure+(Club ? .035 : 0.));
 }
 
 void Rally::Award(int Winner)
@@ -204,6 +204,8 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     Near.RunCap=Demo ? (Level==0 ? 510 : 560)*Top/640 : Top;
     Opponent.RunCap=(Level==0 ? 510 : 640)*Top/640;
     const double TopSpeed=Receiver.RunCap;
+    if (FarReceiving && !Demo && Stick.IsNearlyZero() && Near.Settings.Help.Recovery)
+        Stick=Recovery(Sender,Left)*(.01*Near.Settings.Help.Recovery);
     Sender.Tick(FarReceiving && !Demo ? Stick : Recovery(Sender,Left));
     if (FarReceiving || Demo)
     {
@@ -257,7 +259,8 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         FarReceiving=!FarReceiving;
         Sender.State=Phase::Incoming;
         Sender.Frame=Sender.HitFrame=0;
-        Sender.Released=false;
+        Sender.Released=Sender.Controlled=false;
+        Sender.Racket={};
         Sender.Rescued=false;
         Sender.Charge=0;
         Sender.Aim=FVector::ZeroVector;
