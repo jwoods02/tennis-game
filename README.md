@@ -28,7 +28,9 @@ Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and pre
 | B | B | Cycle topspin, flat, slice and high loop |
 | Y | Y | Show the predicted path, bounce, contact and setup position |
 | D-pad down | M | Mark this moment in the playtest log |
-| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air and shot |
+| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air, shot and movement |
+
+Set **Movement** to Human to try [human starting and stopping](docs/physics.md#movement) with a slower ball. Sharp is the rally as it has played until now.
 
 Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For an easier opponent, pause and change **CPU level** to Club.
 
@@ -47,6 +49,8 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command drills` | Replays 20 scripted feeds and checks every pose. |
 | `./launch.command rallycheck` | Replays a 33-second automatic rally and checks every pose. |
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
+| `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
+| `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
 | `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 

@@ -32,9 +32,38 @@ Step 4 does not depend on steps 2 and 3. It can run alongside them.
 
 Before James plays, run the scripted rally in the new mode and repeat the [coverage test](animation-review.md#how-many-balls-the-recordings-can-serve) on its logs. One cut with 15 trials covered 60% of today's balls. Expect more than 80%. If coverage does not rise, the movement model is not the main mismatch and the review's diagnosis is wrong.
 
-The coverage scripts are exploratory. Add a repeatable `Scripts/coverage.py` as part of this step.
-
 Today's steps and strokes were tuned to the old movement. They may need retuning to look right at the new pace. Judge the mode on how it plays.
+
+### Step 1 results
+
+Built and measured on 14 December. James has not played it yet, and the films are waiting for review.
+
+The pause menu has a **Movement** row. Sharp is the rally as before and Human is the new mode. [Physics](physics.md#movement) lists both sets of figures.
+
+**The ball settings hold up for a scripted player.** The stand-in in `check` played 60 points at each level in one seeded run.
+
+| | Points won | Shots a point | Out of reach |
+| --- | ---: | ---: | ---: |
+| Club, Sharp | 40 | 34.0 | 1 of 1,041 |
+| Club, Human | 40 | 32.4 | 0 of 992 |
+| Competitive, Sharp | 18 | 20.7 | 30 of 630 |
+| Competitive, Human | 11 | 37.6 | 21 of 1,133 |
+
+Competitive rallies run almost twice as long in Human. Shorten them only if James finds they drag.
+
+**The coverage test was too blunt, so it gained a path check.** It compared where a run starts and ends. On that measure the stand-in was already covered 77–86% of the time in Sharp, and Human raised it to 86–89%. That passes the 80% mark without telling us much. [coverage.py](../unreal-prototype/Scripts/coverage.py) now also asks whether the recording stays within 25 cm of the player a quarter, half and three quarters of the way through.
+
+| Balls a recording can follow all the way, one cut | 15 trials | All 93 trials |
+| --- | ---: | ---: |
+| Club, Sharp | 10% | 16% |
+| Club, Human | 31% | 38% |
+| Competitive, Sharp | 12% | 22% |
+| Competitive, Human | 48% | 63% |
+| James's 217 balls, Sharp | 12% | 18% |
+
+Human movement lets the recordings follow three to four times as many balls. That supports the review: the shape of the run was the mismatch. It is still short of the one ball in five allowed to fail in step 2. Step 2 should use all 93 trials and more than one cut, and should look at what the remaining balls share. Club does worse than Competitive. Our guess is that its slower balls leave the player waiting, which the metronome drill never shows. That is untested.
+
+In the scripted rally film, the near player now moves through contact at 0.3–2.7 m/s. In Sharp it was under 0.15 m/s. Recorded players sit between, at a median 0.84 m/s.
 
 ### Step 2: stitched replay
 
@@ -50,13 +79,13 @@ Step 3 ports the search to C++ and lets the simulation own the player's position
 
 ## Video review
 
-Codex can start the first two tasks now. The rest wait for a step.
+The first three tasks are ready. The rest wait for a step. `review/` below means `~/git/docs/game/review/`.
 
 | Task | Needs | Question |
 | --- | --- | --- |
 | Reference tally | Nothing | In the match windows listed in [animation](animation.md#video-references), tally every stroke by the near player. Is the player still travelling at contact? How many steps follow contact before they turn back? Is there a split step at the opponent's hit, and is the player moving during it? Roughly how far did they run, and in which direction? |
-| Reviewer check | A reel with planted faults | Find the faults in a reel of capture takes. Some clips are untouched. Others have a hard cut, a sliding foot or a change of speed added on purpose |
-| Step 1 | `./launch.command rallycheck film` in each mode | Where do the feet slide, float or fall behind the body in the new mode? Which mode looks more like the match footage? |
+| Reviewer check | The reel in `review/reviewer-check/`, ready | Find the faults in a reel of capture takes. Some clips are untouched. Others have a hard cut, a sliding foot or a change of speed added on purpose |
+| Step 1 | The two films in `review/step-1/`, ready | Where do the feet slide, float or fall behind the body in each film? Which film looks more like the match footage? |
 | Step 2 | The blind reel | Which clips are stitched, and at what times are the joins? |
 | Step 3 | Drill films cut off at contact | Call the read as correct or wrong, and the stroke as compact or full, before the ball is hit |
 | Step 4 | The blind reel and the technique videos | Which swings were corrected? Where do the grip, racket face or finish differ from the reference? |
@@ -73,7 +102,7 @@ The reference tally sets targets for step 1 and checks the review's claim that p
 
 Run the reviewer check before trusting a clean result. If planted faults go unnoticed, a reel with no findings tells us nothing. Include untouched clips in every blind reel, so false alarms can be counted too.
 
-The capture viewer cannot save a film yet. Claude adds that with the reviewer check.
+`./launch.command capture film reel.opt` saves one MP4 for each take in a capture file. [review_reel.py](../unreal-prototype/Scripts/review_reel.py) builds the reviewer check: ten clips of 3.5 s, six with a planted fault and four untouched.
 
 ## Recording a player
 

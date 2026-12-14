@@ -79,4 +79,4 @@ With one cut and 93 trials, rally balls split as follows.
 
 For each trial we scale the body to the athlete's 82.77 cm leg, smooth the hip midpoint and take strokes at peaks of hand speed relative to the pelvis. A cut joins two passages where a 25-value description of the ankles, hands, hip and shoulder lines and velocity differs by less than a recorded player changes in 100 ms.
 
-The analysis scripts read the source trials through [court_capture.py](../unreal-prototype/Scripts/court_capture.py). They are exploratory and are not in the repository yet. Add a repeatable version to `unreal-prototype/Scripts` before using coverage as a regular check.
+[coverage.py](../unreal-prototype/Scripts/coverage.py) repeats the 15-trial rows. It counts a ball when any match qualifies, where this page took only the best-scoring match, so it reports 20% and 64% for the first two. It also checks the path between the two ends, which this page did not. The [animation plan](animation-plan.md#step-1-results) has those results.

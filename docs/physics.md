@@ -32,15 +32,17 @@ The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/
 
 [Movement.cpp](../unreal-prototype/Source/Baseline/Movement.cpp) moves the body. The feet are [drawn from that motion](animation.md#unreal-rally) and never slow it. [MovementCheck.cpp](../unreal-prototype/Source/Baseline/MovementCheck.cpp) fails if the body's position stops matching its velocity or these figures drift.
 
-| | Rally |
-| --- | --- |
-| Push from rest | 2,180 cm/s², falling to 680 at a sprint |
-| Top speed | 640 cm/s, 98% of it after 0.48 s |
-| Ground covered | 193 cm in 0.5 s, 513 cm in 1 s |
-| Stop from top speed | 90 cm in 0.29 s |
-| Full reversal | 0.76 s |
+| | Sharp | Human |
+| --- | --- | --- |
+| Push from rest | 2,180 cm/s², falling to 680 at a sprint | 1,250 cm/s², falling to 100 |
+| Top speed | 640 cm/s, 98% of it after 0.48 s | 590 cm/s, 98% of it after 1.19 s |
+| Ground covered | 193 cm in 0.5 s, 513 cm in 1 s | 117 cm in 0.5 s, 361 cm in 1 s |
+| Stop from top speed | 90 cm in 0.29 s | 192 cm in 0.66 s |
+| Full reversal | 0.76 s | 1.84 s |
 
-`check` holds most of these within about 4%. They are gameplay tuning, not measurements of athletes. A 2,180 cm/s² first step is about twice a sprinter's start, by my estimate rather than a cited figure. The rally needs it because the median shot in James's logs left 1.18 s to cover 2.9 m. Change the figures with a playtest, then update the test.
+Sharp is the rally as it has played until now. Human is an experiment for the [animation plan](animation-plan.md#step-1-human-movement-mode), chosen in the pause menu or with `-HumanMovement`. Its braking and top speed follow match tracking of professionals, and its first steps follow sprint tests. With time in hand a Human player times the run to arrive at contact still moving at up to 80 cm/s. Every shot leaves the racket 8% slower and the CPU aims 10% narrower, to give the time back. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) holds both sets of figures.
+
+`check` holds most of the Sharp figures within about 4% and reports the Human ones. They are gameplay tuning, not measurements of athletes. A 2,180 cm/s² first step is about twice a sprinter's start, by my estimate rather than a cited figure. The rally needs it because the median shot in James's logs left 1.18 s to cover 2.9 m. Change the figures with a playtest, then update the test.
 
 When the player holds A with time in hand, the run slows at one steady rate that ends at the setup point at least 250 ms before contact. Without that time it holds speed and brakes at 2,250 cm/s² as late as it can. The first 250 ms of push after the 240 ms plant rises from 70% to full strength.
 
