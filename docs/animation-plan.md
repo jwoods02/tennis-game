@@ -113,7 +113,7 @@ Built on 14 December. James has not played it yet.
 
 `Play Recorded.command` starts a rally where the athlete is only ever a court recording. [rally_pack.py](../unreal-prototype/Scripts/rally_pack.py) packs eight takes, their 64 strokes and 672 places where one take can cut to another between matching poses. After each stroke [RecordedRally.cpp](../unreal-prototype/Source/Baseline/RecordedRally.cpp) carries on with the same take or cuts to another, cross-fades for a fifth of a second, and launches a feed that reaches the next recorded stroke on time. Nothing moves or re-poses the body. The player's timing, aim and shot choice decide the ball, using the same hit as the main rally.
 
-In a 40-second scripted run the strings were within 18 cm of the ball on all 17 hits, with a median of 5 cm.
+In a 40-second scripted run the strings were within 18 cm of the ball on all 17 hits, with a median of 6 cm.
 
 What it leaves out, on purpose:
 
