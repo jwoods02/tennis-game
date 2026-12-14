@@ -110,7 +110,7 @@ bool CheckShots()
         G.Aim=Aim;
         if (G.Strike()!=Event::Hit) return false;
         Tally& T=Strokes[Shot];
-        const bool Timed=FMath::Abs(Error)<Green;
+        const bool Timed=FMath::Abs(Error)<G.GreenTime();
         ++T.Shots;
         T.Green+=Timed;
         if (Charge==1 && Error==0)

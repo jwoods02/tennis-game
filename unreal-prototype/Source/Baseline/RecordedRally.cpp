@@ -160,7 +160,7 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
         const int32 Start = Shot.Center+FMath::RoundToInt(PhaseTime*Rate);
         const Frame& At = Clips.Frames[Shot.Center];
         const FQuat Source = At.Racket();
-        const double Rise = FMath::Clamp((Goal.Z-Shot.Palm.Z)/Racquet::PalmToCenter,-1.,1.);
+        const double Rise = FMath::Clamp((Goal.Z-Shot.Palm.Z)/Racquet::PalmToCenter,-.78,.78);
         const FVector Axis = (FVector::UpVector^Normal)*(Shot.Side*FMath::Sqrt(1.-Rise*Rise))+FVector::UpVector*Rise;
         const FVector Shift = Goal-Shot.Palm-Axis*Racquet::PalmToCenter;
         const FVector Face = Slice ? Normal+FVector::UpVector*.22 : Normal;
@@ -176,7 +176,7 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
         Choice.End = Shot.Center+Rate*7/10;
         Choice.Blend = FMath::Clamp(-PhaseTime,Step,.19);
         Choice.Fit = Fit;
-        if (Connect) Choice.Shift = FVector(Shift.X, Shift.Y, 0);
+        if (Connect) Choice.Shift = Shift;
     }
     return Choice;
 }
@@ -298,11 +298,12 @@ void RecordedRally::Sample(const Practice& Game)
 {
     FQuat Racket = FQuat::Identity;
     Grip.SupportGrip = 0;
+    double GripHeight = 0;
     for (auto& Clip : Active)
     {
         FVector Target[Points];
         FQuat Hold;
-        double Support = 0;
+        double Support = 0, Lift = 0;
         if (Clip.Ready()) Hold = Stance(Clip,Target);
         else
         {
@@ -319,6 +320,8 @@ void RecordedRally::Sample(const Practice& Game)
                 const double Fit = 1.-FMath::SmoothStep(0.,1./6,FMath::Abs(Time));
                 Hold = FQuat::Slerp(FQuat::Identity,Clip.Fit,Fit)*Hold;
                 Shift = Clip.Shift*(1.-FMath::SmoothStep(0.,.48,FMath::Abs(Time)));
+                Lift = Shift.Z;
+                Shift.Z = 0;
                 if (Shot.Side<0 && !Shot.Slice)
                     Support = FMath::SmoothStep(-.44,-.24,Time)*(1.-FMath::SmoothStep(.08,.23,Time));
             }
@@ -331,6 +334,7 @@ void RecordedRally::Sample(const Practice& Game)
         if (Clip.Age==0) Clip.FlipFace = FMath::Abs(Racket|Flipped)>FMath::Abs(Racket|Hold);
         Racket = FQuat::Slerp(Racket,Clip.FlipFace ? Flipped : Hold,Weight);
         Grip.SupportGrip = FMath::Lerp(Grip.SupportGrip,Support,Weight);
+        GripHeight = FMath::Lerp(GripHeight,Lift,Weight);
         for (int I=0; I<Points; ++I) Joints[I] = FMath::Lerp(Joints[I],Target[I],Weight);
     }
     FVector World[Points];
@@ -355,6 +359,8 @@ void RecordedRally::Sample(const Practice& Game)
             Body.Knee[I] = BendPoint(Body.Thigh[I],Ankle,Knee,FVector::Dist(Thigh,Knee),FVector::Dist(Knee,Ankle)).Key;
         }
     }
+    // The grip solver bends the arms around the handle. Changing height must leave the feet planted.
+    Body.Wrist[1].Z += GripHeight;
     Grip.Axis = Racket.GetAxisX();
     Grip.Face = Racket.GetAxisY();
     HoldRecordedRacket(Body,Grip);

@@ -91,7 +91,9 @@ void ApplySlice(Pose& P,const DriveMotion& D,const Practice& G)
     const double Set=FMath::SmoothStep(-22.,-10.,T)*(1-FMath::SmoothStep(1.,18.,T));
     P.Turn+=W*(Back ? -20*Late : -6*Set);
     const double Reach=W*FMath::SmoothStep(-16.,-3.,T)*(1-FMath::SmoothStep(5.,18.,T));
-    const V Lean=Back ? V(2.,-5.-5*Low,0) : V(3.,1.+3*Low,0);
+    const double Extension=G.Player.Y-Target.Y;
+    const double Wide=Back ? FMath::SmoothStep(96.,138.,Extension)*(1.-FMath::SmoothStep(159.,190.,Extension)) : 0.;
+    const V Lean=Back ? V(2.,-5.-5*Low-29*Wide,0) : V(3.,1.+3*Low,0);
     const V Follow=Back ? V(2,-7,0)*(W*Late) : V::ZeroVector;
     const V Spine=(P.Chest-P.Hip+Lean*Reach+Follow).GetSafeNormal();
     P.Chest=P.Hip+Spine*48;
@@ -136,7 +138,9 @@ void ApplySlice(Pose& P,const DriveMotion& D,const Practice& G)
     const Q Frame=Q::Slerp(Prior,R,W);
     P.Axis=Frame.GetAxisX();
     P.Face=Frame.GetAxisZ();
-    P.Hands[1]=FMath::Lerp(P.Hands[1],Handle,W);
+    const V Correction=Target-V(BallRadius,0,0)-Handle-R.GetAxisX()*Racquet::PalmToCenter;
+    const double Fit=Wide*(1.-FMath::SmoothStep(.45,6.,FMath::Abs(T)));
+    P.Hands[1]=FMath::Lerp(P.Hands[1],Handle+Correction*Fit,W);
     P.GripRoll=FMath::Lerp(P.GripRoll,Grip.Roll,W);
     P.GripDiagonal=FMath::Lerp(P.GripDiagonal,Grip.Diagonal,W);
     P.Racket=P.Hands[1]+P.Axis*Racquet::PalmToCenter;

@@ -308,9 +308,9 @@ void ABaselineGameMode::AdvanceRecordings()
 
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
 {
-    const bool Cue=!bDemo && Game.Holding && Game.ReleaseIn>Tennis::Green;
+    const bool Cue=!bDemo && Game.Holding && Game.ReleaseIn>Game.GreenTime();
     const auto Event = PlayStep(Stick);
-    if (Cue && Game.ReleaseIn<=Tennis::Green)
+    if (Cue && Game.ReleaseIn<=Game.GreenTime())
         GetWorld()->GetFirstPlayerController()->PlayDynamicForceFeedback(.19f,.035f,false,true,false,true);
     // Slow the visible rotation to keep the seam from aliasing backwards at match speed.
     const double Spin=Game.B.Spin.Size();
@@ -414,7 +414,7 @@ void ABaselineGameMode::FollowPlayer(double Elapsed)
         CourtCamera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         return;
     }
-    const double Retreat=FMath::Clamp(-Game.Player.X-1240.,0.,380.);
+    const double Retreat=FMath::Clamp(-Game.Player.X-1240.,0.,Tennis::BackLimit-1240.);
     CameraBack+=(Retreat-CameraBack)*(1.-FMath::Exp(-Elapsed*8));
     CourtCamera->SetActorLocationAndRotation(FVector(-2420-CameraBack,CameraY,825),FRotator(-24.2+3.8*Lift,0,0));
 }
@@ -502,6 +502,23 @@ void ABaselineHUD::DrawHUD()
     {
         DrawRect(Ink,W-408*S,68*S,384*S,41*S);
         Caption(TEXT("Keyboard     Space          B                X             Y"),Paper,W-394*S,80*S,12);
+    }
+    else if (!Mode.bFrozen && G.HitFrame && G.ApexFrame && ((Incoming && G.ContactIn()>0) || G.ShowMark()))
+    {
+        const int Selected=G.FromApex() < -Tennis::ApexBand ? 0 : G.FromApex()>Tennis::ApexBand ? 2 : 1;
+        const TCHAR* Stages[]={TEXT("RISE"),TEXT("APEX"),TEXT("DROP")};
+        const TCHAR* Cues[]={TEXT("Step in"),TEXT("Settle"),TEXT("Back up")};
+        DrawRect(Ink,W-408*S,68*S,384*S,47*S);
+        for (int i=0;i<3;++i)
+        {
+            const float Left=W-(408-128*i)*S;
+            const bool Active=Selected==i;
+            if (Active) DrawRect(Mint,Left+4*S,68*S,120*S,3*S);
+            Caption(Stages[i],Active ? Mint : Paper,Left+64*S,75*S,12,true);
+            const FString Detail=Active && (G.Holding || G.ShowMark()) ?
+                FString::Printf(TEXT("%.0f cm"),G.Contact.Z) : FString(Cues[i]);
+            Caption(Detail,Active ? Mint : FLinearColor(.53,.65,.70),Left+64*S,93*S,11,true);
+        }
     }
     if (Incoming && Mode.Match.Hits)
     {
@@ -628,7 +645,7 @@ void ABaselineHUD::DrawHUD()
         Caption(TEXT("EARLY"),Paper,X-199*S,Y+15*S,10,true);
         Caption(TEXT("LATE"),Paper,X+199*S,Y+15*S,10,true);
         DrawRect(Paper,Bar,Y+21*S,304*S,4*S);
-        DrawRect(FLinearColor(.07,.88,.27),Center-304*Tennis::Green*S,Y+18*S,608*Tennis::Green*S,10*S);
+        DrawRect(FLinearColor(.07,.88,.27),Center-304*G.GreenTime()*S,Y+18*S,608*G.GreenTime()*S,10*S);
         DrawRect(Ink,Center-S,Y+18*S,2*S,10*S);
         const float Needle=Bar+304*S*FMath::Clamp(Tennis::ReleaseCenter+G.ReleaseMark(),0.,1.);
         DrawRect(Ink,Needle-3.5*S,Y+12*S,7*S,22*S);

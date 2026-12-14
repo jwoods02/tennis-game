@@ -85,6 +85,41 @@ bool CheckRecovery(Tennis::RecordedRally Motion)
     return true;
 }
 
+bool CheckContactHeights(const Tennis::RecordedRally& Source)
+{
+    using namespace Tennis;
+    double Worst=0;
+    for (int Side : {-1,1})
+    for (Stroke Type : {Stroke::Flat,Stroke::Slice})
+    {
+        const double Lane=Side>0 ? 99. : -81.;
+        Practice Feed;
+        Feed.Assist=true;
+        Feed.Receive({.Depth=925,.Width=Lane,.Height=105,.Pace=1710,.Spin=138,.From=Lane});
+        if (!Feed.Path.IsValidIndex(Feed.ApexFrame+55) || Feed.FirstBounce+55>=Feed.ApexFrame) return false;
+        for (int Offset : {-55,0,55})
+        {
+            RecordedRally Motion=Source;
+            Practice G=Feed;
+            G.Player.X=G.Path[G.ApexFrame+Offset].X-50;
+            G.HitFrame=0;
+            G.Plan();
+            if (G.Side!=Side || !G.Press(Type)) return false;
+            const int Hit=G.HitFrame;
+            for (int i=0;i<Hit;++i)
+            {
+                if (G.Holding && G.ReleaseIn<=0) G.Release();
+                G.Tick({});
+                Motion.Advance(G,G.FeedNumber);
+            }
+            if (G.State!=Phase::Outgoing || (Offset==0 && G.Contact.Z<160)) return false;
+            Worst=FMath::Max(Worst,FVector::Dist(Motion.Grip.Racket,G.Contact));
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Recorded lob returns: maximum gap %.3f cm"),Worst);
+    return Worst<.1;
+}
+
 bool CheckCuts(const Tennis::RecordedRally& Source)
 {
     using namespace Tennis;
@@ -159,6 +194,7 @@ FVector ABaselineGameMode::DrillInput()
     if (bRecorded && DrillFrame==0)
     {
         UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Lob return contacts: %s"), CheckContactHeights(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Descending slices: %s"), CheckCuts(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
     }

@@ -279,6 +279,35 @@ static bool CheckEarlyLoad()
     return true;
 }
 
+static bool CheckRetreat()
+{
+    Practice G;
+    G.Assist=true;
+    G.Settings.Values[int(Setting::Movement)]=2;
+    G.RunCap=Athletics::For(G.Settings).Top;
+    G.State=Phase::Incoming;
+    G.Player={-1039.86,36.85,0};
+    G.Velocity={-267.54,163.01,0};
+    G.B.P={201.5,348.28,353};
+    G.B.V={-1321.17,-257.05,26.59};
+    G.B.Spin={4.02,-38.72,-34.72};
+    G.Predict();
+    G.Plan();
+    for (int i=0;i<47;++i) G.Tick(i<14 ? FVector(-.97,.22,0) : FVector::ZeroVector);
+    if (!G.Press(Stroke::Flat,{0,-.66,0})) return false;
+    const int Planned=G.HitFrame;
+    const FVector Contact=G.Contact;
+    for (int i=0;i<720 && G.State==Phase::Incoming;++i)
+    {
+        if (G.Holding && G.ReleaseIn<=0) G.Release();
+        G.Tick({0,-.66,0});
+    }
+    UE_LOG(LogTemp,Display,TEXT("Retreat on lob: %s, %.0f ms from apex at %.0f cm, %.0f cm travelled, %s"),
+        G.WindowName(),G.FromApex()*1000,G.Contact.Z,G.CarryDistance,*G.Feedback);
+    return G.State==Phase::Outgoing && G.Frame==Planned && G.Contact.Equals(Contact,.01) &&
+        G.FromApex()>ApexBand && G.Path.IsValidIndex(G.ApexFrame) && G.Contact.Z<G.Path[G.ApexFrame].Z && G.CarryDistance>300 && G.InGreen();
+}
+
 static bool CheckLaterContact()
 {
     Practice G;
@@ -308,7 +337,7 @@ static bool CheckLaterContact()
 
 bool CheckRally()
 {
-    const bool Early=CheckEarlyLoad() && CheckLaterContact(), Through=CheckPlayThrough();
+    const bool Early=CheckEarlyLoad() && CheckLaterContact() && CheckRetreat(), Through=CheckPlayThrough();
     UE_LOG(LogTemp,Display,TEXT("Rally inputs: early load %d play through %d"),Early,Through);
     const bool Load=CheckRunningLoad(), Mixed=CheckMixedRally(), Control=CheckRallyControl(), Court=CheckCourtPace();
     UE_LOG(LogTemp,Display,TEXT("Rally checks: load %d mixed %d control %d pace %d"),Load,Mixed,Control,Court);

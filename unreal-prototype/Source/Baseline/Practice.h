@@ -14,6 +14,8 @@ constexpr double EarlyLimit = .24;
 constexpr double PlantTime = .24;
 constexpr double BackFence = 1900;
 constexpr double SideFence = 1000;
+constexpr double BackLimit = BackFence-125;
+constexpr double ApexBand = .085;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 constexpr double BallRadius = 3.35;
@@ -82,7 +84,7 @@ struct Practice
     MatchSettings Settings;
     Stroke Return = Stroke::Topspin;
     TArray<FVector> Path;
-    int Frame=0, HitFrame=0, FirstBounce=0, Side=1, FeedNumber=0;
+    int Frame=0, HitFrame=0, FirstBounce=0, ApexFrame=0, Side=1, FeedNumber=0;
     FVector Setup{}, Approach{}, PreviousStick{};
     double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;
@@ -100,7 +102,11 @@ struct Practice
     FString Feedback;
     double ContactIn() const { return (HitFrame-Frame)*Step; }
     double ReleaseMark() const { return Released ? Error : -ReleaseIn; }
-    bool InGreen() const { return FMath::Abs(ReleaseMark())<Green; }
+    double FromApex() const { return ApexFrame && HitFrame ? (HitFrame-ApexFrame)*Step : 0.; }
+    const TCHAR* WindowName() const;
+    double WindowScale() const;
+    double GreenTime() const { return Green*WindowScale(); }
+    bool InGreen() const { return FMath::Abs(ReleaseMark())<GreenTime(); }
     bool ShowMark() const { return Released && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     FVector Target() const;

@@ -67,9 +67,9 @@ void Practice::Move(FVector Stick)
         AssistDistance+=Adjustment;
     }
     Player+=Velocity*Step;
-    if (Player.X < -1620 || Player.X > -655) Velocity.X=0;
+    if (Player.X < -BackLimit || Player.X > -655) Velocity.X=0;
     if (Player.Y < -550 || Player.Y > 550) Velocity.Y=0;
-    Player.X=FMath::Clamp(Player.X,-1620.,-655.);
+    Player.X=FMath::Clamp(Player.X,-BackLimit,-655.);
     Player.Y=FMath::Clamp(Player.Y,-550.,550.);
     Effort=FMath::Lerp(Effort,(Velocity-Before)/Step,.055);
     const double Stability=1-.5*Speed/545-(Braking && Speed>140 ? .17 : 0);
