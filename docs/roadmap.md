@@ -4,7 +4,7 @@ Keep [the web prototype](../web-prototype/) playable while we compare engines. T
 
 ## Next: make the baseline rally fun
 
-Follow the [animation plan](animation-plan.md) for the sequence of experiments and who does each part. The [Animation North Star](animation-north-star.md) has the design behind it. Compare each one with [continuous playback](court-capture.md#continuous-playback) and the existing [playable rally](../README.md#rally-against-the-cpu-on-mac). Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to judge whether the new movement supports these gameplay goals.
+The [playable Unreal rally](../README.md#rally-against-the-cpu-on-mac) now uses the same recorded animation for both players. Keep [this version](animation-plan.md#what-to-preserve) as the reference while working on the hit. Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to check whether the player can read and control a shot.
 
 1. **Choose the shot directly.** A flat, B topspin, X slice, Y lob. Move start and guides elsewhere.
 2. **Rework the hit.** Contact happens where the ball is when the swing arrives, so the player can take it early or let it drop. Poor timing gives a poor shot, not an air swing. Holding a shot button keeps moving the player to the right spacing, including round a ball at the body. Let them back up to the fence.
@@ -19,7 +19,7 @@ Serves, net play and full matches come after the rally is fun.
 
 The order below is a proposal. The test of tactical variety is whether a player can pull the CPU wide with a controlled topspin angle, then hit a flat winner down the line. Trying to hammer the first ball should be a different bet.
 
-1. **Show the difference without the HUD.** From behind, look for a deeper leg load, a grounded push through contact and a convincing landing. A balanced full drive can lift the player briefly. A rushed return should stay compact. Check knee and calf twitches, traction and foot slip on reversals. Try a split step at opponent contact and subtle weight shifts while waiting.
+1. **Show the difference without the HUD.** From behind, look for a deeper leg load, a grounded push through contact and a convincing landing. A balanced full drive can lift the player briefly. A rushed return should stay compact. Check knee and calf twitches, traction and foot slip on reversals. Keep the active recovery. Revisit an opponent-timed split with footage of a real return.
 2. **Play a complete singles match.** Bring over approaches, volleys and overheads from the web reference. Add first and second serves, faults, returns, sets and tiebreaks. Test passing shots and defensive lobs against the CPU.
 3. **Improve presentation.** Revisit court materials, lighting, the ball and sound. Measure sustained frame time and memory on Mac and a physical iPhone before choosing mobile settings.
 
@@ -28,7 +28,7 @@ The order below is a proposal. The test of tactical variety is whether a player 
 See the [known limits](physics.md#known-limits) of the ball and the hit too.
 
 1. **Competitive may still be out of reach.** The scripted stand-in won 18 of 60 points and couldn't reach 30 of 630 balls. Check the CPU's width and pace before blaming movement.
-2. **A packaged app can't start.** The mannequin loads from an editor-only engine plugin. Ship our own skeleton data before packaging.
+2. **Test a packaged build.** The recorded rally no longer loads the editor-only mannequin. Verify the skin and motion pack on a clean machine before distribution. Classic mode still needs the editor.
 
 ## Decide before porting
 

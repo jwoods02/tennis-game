@@ -40,7 +40,7 @@ The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/
 | Stop from top speed | 90 cm in 0.29 s | 192 cm in 0.66 s |
 | Full reversal | 0.76 s | 1.84 s |
 
-Sharp is the rally as it has played until now. Human is an experiment for the [animation plan](animation-plan.md#step-1-human-movement-mode), chosen in the pause menu or with `-HumanMovement`. Its braking and top speed follow match tracking of professionals, and its first steps follow sprint tests. With time in hand a Human player times the run to arrive at contact still moving at up to 80 cm/s. Every shot leaves the racket 8% slower and the CPU aims 10% narrower, to give the time back. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) holds both sets of figures.
+Play Rally starts on [Human movement](animation-plan.md#step-1-human-movement-mode). The classic comparison starts on Sharp. The pause menu switches between the two. Human braking and top speed follow match tracking of professionals, and its first steps follow sprint tests. With time in hand a Human player times the run to arrive at contact still moving at up to 80 cm/s. Every shot leaves the racket 8% slower and the CPU aims 10% narrower, to give the time back. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) holds both sets of figures.
 
 `check` holds most of the Sharp figures within about 4% and reports the Human ones. They are gameplay tuning, not measurements of athletes. A 2,180 cm/s² first step is about twice a sprinter's start, by my estimate rather than a cited figure. The rally needs it because the median shot in James's logs left 1.18 s to cover 2.9 m. Change the figures with a playtest, then update the test.
 

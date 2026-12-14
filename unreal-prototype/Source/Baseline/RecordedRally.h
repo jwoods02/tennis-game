@@ -9,14 +9,6 @@ namespace Tennis
 {
 class RecordedRally
 {
-public:
-    bool Load();
-    void Advance(const Practice& Game);
-    void Draw(UProceduralMeshComponent& Athlete) const;
-    const HumanPose& CurrentBody() const { return Body; }
-    Pose Grip;
-
-private:
     static constexpr int32 Points = 21, Rate = 200;
     struct Frame
     {
@@ -42,17 +34,31 @@ private:
         bool Ready() const { return End==0; }
     };
 
+public:
+    struct Library
+    {
+        bool Load();
+        TArray<Frame> Frames;
+        TArray<Swing> Swings;
+        TArray<StepClip> Steps;
+        float ShoePitch = 0;
+    };
+
+    explicit RecordedRally(const Library& Source) : Clips(Source) {}
+    void Advance(const Practice& Game, int32 Point);
+    void Draw(UProceduralMeshComponent& Athlete, bool Far) const;
+    const HumanPose& CurrentBody() const { return Body; }
+    Pose Grip;
+
+private:
     double Distance(const Frame& Sample, const FQuat& Turn) const;
     Passage Run(FVector Velocity, bool Braking) const;
     Passage Prepare(const Practice& Game, double PhaseTime) const;
     FQuat Stance(const Passage& Clip, FVector* Out) const;
     void Sample(const Practice& Game);
 
-    TArray<Frame> Frames;
-    TArray<Swing> Swings;
-    TArray<StepClip> Steps;
+    const Library& Clips;
     TArray<Passage> Active;
-    float ShoePitch = 0;
     double SearchIn = 0, TurnIn = 0;
     int32 Feed = -1;
     FVector Joints[Points]{};

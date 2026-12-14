@@ -56,10 +56,10 @@ bool CheckRecovery(Tennis::RecordedRally Motion)
     Practice Player;
     Player.Settings.Values[int(Setting::Movement)] = 1;
     const HumanPose& Body = Motion.CurrentBody();
-    for (double T=0; T<.4; T+=Step) Motion.Advance(Player);
+    for (double T=0; T<.4; T+=Step) Motion.Advance(Player,Player.FeedNumber);
     const FVector Waiting = Body.Hip;
     ++Player.FeedNumber;
-    Motion.Advance(Player);
+    Motion.Advance(Player,Player.FeedNumber);
     if (!Body.Hip.Equals(Waiting, .5)) return false;
 
     for (double Side : {-1., 1.})
@@ -67,7 +67,7 @@ bool CheckRecovery(Tennis::RecordedRally Motion)
         for (double T=0; T<.75; T+=Step)
         {
             Player.Move(T<.25 ? FVector(0,Side,0) : FVector::ZeroVector);
-            Motion.Advance(Player);
+            Motion.Advance(Player,Player.FeedNumber);
         }
         if (!Player.Velocity.IsNearlyZero()) return false;
         const FVector Pivot(16,0,-13.4657);
@@ -76,7 +76,7 @@ bool CheckRecovery(Tennis::RecordedRally Motion)
         FBox Travel(ForceInit);
         for (double T=0; T<.8; T+=Step)
         {
-            Motion.Advance(Player);
+            Motion.Advance(Player,Player.FeedNumber);
             Travel += Body.Hip;
             if (!Toe(0).Equals(Left,.1) || !Toe(1).Equals(Right,.1)) return false;
         }
@@ -104,8 +104,8 @@ bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
         if (Late.Frame+1==Late.HitFrame) Late.Release();
         OnTime.Tick({});
         Late.Tick({});
-        NormalMotion.Advance(OnTime);
-        LateMotion.Advance(Late);
+        NormalMotion.Advance(OnTime,OnTime.FeedNumber);
+        LateMotion.Advance(Late,Late.FeedNumber);
         if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
         {
             UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),
@@ -124,10 +124,10 @@ FVector ABaselineGameMode::DrillInput()
     using namespace Tennis;
     const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
     const Drill& D=Drills[Take];
-    if (Recorded && DrillFrame==0)
+    if (bRecorded && DrillFrame==0)
     {
-        UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(*Recorded) ? TEXT("passed") : TEXT("failed"));
-        UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(*Recorded) ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
     }
     if (!Frame)
     {

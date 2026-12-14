@@ -2,7 +2,7 @@
 
 *14 December 2026, measured at `4c623d0`.*
 
-**Not yet, and the main reason is how the game moves the player.** The simulated player starts, stops and sets up in ways no recorded player does, so no recording fits most balls. Searching the recordings with one cut helps far more than adding recordings.
+**This study predates the [live recorded rally](animation-plan.md#recorded-rally).** The earlier simulation made players start, stop and set up in ways that few recordings could match. Searching the recordings with one cut helps far more than adding recordings.
 
 This page records the measurements behind that. The [Animation North Star](animation-north-star.md) has the design and [shot preparation](shot-preparation.md) the proposed controls.
 

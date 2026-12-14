@@ -32,7 +32,7 @@ public:
     Tennis::Practice Game;
     Tennis::Rally Match;
     TOptional<Tennis::ContinuousCapture> Capture;
-    TOptional<Tennis::RecordedRally> Recorded;
+    bool bRecorded=false;
     bool bDrills=false;
     const TCHAR* DrillName() const;
     double MarkUntil=-1;
@@ -48,6 +48,9 @@ private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
     bool bDemo=false;
     bool bContinuous=false;
+    Tennis::RecordedRally::Library Recordings;
+    Tennis::RecordedRally Recorded[2]{Tennis::RecordedRally(Recordings),Tennis::RecordedRally(Recordings)};
+    void AdvanceRecordings();
     Tennis::DriveMotion Motion[2];
     Tennis::CourtLibrary Footage;
     Tennis::StrokeLibrary Strokes;

@@ -2,13 +2,13 @@
 
 *14 December 2026*
 
-Can [recorded human movement](court-capture.md) follow a rally that James controls, and does that rally feel good to play? James reviews each film and playtests the game. Check the hits before sharing a single local film with one question. Keep films and notes in `~/git/docs/game/review/`.
+**The baseline rally is ready for gameplay work.** James playtested the active recovery in `0ec5d2f` and liked the result. Both ends of the court now use that animation. Keep this build as the comparison when changing [shot selection and contact](roadmap.md#next-make-the-baseline-rally-fun).
 
 ## Recorded rally
 
-Open [Play Recorded.command](../unreal-prototype/Play%20Recorded.command) and press **X**. The blue player uses recorded motion. The far player uses the usual CPU animation. Both this launcher and Play Rally start on Competitive with the same seed. Play Recorded starts on Human. You can change either setting in the pause menu.
+Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) and press **X**. Play Recorded opens the same game. Both start on Human movement and Competitive with seed 380119. You can change either setting in the pause menu.
 
-[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. It matches recorded runs to the current speed, direction and pose. When you load, it projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Backhand slices use one-handed recordings. Those clips have no measured spin or slice labels.
+[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. The two players share [118 swings and 2,617 candidate step starts](court-capture.md#live-rally) from 15 trials. Each matches runs to its own speed, direction and pose. When a player loads, the animation projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Backhand slices use one-handed recordings. Those clips have no measured spin or slice labels.
 
 **Preparation and recovery.** The search favours lateral steps that keep the chest facing the net and bring the feet down under braking. As the player slows, the last step keeps playing through a 300 ms blend. The current foot positions guide where the player settles and which leg takes the weight first. The next run or swing can interrupt the blend at any time. Harder swings can keep up to 80 ms more of the recorded finish.
 
@@ -16,7 +16,19 @@ Open [Play Recorded.command](../unreal-prototype/Play%20Recorded.command) and pr
 
 **Late release.** In the first playtest, a backhand on point 15 had just one simulation step between release and contact. Holding the shot used to freeze the racket 95 ms early. Now the swing continues as the ball approaches. Releasing still determines whether the game awards a hit. The [drill check](../unreal-prototype/Source/Baseline/Drills.cpp) compares the racket path at every step of a backhand released on time and another released one tick before contact.
 
-**Next playtest.** James found the weight of the direction change broadly reasonable. Watch the plant and push back towards centre, especially after a sprint or a hard drive. Mark awkward moments with **M** or D-pad down. Revisit speed-dependent braking and recovery time after judging the new animation. The player movement rules and hitboxes are unchanged.
+## What to preserve
+
+- In `./launch.command recorded check`, the opening 33 seconds produced 12 hits on each side. All 1,981 player and ball samples and every playtest event matched the previous build. The [contact check](../unreal-prototype/Scripts/check_recorded.py) checks the hitter, support grip and string centre on both sides, including the far player's rotation into court coordinates.
+- Run `./launch.command recorded drills` for the 20 fixed feeds, the late backhand and the weight shift after stopping in either direction. Run `./launch.command check` for the 67 simulation results. Compare [old and new films](playtesting.md#test-a-change) at game speed. The local reference is `~/git/docs/game/review/both-players/replay.mp4`.
+- The game still decides reach, timing and whether a hit counts. The racket is fitted to the scheduled contact. A convincing hit can coexist with a frustrating miss. Mark those with **M** or D-pad down and check the [playtest log](playtesting.md#read-a-playtest) before changing the motion.
+
+## When to expand the library
+
+The [earlier coverage study](animation-review.md#how-many-balls-the-recordings-can-serve) found a matching run for 60% of balls with 15 trials and 69% with all 93, allowing one cut. That was a path test on the older movement model. Repeating the same drill leaves some situations rare.
+
+1. Collect examples of trouble during gameplay. Start with balls at the body, backpedalling, short adjustments and recovery after a wide sprint. Compare both wings and both players. Some shoes still slide during a blend.
+2. For a missing movement, first search the other 78 cached trials. For abrupt joins between usable poses, inspect the incoming speed, supporting foot and turn across the cut. For waiting, look for footage of a player reacting to a real opponent with the steps before and after the landing.
+3. Once the shot controls settle, prioritise labelled slices, compact blocks and full drives at different heights. Test whether a player can read the opponent's choice with the guides off. Save serves, volleys and overheads for their gameplay work.
 
 ## Stitched replay
 
@@ -38,7 +50,7 @@ The [viewer](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) saves `S
 
 ## Step 1. Human movement mode
 
-Choose **Movement → Human** in the pause menu or use `-HumanMovement`. It changes [starting, stopping and ball pace](physics.md#movement). Play Recorded starts with this setting.
+Human is the default in Play Rally. It changes [starting, stopping and ball pace](physics.md#movement). Switch to Sharp in the pause menu to compare with the same animation.
 
 ### Step 1 results
 
