@@ -22,6 +22,12 @@ Run `./launch.command capture` in `unreal-prototype` or use [Watch Capture.comma
 
 To verify the shipped asset, use Python with NumPy and run `python3 -B Scripts/continuous_capture.py --check`. Add `--download` if the three original TRC files are missing. Omit `--check` to regenerate it. `python3 -B Scripts/court_test.py -v` checks continuity and rebuilds both assets when their source files are cached.
 
+### Stitched takes
+
+The [stitched replay](animation-plan.md#stitched-replay) uses the same viewer. Each CTN1 take stores all its joint frames as signed 16-bit XYZ triples in millimetres relative to the baseline. CTN2 appends the ball positions in the same units, one per frame. CTN3 adds a final block with two unit directions per frame, shaft then string face normal, each stored as three signed 16-bit values scaled by 30,000. The viewer interpolates both directions and places the grip 8.5 cm along the hand from the right wrist.
+
+The racket follows the [optical groundstrokes](optical-capture.md). The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. Run `python3 -B Scripts/racket_test.py -v` to check swing alignment and all three layouts.
+
 ## Reproduce the pack
 
 From `unreal-prototype`, use Python 3 with NumPy and curl. Blender 5.3's bundled Python works on this Mac. With cached sources omit `--download`. Without `--check` the converter writes the pack to `--output`, which defaults to the game file.

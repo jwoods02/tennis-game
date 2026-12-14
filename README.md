@@ -11,7 +11,7 @@ Double-click [Watch Capture.command](unreal-prototype/Watch%20Capture.command) t
 | Left / Right | D-pad left / right | Previous / next take |
 | Space | A | Pause or resume |
 | S | B | Toggle half speed |
-| C | Y | Cycle through baseline, three-quarter, front and gameplay views |
+| C | Y | Cycle through baseline, three-quarter right, front, gameplay and three-quarter left views |
 | R | X | Restart the take |
 | Up / Down | D-pad up / down | Pause and step forward / back by 1/60 s |
 | H | Menu | Hide or show the controls |
@@ -26,7 +26,7 @@ Double-click [Play Recorded.command](unreal-prototype/Play%20Recorded.command). 
 | Left stick while holding | WASD | Aim. Forward aims deep. |
 | B | B | Cycle topspin, flat, slice and high loop |
 
-This is the first step of the [animation plan](docs/animation-plan.md#recorded-rally). There is no opponent, the balls alternate sides, and the racket is a stand-in that follows the forearm.
+This [early experiment](docs/animation-plan.md#recorded-rally) has no opponent, the balls alternate sides, and the racket is a stand-in that follows the forearm. The [stitched replay](docs/animation-plan.md#stitched-replay) uses a tracked racket swing.
 
 ## Rally against the CPU on Mac
 
@@ -64,7 +64,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command recorded film` | Films 40 seconds of the recorded rally with a scripted player as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
-| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings cut together](docs/animation-plan.md#step-2-first-look) and writes a take for `capture film`. Needs NumPy and the source trials. |
+| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
 | `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 
@@ -92,7 +92,7 @@ The smoke test needs the dev server on port 5173 and Google Chrome. The other ch
 ## Project notes
 
 - Start with the [Animation North Star](docs/animation-north-star.md) for the full design and experiment sequence. [Shot preparation and controls](docs/shot-preparation.md) follows a topspin input from the first press through recovery.
-- The [animation plan](docs/animation-plan.md) lists the next experiments, who does each part and what would prove an assumption wrong.
+- The [animation plan](docs/animation-plan.md) covers the current replay and the next live playtest.
 - The [animation review](docs/animation-review.md) measures how much of a logged rally the recordings can play, and why the rest fails.
 - [Vision](docs/vision.md) and [gameplay](docs/gameplay.md): what we're making and what the player controls.
 - [Physics](docs/physics.md) and [animation](docs/animation.md): how a shot works and how to make it look convincing.

@@ -30,9 +30,10 @@ struct CaptureView
 };
 const CaptureView Views[] = {
     {TEXT("Baseline"), {BaselineX-495,0,202}, {-13,0,0}, 76},
-    {TEXT("Three-quarter"), {BaselineX-530,390,212}, {-11,-31,0}, 63},
+    {TEXT("Three-quarter right"), {BaselineX-530,390,212}, {-11,-31,0}, 63},
     {TEXT("Front"), {BaselineX+655,0,184}, {-8,180,0}, 60},
     {TEXT("Gameplay"), {-2380,0,825}, {-27.5,0,0}, 60},
+    {TEXT("Three-quarter left"), {BaselineX-530,-390,212}, {-11,31,0}, 63},
 };
 }
 
