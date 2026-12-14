@@ -53,7 +53,7 @@ constexpr int Count=UE_ARRAY_COUNT(Drills);
 bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
 {
     using namespace Tennis;
-    Practice OnTime, Other;
+    Practice OnTime;
     OnTime.Assist = true;
     OnTime.Settings.Values[int(Setting::Movement)] = 1;
     OnTime.Receive({.Width=-81.*1880/2320});
@@ -69,8 +69,8 @@ bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
         if (Late.Frame+1==Late.HitFrame) Late.Release();
         OnTime.Tick({});
         Late.Tick({});
-        NormalMotion.Advance(OnTime,Other);
-        LateMotion.Advance(Late,Other);
+        NormalMotion.Advance(OnTime);
+        LateMotion.Advance(Late);
         if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
         {
             UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),

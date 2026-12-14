@@ -11,7 +11,7 @@ class RecordedRally
 {
 public:
     bool Load();
-    void Advance(const Practice& Game, const Practice& Opponent);
+    void Advance(const Practice& Game);
     void Draw(UProceduralMeshComponent& Athlete) const;
     Pose Grip;
 
@@ -44,7 +44,7 @@ private:
     double Distance(const Frame& Sample, const FQuat& Turn) const;
     Passage Run(FVector Velocity, bool Braking) const;
     Passage Prepare(const Practice& Game, double PhaseTime) const;
-    FQuat Stance(const Practice& Game, FVector* Out) const;
+    FQuat Stance(FVector* Out) const;
     void Sample(const Practice& Game);
 
     TArray<Frame> Frames;
@@ -52,9 +52,7 @@ private:
     TArray<StepClip> Steps;
     TArray<Passage> Active;
     float ShoePitch = 0;
-    double SearchIn = 0, Clock = 0, SplitTime = 1, TurnIn = 0;
-    double PlantAge = 1, PlantSide = 0;
-    FVector PlantAt{};
+    double SearchIn = 0, Clock = 0, StillTime = 0, TurnIn = 0;
     int32 Feed = -1;
     FVector Joints[Points]{};
     HumanPose Body;

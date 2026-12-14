@@ -155,7 +155,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     FarMesh->SetRelativeRotation(FRotator(0,180,0));
     Motion[0].Footage=Motion[1].Footage=&Footage;
     if (bDemo) Match.Start(Game);
-    if (Recorded) Recorded->Advance(Game,Match.Opponent);
+    if (Recorded) Recorded->Advance(Game);
 }
 
 void ABaselineGameMode::PlayImpact(Tennis::Event Event)
@@ -277,7 +277,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
 {
     const auto Event = PlayStep(Stick);
-    if (Recorded) Recorded->Advance(Game,Match.Opponent);
+    if (Recorded) Recorded->Advance(Game);
     else
     {
         Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber);
