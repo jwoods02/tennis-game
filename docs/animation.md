@@ -1,5 +1,7 @@
 # Animation and original assets
 
+Start with the [Animation North Star](animation-north-star.md) for the direction of the new engine and [shot preparation and controls](shot-preparation.md) for the proposed gameplay loop. This page records the movement references and how the existing rally works.
+
 The player needs to see a stroke coming. A short block and a full wind-up should look different before the opponent hits. Foot plants, racket contact and the sound of impact should agree with the simulation.
 
 ## Video references

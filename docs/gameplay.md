@@ -1,5 +1,7 @@
 # Gameplay
 
+For the proposed controls, see [the topspin button](shot-preparation.md#the-topspin-button) and the [Animation North Star](animation-north-star.md). The controls below are playable today.
+
 ## Unreal rally
 
 See [the Mac controls](../README.md#rally-against-the-cpu-on-mac). Try a wide ball. Compare holding A while standing still with starting a run and holding A on the way. The latter should let you prepare without stopping. Try reversing direction after contact: the first step should slow the run before you can push back.
