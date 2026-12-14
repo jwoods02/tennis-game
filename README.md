@@ -74,6 +74,7 @@ The smoke test needs the dev server on port 5173 and Google Chrome. The other ch
 ## Project notes
 
 - Start with the [Animation North Star](docs/animation-north-star.md) for the full design and experiment sequence. [Shot preparation and controls](docs/shot-preparation.md) follows a topspin input from the first press through recovery.
+- The [animation plan](docs/animation-plan.md) lists the next experiments, who does each part and what would prove an assumption wrong.
 - The [animation review](docs/animation-review.md) measures how much of a logged rally the recordings can play, and why the rest fails.
 - [Vision](docs/vision.md) and [gameplay](docs/gameplay.md): what we're making and what the player controls.
 - [Physics](docs/physics.md) and [animation](docs/animation.md): how a shot works and how to make it look convincing.

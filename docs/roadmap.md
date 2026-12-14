@@ -4,7 +4,7 @@ Keep [the web prototype](../web-prototype/) playable while we compare engines. T
 
 ## Next: make the baseline rally fun
 
-Follow the [Animation North Star](animation-north-star.md) for the sequence of experiments. Compare each one with [continuous playback](court-capture.md#continuous-playback) and the existing [playable rally](../README.md#rally-against-the-cpu-on-mac). Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to judge whether the new movement supports these gameplay goals.
+Follow the [animation plan](animation-plan.md) for the sequence of experiments and who does each part. The [Animation North Star](animation-north-star.md) has the design behind it. Compare each one with [continuous playback](court-capture.md#continuous-playback) and the existing [playable rally](../README.md#rally-against-the-cpu-on-mac). Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to judge whether the new movement supports these gameplay goals.
 
 1. **Choose the shot directly.** A flat, B topspin, X slice, Y lob. Move start and guides elsewhere.
 2. **Rework the hit.** Contact happens where the ball is when the swing arrives, so the player can take it early or let it drop. Poor timing gives a poor shot, not an air swing. Holding a shot button keeps moving the player to the right spacing, including round a ball at the body. Let them back up to the fence.
