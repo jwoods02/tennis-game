@@ -26,7 +26,9 @@ To verify the shipped asset, use Python with NumPy and run `python3 -B Scripts/c
 
 The [stitched replay](animation-plan.md#stitched-replay) uses the same viewer. Each CTN1 take stores all its joint frames as signed 16-bit XYZ triples in millimetres relative to the baseline. CTN2 appends the ball positions in the same units, one per frame. CTN3 adds a final block with two unit directions per frame, shaft then string face normal, each stored as three signed 16-bit values scaled by 30,000. The viewer interpolates both directions and places the grip 8.5 cm along the hand from the right wrist.
 
-The racket follows the [optical groundstrokes](optical-capture.md). The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. Run `python3 -B Scripts/racket_test.py -v` to check swing alignment and all three layouts.
+For takes with a racket, the viewer anchors the handle first, fits the arms to it and uses the [rally's finger poses](../unreal-prototype/Source/Baseline/Grasp.h). The right hand stays closed. The left hand releases as it moves away from the handle. This grip is inferred from the hand and arm tracks.
+
+The racket follows the [optical groundstrokes](optical-capture.md). The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. Run `python3 -B Scripts/racket_test.py -v` to check swing alignment, recovery, overlapping cuts and all three layouts.
 
 ## Reproduce the pack
 

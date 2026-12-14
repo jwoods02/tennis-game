@@ -1,5 +1,7 @@
 #include "Skin.h"
 #include "AthleteSurface.h"
+#include "Grasp.h"
+#include "PlayerKinematics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
@@ -15,6 +17,9 @@ enum Spine { Pelvis, Waist, Chest, Neck, Head, SpineCount };
 enum Limb { Collar, Yoke, Biceps, Elbow, Forearm, Hand, Socket, Fold, Thigh, Knee, Calf, Shoe, Toe,
     Fingers, LimbCount=Fingers+3*5 };
 constexpr int BoneCount=SpineCount+2*LimbCount;
+constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
+    {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
+constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
 
 struct Weights
 {
@@ -115,7 +120,7 @@ void PoseBones(const HumanPose& P,Bone* Bones)
         Arm[Elbow].Place(Bend,P.Elbow[I],Q::Slerp(Upper,Lower,.5));
         Arm[Forearm].Place(Bend,P.Elbow[I],Lower);
 
-        if (P.Recorded)
+        if (P.Recorded && !P.ArticulatedHands)
         {
             Arm[Hand].Place(Wrist,P.Wrist[I],Swing(Lower,Side,P.HandDirection[I]));
             for (int D=Fingers;D<LimbCount;++D) Arm[D]=Arm[Hand];
@@ -129,9 +134,6 @@ void PoseBones(const HumanPose& P,Bone* Bones)
             Arm[Hand].Place(Wrist,P.Wrist[I],PalmFrame);
             for (int D=0;D<5;++D)
             {
-                constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
-                    {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
-                constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
                 const double* K=Knuckles[D];
                 V Start=Wrist+V(K[0],S*K[1],K[2]);
                 Q Link=PalmFrame;
@@ -174,6 +176,47 @@ PlayerSkin::Asset Model;
 }
 
 bool LoadSkin() { return Model.Load(); }
+
+void GripRecordedRacket(HumanPose& Body,const Pose& Racket)
+{
+    using namespace PlayerSkin;
+    Body.ArticulatedHands=true;
+    const V Axis=Racket.Axis;
+    for (int I=0;I<2;++I)
+    {
+        const double Side=I ? 1. : -1.;
+        const V Palm=Body.Wrist[I]+Body.HandDirection[I]*8.5;
+        const V Handle=Racket.Hands[1]+Axis*(I ? 0. : 9.5);
+        const double Grip=I ? 1. : 1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle));
+        // The forearm can line up with the shaft at contact and flip the palm over.
+        const V Guide=Body.Wrist[I]-Body.Shoulder[I]-V::UpVector*26.975;
+        const V Reach=V::VectorPlaneProject(Guide,Axis).GetSafeNormal(UE_SMALL_NUMBER,Racket.Face);
+        const V Fingers=Axis*.5+Reach*.8660254;
+        const Q Closed=FRotationMatrix::MakeFromYX(Fingers*Side,Axis).ToQuat();
+        const Q Free=FRotationMatrix::MakeFromYZ(Body.HandDirection[I]*Side,Body.Torso.GetAxisZ()).ToQuat();
+        const Q Hand=Q::Slerp(Free,Closed,Grip);
+        const V Ahead=Hand.GetAxisY()*Side;
+        const V Held=Handle-Closed.GetAxisY()*(Side*10.35)+Closed.GetAxisZ()*2.8+Axis*.65;
+        const V Wrist=FMath::Lerp(Body.Wrist[I],Held,Grip);
+        if (Grip>0)
+        {
+            const V Extension=Wrist-Body.Shoulder[I];
+            Body.Shoulder[I]+=Extension.GetSafeNormal()*FMath::Max(0.,Extension.Size()-57.3);
+            Body.Elbow[I]=BendPoint(Body.Shoulder[I],Wrist,Body.Elbow[I],30.34,26.975).Key;
+            Body.Wrist[I]=Wrist;
+        }
+        for (int D=0;D<5;++D)
+        {
+            const auto& K=Knuckles[D];
+            auto& Joint=Body.Knuckle[I][D];
+            Joint[0]=Wrist+Hand.RotateVector(V(K[0],Side*K[1],K[2]));
+            Joint[1]=Joint[0]+Ahead*Length[D][0];
+            Joint[2]=Joint[1]+Ahead*Length[D][1];
+            Body.Tip[I][D]=Joint[2]+Ahead*(Length[D][1]*.82);
+        }
+        Grasp(Body.Knuckle[I],Body.Tip[I],Wrist,FMath::Lerp(Palm,Handle,Grip),Axis,Grip,I,Racket.Hands[1],Racket.Face);
+    }
+}
 
 void DrawSkin(Surface& Target,const HumanPose& Pose,bool Far)
 {

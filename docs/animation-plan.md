@@ -8,7 +8,9 @@ Can [recorded human movement](court-capture.md) follow a rally that James contro
 
 James would playtest at the quality of `step-2/replay.mp4`. He spotted a couple of jittery cuts. The [search](../unreal-prototype/Scripts/stitch.py) made about six cuts per ball and shifted the body a median 68 cm. Those figures alone would have ruled out a replay that looked convincing to him.
 
-**Current review** — Does the ball look as though it comes off the strings? The new replay keeps the logged ball flight. [Racket motion](../unreal-prototype/Scripts/racket.py) comes from [optical groundstrokes](optical-capture.md) that tracked a racket. The search favours swings with similar reach and contact height. It lines up the shaft crossing with the logged hit, turns the racket about the hand and shifts the run to meet the ball. Fingers still stay open.
+**Contact looked convincing to James** in `racket/replay.mp4`. Keep the logged ball flight and the swing timing. [Racket motion](../unreal-prototype/Scripts/racket.py) comes from [optical groundstrokes](optical-capture.md) that tracked a racket. The search favours swings with similar reach and contact height. It lines up the shaft crossing with the logged hit, turns the racket about the hand and shifts the run to meet the ball.
+
+**Recovery and grip** are the focus of `grip/replay.mp4`. James spotted an awkward recovery at 5 seconds and an open hand during the backhand preparation at 41 seconds. A wrist jump at 5.45 seconds came from a sprint after the drill. Overlapping cuts could also interrupt the previous blend. The new replay blends those cuts together, brings the racket in front of the chest between swings and closes the fingers around the handle. The final slow-motion clip shows the recovery from the side.
 
 To reproduce the full-speed view, run these commands from `unreal-prototype` with NumPy, the cached trials and a `rallycheck` log.
 

@@ -123,7 +123,7 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds, Pose& Grip) const
     FVector Joints[MarkerCount];
     for (int32 Marker = 0; Marker < MarkerCount; ++Marker)
         Joints[Marker] = FMath::Lerp(Read(A, Marker), Read(A+1, Marker), Cursor-A);
-    const HumanPose Body = PoseFromJoints(Joints, ShoePitch);
+    HumanPose Body = PoseFromJoints(Joints, ShoePitch);
     if (!Racket.IsEmpty())
     {
         auto Direction = [&](const int16* From, const int16* To)
@@ -134,6 +134,7 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds, Pose& Grip) const
         Grip.Axis = Direction(Racket[A].Shaft, Racket[A+1].Shaft);
         Grip.Face = Direction(Racket[A].Face, Racket[A+1].Face);
         Grip.Racket = Grip.Hands[1] + Grip.Axis*Racquet::PalmToCenter;
+        GripRecordedRacket(Body, Grip);
     }
     return Body;
 }
