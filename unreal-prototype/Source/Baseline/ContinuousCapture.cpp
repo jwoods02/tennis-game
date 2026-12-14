@@ -130,11 +130,9 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds, Pose& Grip) const
         {
             return FMath::Lerp(FVector(From[0], From[1], From[2]), FVector(To[0], To[1], To[2]), Cursor-A).GetSafeNormal();
         };
-        Grip.Hands[1] = Body.Wrist[1] + Body.HandDirection[1]*8.5;
         Grip.Axis = Direction(Racket[A].Shaft, Racket[A+1].Shaft);
         Grip.Face = Direction(Racket[A].Face, Racket[A+1].Face);
-        Grip.Racket = Grip.Hands[1] + Grip.Axis*Racquet::PalmToCenter;
-        GripRecordedRacket(Body, Grip);
+        HoldRecordedRacket(Body, Grip);
     }
     return Body;
 }

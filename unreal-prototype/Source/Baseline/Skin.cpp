@@ -177,9 +177,11 @@ PlayerSkin::Asset Model;
 
 bool LoadSkin() { return Model.Load(); }
 
-void GripRecordedRacket(HumanPose& Body,const Pose& Racket)
+void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
 {
     using namespace PlayerSkin;
+    Racket.Hands[1]=Body.Wrist[1]+Body.HandDirection[1]*8.5;
+    Racket.Racket=Racket.Hands[1]+Racket.Axis*Racquet::PalmToCenter;
     Body.ArticulatedHands=true;
     const V Axis=Racket.Axis;
     for (int I=0;I<2;++I)

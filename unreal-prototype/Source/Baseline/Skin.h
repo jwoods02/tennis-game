@@ -15,6 +15,6 @@ struct Surface;
 struct Pose;
 
 bool LoadSkin();
-void GripRecordedRacket(HumanPose& Body, const Pose& Racket);
+void HoldRecordedRacket(HumanPose& Body, Pose& Racket);
 void DrawSkin(Surface& Target, const HumanPose& Pose, bool Far);
 }
