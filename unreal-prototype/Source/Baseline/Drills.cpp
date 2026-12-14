@@ -191,7 +191,7 @@ FVector ABaselineGameMode::DrillInput()
     using namespace Tennis;
     const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
     const Drill& D=Drills[Take];
-    if (bRecorded && DrillFrame==0)
+    if (DrillFrame==0)
     {
         UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Lob return contacts: %s"), CheckContactHeights(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
@@ -205,7 +205,6 @@ FVector ABaselineGameMode::DrillInput()
         Match.Start(Game);
         Game.Receive(D.Ball);
         Game.Return=D.Shot;
-        History[0]=History[1]=FStrokeHistory{};
         UE_LOG(LogTemp,Display,TEXT("Challenge %d %s"),Take,D.Name);
     }
     if (Game.State==Phase::Outgoing)
@@ -230,7 +229,6 @@ void ABaselineGameMode::AdvanceDrill()
     else FollowPlayer(1./60);
     if (bFilm) Film(DrillFrame+1);
     if (++DrillFrame<Count*DrillFrames) return;
-    PoseStream.Reset();
     UE_LOG(LogTemp,Display,TEXT("Drives complete: %d frames"),DrillFrame);
     FPlatformMisc::RequestExit(false);
 }

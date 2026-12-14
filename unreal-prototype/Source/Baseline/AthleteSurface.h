@@ -13,15 +13,10 @@ struct Surface
     TArray<V> Vertices, Normals;
     TArray<int32> Indices;
     TArray<FColor> Colors;
-    TArray<FVector4f> Coordinates;
-    TArray<FVector3f> Bases;
     bool BuildTopology=true;
-    bool Record=false;
 
-    void BeginFrame(bool FirstFrame,bool Capture=false)
+    void BeginFrame(bool FirstFrame)
     {
-        Record=Capture;
-        Bases.Reset();
         Vertices.Reset();
         Normals.Reset();
         BuildTopology=FirstFrame;
@@ -29,7 +24,6 @@ struct Surface
         {
             Colors.Reset();
             Indices.Reset();
-            Coordinates.Reset();
         }
     }
 
@@ -39,8 +33,6 @@ struct Surface
         V Across = (Axis^Facing).GetSafeNormal();
         if (Across.IsNearlyZero()) Across = (Axis^Right).GetSafeNormal();
         const V Forward = Across^Axis;
-        if (Record)
-            Bases.Append({FVector3f(A),FVector3f(Forward),FVector3f(Across),FVector3f(B-A)});
         const FColor Swatch((RGB>>16)&255,(RGB>>8)&255,RGB&255,184);
         const FColor Color = FLinearColor::FromSRGBColor(Swatch).ToFColor(false);
         const Ring* First = Profile.begin();
@@ -62,28 +54,12 @@ struct Surface
                     +Across*((Next.Width-Prev.Width)*S);
                 Normals.Add((Around^Along).GetSafeNormal());
                 if (!BuildTopology) continue;
-                if (Record)
-                    Coordinates.Emplace(R.Offset+C*R.Depth*(1+Ripple),S*R.Width*(1+Ripple),R.T,Bases.Num()/4-1);
                 Colors.Add(Color);
                 if (It==First) continue;
                 const int I=Base+i, J=Base+(i+1)%N;
                 Indices.Append({I-N,I,J-N,J-N,I,J});
             }
         }
-    }
-
-    void WriteFrame(FArchive& Stream,V Hip,V Ball)
-    {
-        if (BuildTopology)
-        {
-            int32 Count=Coordinates.Num(), Triangles=Indices.Num(), Parts=Bases.Num()/4;
-            Stream << Count << Triangles << Parts;
-            Stream.Serialize(Coordinates.GetData(),Count*sizeof(FVector4f));
-            Stream.Serialize(Colors.GetData(),Count*sizeof(FColor));
-            Stream.Serialize(Indices.GetData(),Triangles*sizeof(int32));
-        }
-        Bases.Append({FVector3f(Hip),FVector3f(Ball)});
-        Stream.Serialize(Bases.GetData(),Bases.Num()*sizeof(FVector3f));
     }
 
     void Tube(V A,V B,double R,uint32 Color,int N=8)

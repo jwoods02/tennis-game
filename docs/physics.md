@@ -62,7 +62,7 @@ The receiver advances the ball. [Rally.cpp](../unreal-prototype/Source/Baseline/
 | Stop from sprint, cm | 90 | 122 | 192 |
 | Full reversal, seconds | 0.76 | 1.10 | 1.84 |
 
-Play Rally starts on Balanced. The classic comparison starts on Sharp. Change movement in the pause menu. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) also checks whether the opening feed is reachable. Movement presets share the same shot pace model and CPU placement policy.
+Play Rally starts on Balanced. Change movement in the pause menu. [Athletics](../unreal-prototype/Source/Baseline/Ball.cpp) also checks whether the opening feed is reachable. Movement presets share the same shot pace model and CPU placement policy.
 
 A standing load allows up to 125 cm of adjustment. Start moving towards the setup before or as you press to continue a longer approach while aiming. With time to spare the player brakes to set up 250 ms early. A late chase can carry through contact. Stick control resumes after a 240 ms plant, with the push rising from 70% to full over another 250 ms.
 
@@ -76,7 +76,7 @@ The same file hits 2,160 returns across all four strokes, three charge levels, f
 
 ### Performance checks
 
-At `58ec610` the 1080p rally held a 16.67 ms median frame interval on an Apple M6 at 60 frames a second. Uncapped, the same editor build ran at a 6.9 ms median and 8.9 ms at the 95th percentile. These are single runs of the editor build, not a packaged app or a long session. Add `-RealTime` to `rallycheck film` to time rendered frames. The `Rally pacing` line in `Saved/Rally/run.log` has the result, though saving each frame slows it down.
+At `58ec610` the 1080p rally held a 16.67 ms median frame interval on an Apple M6 at 60 frames a second. Uncapped, the same editor build ran at a 6.9 ms median and 8.9 ms at the 95th percentile. These are single runs of the editor build, not a packaged app or a long session. Add `-RealTime` to `recorded film` to time rendered frames. The `Rally pacing` line in `Saved/Recorded/run.log` has the result, though saving each frame slows it down.
 
 For an iPhone test, use a physical device with the mobile renderer, repeat the drill under sustained play and check frame pacing, memory and thermal throttling. The Mac test does not establish a mobile frame rate.
 

@@ -12,18 +12,10 @@ Run `check`, `practicecheck`, `recorded drills` and `recorded check` from `unrea
 | `./launch.command practicecheck` | Replaying inputs changes the flight, changing timing help has no effect, or leaving practice changes the live point. Add `screens` to capture the menu and both reviews. |
 | `./launch.command recorded drills` | An upward slice, a lost weight shift, sliding forefeet during the wait, a different backhand preparation before the final contact adjustment, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
 | `./launch.command recorded check` | Missing hits from either side, a wrong support grip, a misplaced far racket or a simulated face or string centre that disagrees with the recorded pose |
-| `./launch.command drills` | A classic animation pose outside its limits on any of the same 20 feeds |
-| `./launch.command rallycheck` | The classic pose limits over a 33-second rally between two scripted players |
 
 `check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Green describes timing. The stress checks allow errors on timed shots and check that risky drives can miss.
 
-The last four drills cover a body ball, a lob, a short ball and a ball left to hit the fence. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
-
-For classic body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`.
-
-```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Rally/motion.bin Saved/Drills/motion.bin
-```
+The last four drills cover a body ball, a lob, a short ball and a ball left to hit the fence. Watch them with `./launch.command recorded drills film`. Append new drills to the end of the list.
 
 ### Repeatable returns
 

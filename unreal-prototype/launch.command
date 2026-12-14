@@ -12,18 +12,17 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | capture [film [takes.opt]] | classic | practicecheck [screens] | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
   exit 1
 }
 
 # Replay a scripted session and check its animation trace.
 replay() {
-  local name=$1 finish=$2
-  local -a script=(${=3})
-  shift 3
-  local folder="$PWD/Saved/$name" log="$PWD/Saved/$name/run.log"
-  local -a view=($headless) exportMotion=(-ExportMotion)
-  if [[ $name == Recorded ]]; then exportMotion=(); fi
+  local finish=$1
+  local -a script=(${=2})
+  shift 2
+  local folder="$PWD/Saved/Recorded" log="$PWD/Saved/Recorded/run.log"
+  local -a view=($headless)
   local film=0
   if [[ ${1:-} == film ]]; then
     shift; film=1
@@ -32,18 +31,16 @@ replay() {
     rm -rf "$folder/Frames"
   fi
   mkdir -p "$folder"
-  "$editor" $court $view $exportMotion "-abslog=$log" $script "$@" > "$folder/console.log" 2>&1
-  if grep -m1 -E 'Animation (missed evaluation|mismatch)|LogTemp: Error: (Missing|Cannot|Baseline)' "$log"; then exit 1; fi
+  "$editor" $court $view "-abslog=$log" $script "$@" > "$folder/console.log" 2>&1
+  if grep -m1 -E 'LogTemp: Error: (Missing|Cannot|Baseline)' "$log"; then exit 1; fi
   grep "$finish" "$log" || { print -u2 "Incomplete run. See $log"; exit 1; }
   if (( film )); then
     ffmpeg -v error -y -framerate 60 -start_number 1 -i "$folder/Frames/Frame%d.png" -an \
-      -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "$folder/$name.mp4"
+      -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "$folder/Recorded.mp4"
     rm -rf "$folder/Frames"
-    print "Film: $folder/$name.mp4"
+    print "Film: $folder/Recorded.mp4"
   fi
-  if [[ $name == Recorded ]]; then python3 -B Scripts/check_recorded.py "$log"
-  else python3 -B Scripts/check_poses.py "$log"
-  fi
+  python3 -B Scripts/check_recorded.py "$log"
 }
 
 # Film every take in a capture file, one MP4 each. Defaults to the shipped takes.
@@ -65,7 +62,7 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|rally|classic|practicecheck|check|drills|rallycheck|editor) ]] || usage
+[[ $mode == (recorded|capture|rally|practicecheck|check|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
@@ -76,13 +73,12 @@ case $mode in
   rally|recorded)
     if [[ ${1:-} == drills ]]; then
       shift
-      replay Recorded 'Drives complete:' '-RecordedRally -Drills' "$@"
+      replay 'Drives complete:' '-Drills' "$@"
     elif [[ ${1:-} == (film|check) ]]; then
       if [[ $1 == check ]]; then shift; fi
-      replay Recorded 'Rally playback:' '-RecordedRally -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
+      replay 'Rally playback:' '-RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
     else open -n "${editor%/Contents/*}" --args $court $screen -RallySeed=380119 "-abslog=$PWD/Saved/$mode.log" "$@"
     fi ;;
-  classic) open -n "${editor%/Contents/*}" --args $court $screen -ClassicAnimation -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/classic.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
   practicecheck)
     view=($headless)
@@ -91,13 +87,11 @@ case $mode in
       view=($screen -unattended -Film)
     fi
     mkdir -p Saved/Practice
-    "$editor" $court $view -PracticeCheck -RecordedRally "-abslog=$PWD/Saved/Practice/run.log" "$@" > Saved/Practice/console.log 2>&1
+    "$editor" $court $view -PracticeCheck "-abslog=$PWD/Saved/Practice/run.log" "$@" > Saved/Practice/console.log 2>&1
     grep 'Practice playback: passed' Saved/Practice/run.log ;;
   check)
     accept=()
     if [[ ${1:-} == accept ]]; then accept=(--accept); shift; fi
     "$editor" $court $headless -BaselineCheck "-abslog=$PWD/Saved/Check.log" "$@" > Saved/CheckConsole.log 2>&1
     python3 -B Scripts/check_report.py Saved/Check.log $accept ;;
-  drills) replay Drills 'Drives complete:' '-Drills' "$@" ;;
-  rallycheck) replay Rally 'Rally playback:' '-RallyCheck -Competitive -RallySeed=380119 -ReviewSeconds=33.005 -Continuous' "$@" ;;
 esac

@@ -10,16 +10,7 @@ void ABaselineGameMode::Snapshot(FPointSnapshot& State) const
     State.CameraY=CameraY;
     State.CameraSpeed=CameraSpeed;
     State.CameraBack=CameraBack;
-    for (int I=0;I<2;++I)
-    {
-        if (bRecorded) State.Clips[I]=Recorded[I];
-        else
-        {
-            State.Motion[I]=Motion[I];
-            State.Performance[I]=Performance[I];
-            State.History[I]=History[I];
-        }
-    }
+    for (int I=0;I<2;++I) State.Clips[I]=Recorded[I];
 }
 
 void ABaselineGameMode::Restore(const FPointSnapshot& State)
@@ -34,16 +25,7 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     CameraY=State.CameraY;
     CameraSpeed=State.CameraSpeed;
     CameraBack=State.CameraBack;
-    for (int I=0;I<2;++I)
-    {
-        if (bRecorded) Recorded[I]=State.Clips[I].GetValue();
-        else
-        {
-            Motion[I]=State.Motion[I];
-            Performance[I]=State.Performance[I];
-            History[I]=State.History[I];
-        }
-    }
+    for (int I=0;I<2;++I) Recorded[I]=State.Clips[I].GetValue();
     Accumulator=SoundUntil=0;
     ImpactSound->Stop();
     MarkUntil=-1;

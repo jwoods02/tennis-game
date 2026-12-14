@@ -6,7 +6,7 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move towards the ball, hold **B** to prepare topspin and aim with the stick. Keep holding through contact for a controlled rally ball. For a bigger swing, prepare early and release in the green.
 
-Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The first session starts with Accessible shot assists, Balanced movement and a Club CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game. For comparison, run `./launch.command classic` from `unreal-prototype` for the original animation and Sharp movement.
+Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The first session starts with Accessible shot assists, Balanced movement and a Club CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game.
 
 Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game runs at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
 
@@ -83,16 +83,13 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | --- | --- |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |
-| `./launch.command drills` | Checks the classic animation on 20 scripted feeds. |
 | `./launch.command practicecheck` | Checks input replay, tuning, a manual retry and returning to the point. Add `screens` for rendered menu and review captures in `Saved/Practice/`. |
-| `./launch.command rallycheck` | Checks the classic animation over a 33-second automatic rally. |
-| `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
 | `./launch.command recorded check` | Checks both players’ contacts, grip and racket placement over a 33-second automatic rally. |
 | `./launch.command recorded drills` | Checks 20 feeds, recovery in both directions and an on-time backhand against a last-tick release. |
 | `./launch.command recorded film` | Films the same rally as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
-| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
+| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `recorded check` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
 | `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point or `--practice` for the repeated attempts. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 

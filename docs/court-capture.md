@@ -74,7 +74,7 @@ We estimate support from horizontal ankle and toe speed plus height relative to 
 | 150–215 | 156 | 345 ms | 258 ms | 2.77 m/s |
 | Over 215 | 46 | 415 ms | 252 ms | 3.41 m/s |
 
-At liftoff [CourtLibrary.cpp](../unreal-prototype/Source/Baseline/CourtLibrary.cpp) compares a 16-value request against the pack with Unreal's Pose Search feature distance. The request includes timing, velocity into and out of the step, displacement, root-relative foot position and facing. The closest three samples contribute in a common phase. [CourtSteps.cpp](../unreal-prototype/Source/Baseline/CourtSteps.cpp) chooses the support foot and timing, steers the landing, blends the measured paths with the intended step, holds the planted forefoot, and guides the hips and knees. The game still determines where the player runs. The visible character uses the project's custom C++ pose and skinning path, with Unreal's two-bone solver. The stock Motion Matching AnimGraph node would require a different animation asset pipeline.
+The [offline tests](../unreal-prototype/Scripts/court_test.py) use these step intervals to check the conversion. The live player selects movement from the recorded rally pack in [RecordedRally.cpp](../unreal-prototype/Source/Baseline/RecordedRally.cpp).
 
 ## STP1 layout
 

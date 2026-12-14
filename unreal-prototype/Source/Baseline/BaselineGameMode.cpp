@@ -1,5 +1,4 @@
 #include "BaselineGameMode.h"
-#include "ArmControl.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -13,7 +12,6 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/MessageDialog.h"
@@ -52,11 +50,8 @@ ABaselineGameMode::ABaselineGameMode()
 
 bool ABaselineGameMode::PreparePlayers()
 {
-    const TCHAR* Missing=!bRecorded && !InitRig() ? TEXT("the player skeleton (AnimGenOffline engine plugin)") :
-        !bRecorded && !Strokes.Load() ? TEXT("Content/Player/Groundstrokes.opt") :
-        !bRecorded && !Footage.Load() ? TEXT("Content/Player/CourtSteps.opt") :
-        !Tennis::LoadSkin() ? TEXT("Content/Player/Athlete.skin") :
-        bRecorded && !Recordings.Load() ? TEXT("Content/Player/Rally.opt or Slices.opt") : nullptr;
+    const TCHAR* Missing=!Tennis::LoadSkin() ? TEXT("Content/Player/Athlete.skin") :
+        !Recordings.Load() ? TEXT("Content/Player/Rally.opt or Slices.opt") : nullptr;
     if (!Missing) return true;
     const FString Message=FString::Printf(TEXT("Baseline can't start without %s."),Missing);
     UE_LOG(LogTemp,Error,TEXT("%s"),*Message);
@@ -129,7 +124,6 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     bFilm=FParse::Param(Flags,TEXT("Film"));
     bCourtLevel=FParse::Param(Flags,TEXT("CourtLevel"));
     bFixedFrames=(bDemo || bPracticeCheck) && !FParse::Param(Flags,TEXT("RealTime"));
-    bRecorded=FParse::Param(Flags,TEXT("RecordedRally")) || (!bDemo && !FParse::Param(Flags,TEXT("ClassicAnimation")));
     if (!PreparePlayers())
     {
         bCourt=false;
@@ -138,30 +132,22 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     }
     if (FParse::Param(Flags,TEXT("Competitive"))) Match.Level=1;
     if (FParse::Param(Flags,TEXT("HumanMovement"))) Game.Settings.Values[int(Tennis::Setting::Movement)]=1;
-    else if (bRecorded) Game.Settings.Values[int(Tennis::Setting::Movement)]=2;
+    else Game.Settings.Values[int(Tennis::Setting::Movement)]=2;
     int32 Seed;
     if (FParse::Value(Flags,TEXT("RallySeed="),Seed)) Match.Random.Initialize(Seed);
     FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
     ReviewSeconds=FMath::Clamp(ReviewSeconds,3.,600.);
 
-    const TCHAR* Mode=bRecorded ? TEXT("Recorded") : bDrills ? TEXT("Drills") : TEXT("Rally");
-    FilmFolder=FPaths::ProjectSavedDir()/Mode/TEXT("Frames");
+    FilmFolder=FPaths::ProjectSavedDir()/TEXT("Recorded/Frames");
     const FString Logs=FPaths::ProjectSavedDir()/TEXT("Playtests");
     for (const FString& Folder : {FilmFolder,Logs}) IFileManager::Get().MakeDirectory(*Folder,true);
     PlaytestFile=Logs/FString::Printf(TEXT("%s-%s-%s.jsonl"),bDemo || bPracticeCheck ? TEXT("auto") : TEXT("rally"),
         *FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")),*FGuid::NewGuid().ToString().Left(6));
     UE_LOG(LogTemp,Display,TEXT("Playtest: %s"),*PlaytestFile);
-    if (bDemo && !bRecorded && FParse::Param(Flags,TEXT("ExportMotion")))
-    {
-        const FString Path=FPaths::ProjectSavedDir()/Mode/TEXT("motion.bin");
-        PoseStream.Reset(IFileManager::Get().CreateFileWriter(*Path));
-        if (!PoseStream) UE_LOG(LogTemp,Error,TEXT("Cannot create %s"),*Path);
-    }
 
     FarMesh->SetRelativeRotation(FRotator(0,180,0));
-    Motion[0].Footage=Motion[1].Footage=&Footage;
     if (bDemo) Match.Start(Game);
-    if (bRecorded) AdvanceRecordings();
+    AdvanceRecordings();
 }
 
 void ABaselineGameMode::PlayImpact(Tennis::Event Event)
@@ -280,18 +266,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     for (bool Far : {false,true})
     {
-        if (bRecorded)
-        {
-            Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
-            ++Evaluations[int(Far)];
-            continue;
-        }
-        const auto& Action=Performance[int(Far)];
-        if (!Action.Current) continue;
-        if (bDemo && bFixedFrames && Action.Clip)
-            UE_LOG(LogTemp,Display,TEXT("Optical %d %d %d%s%d %.5f %.5f"),Evaluations[int(Far)]+1,int(Far),Action.Clip->Player,
-                Action.Clip->Wing>0 ? TEXT("F") : TEXT("B"),Action.Clip->Shot,Action.SourceFrame,Action.Influence);
-        DrawAthlete(*Action.Current,Far);
+        Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
+        ++Evaluations[int(Far)];
     }
     if (bDrills) AdvanceDrill();
     else
@@ -342,32 +318,24 @@ void ABaselineGameMode::AdvanceSimulation(FVector Stick)
     const double Spin=Game.B.Spin.Size();
     if (Spin>1.)
         BallTurn=(FQuat(Game.B.Spin/Spin,Spin*(18./(Spin+54.))*Tennis::Step)*BallTurn).GetNormalized();
-    if (bRecorded) AdvanceRecordings();
-    else
-    {
-        Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber);
-        Performance[0].Advance(Strokes,Motion[0],Game,Game.FeedNumber);
-        Motion[1].Advance(Match.Opponent,Game,Game.FeedNumber);
-        Performance[1].Advance(Strokes,Motion[1],Match.Opponent,Game.FeedNumber);
-    }
+    AdvanceRecordings();
     FinishTake(Event);
     if (Event==Tennis::Event::None) return;
     PlayImpact(Event);
     if (Event!=Tennis::Event::Hit) return;
     const bool Far=!Match.FarReceiving;
     const auto& Hitter=Far ? Match.Opponent : Game;
-    const Tennis::Pose& P=bRecorded ? Recorded[int(Far)].Grip : *Performance[int(Far)].Current;
-    if (bDemo && bRecorded)
+    const auto& P=Recorded[int(Far)].Grip;
+    if (bDemo)
     {
         const auto& Mesh=Far ? *FarMesh : *AthleteMesh;
         const FVector Strings=Mesh.GetRelativeTransform().TransformPosition(P.Racket);
         UE_LOG(LogTemp,Display,TEXT("RecordedGrip %d %d %.4f %.5f %.5f %.5f"),Evaluations[int(Far)]+1,
             int(Far),P.SupportGrip,Strings.X,Strings.Y,Strings.Z);
-    }
-    if (bDemo)
         UE_LOG(LogTemp,Display,TEXT("Impact %d %d %d %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f"),
             Evaluations[int(Far)]+1,int(Far),Game.FeedNumber,Hitter.Contact.X,Hitter.Contact.Y,Hitter.Contact.Z,
             P.Racket.X,P.Racket.Y,P.Racket.Z,P.Face.X,P.Face.Y,P.Face.Z);
+    }
     UE_LOG(LogTemp,Display,TEXT("Baseline: %.0f km/h, strings %.2f cm from centre"),
         Hitter.Pace,FVector::Dist(Hitter.B.P,P.Racket));
 }
@@ -391,7 +359,6 @@ void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;
-    PoseStream.Reset();
     FrameMs.Sort();
     FString Counts;
     for (int i=0;i<=8;++i)

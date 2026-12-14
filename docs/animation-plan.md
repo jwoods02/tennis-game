@@ -38,7 +38,7 @@ James would playtest at the quality of `step-2/replay.mp4`. He spotted a couple 
 
 **Recovery and grip** are the focus of `grip/replay.mp4`. James spotted an awkward recovery at 5 seconds and an open hand during the backhand preparation at 41 seconds. A wrist jump at 5.45 seconds came from a sprint after the drill. Overlapping cuts could also interrupt the previous blend. The new replay blends those cuts together, brings the racket in front of the chest between swings and closes the fingers around the handle. The final slow-motion clip shows the recovery from the side.
 
-To reproduce the full-speed view, run these commands from `unreal-prototype` with NumPy, the cached trials and a `rallycheck` log.
+To reproduce the full-speed view, run these commands from `unreal-prototype` with NumPy, the cached trials and a log from `./launch.command recorded check`.
 
 ```sh
 review=~/git/docs/game/review
@@ -50,7 +50,7 @@ The [viewer](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) saves `S
 
 ## Step 1. Human movement mode
 
-Human is the default in Play Rally. It changes [starting, stopping and ball pace](physics.md#movement). Switch to Sharp in the pause menu to compare with the same animation.
+The first experiment used Human movement. Play Rally now starts on Balanced. It changes [starting, stopping and ball pace](physics.md#movement). Switch to Sharp in the pause menu to compare with the same animation.
 
 ### Step 1 results
 

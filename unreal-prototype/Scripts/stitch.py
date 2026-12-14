@@ -1,6 +1,6 @@
 """Play a logged rally with court recordings, cut together offline.
 
-Reads the near player's path, hits and the ball from a `rallycheck` log. Searches every cached trial
+Reads the near player's path, hits and the ball from a `recorded check` log. Searches every cached trial
 for the sequence of recorded passages that best follows that path and swings at each logged hit,
 then writes it as a take for `launch.command capture film`. With --reel it also writes a blind reel
 of stitched and untouched clips and its key.
@@ -284,7 +284,7 @@ class Rally(Target):
         rows = np.array([[float(v) for v in row.split()]
                          for row in re.findall(r"LogTemp: Track (.+)", log.read_text(errors="replace"))])
         if not len(rows):
-            raise SystemExit(f"No Track lines in {log}. Run `launch.command rallycheck` first.")
+            raise SystemExit(f"No Track lines in {log}. Run `launch.command recorded check` first.")
         time = rows[:, 0]-rows[0, 0]
         self.steps = int(time[-1]/TICK)
         fine = np.arange(self.steps*STEP)/rate
@@ -473,7 +473,7 @@ def summarise(rows, gaps):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("log", type=Path, help="A rallycheck run.log with Track lines")
+    parser.add_argument("log", type=Path, help="Saved/Recorded/run.log with Track lines")
     parser.add_argument("folder", type=Path, help="Where to write replay.opt and report.json")
     parser.add_argument("--trials", type=Path, default=cache)
     parser.add_argument("--reel", action="store_true", help="Also write reel.opt and key.json")

@@ -26,7 +26,7 @@ The order below is a proposal. The test of tactical variety is whether a player 
 See the [known limits](physics.md#known-limits) of the ball and the hit too.
 
 1. **Competitive may still be out of reach.** The scripted stand-in won 18 of 60 points and couldn't reach 30 of 630 balls. Check the CPU's width and pace before blaming movement.
-2. **Test a packaged build.** The recorded rally no longer loads the editor-only mannequin. Verify the skin and motion pack on a clean machine before distribution. Classic mode still needs the editor.
+2. **Test a packaged build.** The recorded rally no longer loads the editor-only mannequin. Verify the skin and motion pack on a clean machine before distribution.
 
 ## Decide before porting
 
