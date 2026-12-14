@@ -26,7 +26,17 @@ Change **Movement** in the pause menu to compare [starting, stopping and ball pa
 
 Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For an easier opponent, pause and change **CPU level** to Club.
 
-The bar shows when to **release**. Green is centred 155 ms before planned contact, with 78 ms on either side. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
+Choose **where to meet the bounce** by moving before you load. Read the highlighted phase below the shot buttons. Once you hold a shot the contact is set and the stick aims.
+
+| Phase | Footwork | Trade-off |
+| --- | --- | --- |
+| Rise | Step in and meet the ball early | Rush the opponent. The green release window is tighter. |
+| Apex | Settle near the top of the bounce | Standard timing and pace when the peak is in reach. |
+| Drop | Back up while the ball is coming in | Get more timing margin and load longer to generate pace. |
+
+On a lob, begin backing up early. Hold a shot when Drop lights up to finish the retreat while charging. The back fence limits how long you can wait on a deep lob.
+
+The bar shows when to **release** for the chosen contact. Green is centred 155 ms before the hit. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
 
 Start moving towards a wide ball, then hold a shot button. The player continues the approach while you aim. The dashed ring marks the setup, with mint for good spacing, amber for a difficult return and coral for a ball you still need to chase. From a standstill the player can adjust up to 1.25 m.
 

@@ -32,6 +32,12 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("committed"),Actor.Committed);
     Json->WriteValue(TEXT("charge"),Actor.Charge);
     Json->WriteValue(TEXT("releaseInMs"),FMath::RoundToInt(Actor.ReleaseIn*1000));
+    if (Actor.HitFrame && Actor.ApexFrame)
+    {
+        Json->WriteValue(TEXT("contactPhase"),Actor.WindowName());
+        Json->WriteValue(TEXT("fromApexMs"),FMath::RoundToInt(Actor.FromApex()*1000));
+        Json->WriteValue(TEXT("greenMs"),FMath::RoundToInt(Actor.GreenTime()*1000));
+    }
     Json->WriteValue(TEXT("timingMs"),FMath::RoundToInt(Actor.Error*1000));
     Json->WriteValue(TEXT("assistCm"),FMath::RoundToInt(Actor.AssistDistance));
     Json->WriteValue(TEXT("carryCm"),FMath::RoundToInt(Actor.CarryDistance));

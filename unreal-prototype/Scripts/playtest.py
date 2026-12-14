@@ -40,7 +40,8 @@ for e in events:
     elif kind == "end":
         print(f"{prefix}  {e['result']}  {e['score']}")
     elif kind == "shot":
-        print(f"{prefix}  {e['wing']} {e['stroke']} {e['horizontalKmh']:.0f} km/h"
+        phase = f"  {e['contactPhase']} ({e['fromApexMs']:+} ms from apex)" if e.get('contactPhase') else ""
+        print(f"{prefix}  {e['wing']} {e['stroke']} {e['horizontalKmh']:.0f} km/h{phase}"
               f"  height {e['contact'][2]:.0f} cm  {e['timingMs']:+} ms"
               f"  {e['intent']}  {e['feedback']}")
     elif args.point is not None and kind != "sample":

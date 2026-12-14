@@ -190,7 +190,7 @@ void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Driv
     if (Clip)
     {
         const auto Plan=SwingIntent::Plan(Type,Charge,0.,Prediction.Balance,G.Contact-Landing,G.Side);
-        Speed=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,1.16);
+        Speed=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,Clip->Wing<0 ? 1.065 : 1.16);
     }
 }
 
@@ -235,7 +235,7 @@ void OpticalMotion::SampleTime(const StrokeLibrary& Library,DriveMotion& Drive,c
     if (T<0)
     {
         const auto Plan=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,Target-Landing,Drive.Wing);
-        const double Rate=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,1.16);
+        const double Rate=FMath::Clamp(Plan.Forward/FMath::Max(900.,Clip->Velocity.X),.72,Clip->Wing<0 ? 1.065 : 1.16);
         Speed+=FMath::Clamp(Rate-Speed,-Step*1.8,Step*1.8);
     }
     const double Pre=Clip->Strike/Clip->Hz*60;
@@ -307,7 +307,7 @@ void OpticalMotion::Apply(const DriveMotion& D,const Practice& G,Pose& P) const
         const auto Delivery=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,
             Target-Landing+V(BallRadius,0,0),Side);
         const V Recorded=Clip->Velocity*Speed;
-        const double Limit=Back ? 1940.-260.*Ramp(110,143,Target.Z) : 2060.;
+        const double Limit=Back ? 1840.-300.*Ramp(110,143,Target.Z) : 2060.;
         const double Through=FMath::Min(Limit,FMath::Clamp(Delivery.Forward,Recorded.X*.68,Recorded.X*1.37));
         const double Lateral=Recorded.Y*.7+G.Aim.Y*Through*.12;
         const V Tangent(Through,Lateral,Through*Delivery.Lift);

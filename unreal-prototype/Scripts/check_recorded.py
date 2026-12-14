@@ -13,6 +13,7 @@ def audit(log):
     hits = samples(log, "Impact", (0, 1), 12)
     grips = samples(log, "RecordedGrip", (0, 1), 6)
     if "Drives complete:" in log:
+        require("Lob return contacts: passed" in log, "Missed contact on a rising, peak or dropping lob")
         require("Descending slices: passed" in log, "A slice missed contact or drove upwards")
         require("Active recovery: passed" in log, "Ready stance lost continuity, weight transfer or toe contact")
         require("Last-tick backhand: passed" in log, "Late release changed the backhand path")

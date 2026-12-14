@@ -24,6 +24,12 @@ For classic body and racket overlaps, run Blender on the exported motion after `
 /Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Rally/motion.bin Saved/Drills/motion.bin
 ```
 
+### Contact timing
+
+Try the same incoming lob from three depths. Step forward, settle near the peak, then retreat early on the next one. Aim across court after loading and check that steering the shot leaves the contact in place. Release in green on all three.
+
+`check` compares both wings on identical feeds and replays an early retreat into a flat return. `recorded drills` checks that drives and slices still meet the ball at each height. In the logs `fromApexMs` measures when contact happens relative to the top of the bounce, while `timingMs` measures the release relative to the chosen contact. Either can be positive or negative independently. `greenMs` is the allowed release error on either side of the cue.
+
 ### Read a playtest
 
 Every rally writes a log to `unreal-prototype/Saved/Playtests/`. `rally-` files are yours and `auto-` files come from scripts. Press D-pad down or M during play to mark a moment. A mark can refer to the previous point.

@@ -218,7 +218,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
         {
             const double Outward=Wing*Travel.Y;
             const double Lead=Outward*.16+.7*Wing*(Pelvis.Y-G.Player.Y);
-            const double Late=Ramp(-10,-3,T)*Ramp(140,310,Outward);
+            const double Late=Ramp(-16,-8,T)*Ramp(140,310,Outward);
             Goal.Y+=Wing*FMath::Max(0.,Lead-Wing*(Goal.Y-G.Player.Y))*Late;
         }
         return Placement{Goal,Wing*(Back ? 38+11*D.Stretch : -12)};
@@ -329,6 +329,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
             const bool RunThrough=T>=11 && T<28 && i==Outside && Wing*Travel.Y>155;
             if (!Passing && (Reach<(RunThrough ? 22 : 46) || (Reach<51 && SwingLeg.Progress<.5))) continue;
             if (Arriving && T>=0 && T<11 && Shoes[1-i].Progress<1 && Reach<64) continue;
+            if (G.State==Phase::Result && Backpedal<.5 && SwingLeg.Progress<1 && Reach<54) continue;
             const bool Urgent=(!Arriving || T < -9) && Reach>47 && Rear>29;
             if (Shoes[1-i].Progress<(Urgent ? .12 : (!Arriving || T < -8) && Reach>49 ? .16-.06*Backpedal : .45)) continue;
             if (Brace && i==Outside && Braced && !Released)
@@ -367,6 +368,13 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                 const auto Aim=Walk(i,(1-U)*S.Duration);
                 S.Goal+=(Aim.Position-S.Goal).GetClampedToMaxSize(Step*(245+Speed)*(1-Ramp(.42,.74,U)));
                 S.GoalYaw+=FMath::Clamp(Aim.Yaw-S.GoalYaw,-1.45,1.45)*(1-Ramp(.43,.8,U));
+            }
+            if (i==Inside && Carry && T>=-16 && T<15 && U<.87)
+            {
+                const V Landing=Pelvis+Velocity*(S.Duration*(1.-U)+.052);
+                const V Gap=S.Goal-Landing;
+                const V Adjust=Gap.GetClampedToMaxSize2D(19.)-Gap;
+                S.Goal+=Adjust.GetClampedToMaxSize(Step*680.);
             }
             const double Lunge=L.Tracking ? 0. : Ramp(145,200,V::Dist2D(S.Start,S.Goal));
             const double Blend=Ramp(0,1,U)+1.4*Lunge*FMath::Square(U*(1-U))*(1-2*U);
@@ -732,8 +740,8 @@ void CourtSteps::GuideKnees(Pose& P) const
     const double Narrow=1-Ramp(28,63,Separation.Size2D());
     const double Cross=FMath::Max(0.,10-(Separation|Forward(P.Hips+90)));
     const double Passing=FMath::Lerp(Narrow,1.,.52*Ramp(12,51,Cross));
-    const double Splay=Passing*FMath::Clamp((Legs[0].KneeYaw-Legs[1].KneeYaw)*.45+Cross*.78+3,0.,39.);
-    const double Sweep=FMath::Clamp(-Separation.X*.78,-17.,17.)*Ramp(15,46,Cross);
+    const double Splay=Passing*FMath::Clamp((Legs[0].KneeYaw-Legs[1].KneeYaw)*.45+Cross*.52+3,0.,39.);
+    const double Sweep=FMath::Clamp(-Separation.X*.78,-17.,17.)*Ramp(0,78,Cross);
     for (int i=0;i<2;++i)
     {
         P.Knees[i]=P.Hip+SocketOffset(i,P.Hips)+Forward(Legs[i].KneeYaw+Sweep+(i ? Splay : -Splay))*45;

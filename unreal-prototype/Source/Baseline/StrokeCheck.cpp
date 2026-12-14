@@ -265,6 +265,50 @@ bool CheckPlacement()
     return true;
 }
 
+bool CheckWindows()
+{
+    bool Valid=true;
+    for (int Wing : {-1,1})
+    for (bool Lob : {false,true})
+    {
+        Practice Feed;
+        Feed.Assist=true;
+        Feed.Settings.Values[int(Setting::Movement)]=2;
+        Feed.RunCap=Athletics::For(Feed.Settings).Top;
+        const double Lane=Wing>0 ? 99. : -81.;
+        Feed.Receive({.Depth=Lob ? 925. : 770.,.Width=Lane,.Height=105,
+            .Pace=Lob ? 1710. : 2050.,.Spin=Lob ? 138. : 55.,.From=Lane});
+        if (!Feed.Path.IsValidIndex(Feed.ApexFrame+55) || Feed.FirstBounce+55>=Feed.ApexFrame) return false;
+        int Last=0;
+        double Margin=0, RisePace=0;
+        for (int PhaseOffset : {-55,0,55})
+        {
+            Practice G=Feed;
+            G.Player.X=Feed.Path[Feed.ApexFrame+PhaseOffset].X-50;
+            if (G.Player.X < -BackLimit || G.Player.X > -655) return false;
+            G.HitFrame=0;
+            G.Plan();
+            const int Plan=G.HitFrame;
+            if (!G.Press(Stroke::Flat) || !Feed.Path.IsValidIndex(Plan)) return false;
+            for (int i=0;i<Plan;++i)
+            {
+                if (G.Holding && G.ReleaseIn<=0) G.Release();
+                G.Tick({0,-Wing,0});
+            }
+            UE_LOG(LogTemp,Display,TEXT("Window %s %d %s: %.0f ms from apex, height %.0f cm, depth %.0f cm, green %.0f ms, pace %.1f km/h"),
+                Lob ? TEXT("lob") : TEXT("drive"),Wing,G.WindowName(),1000*G.FromApex(),G.Contact.Z,-G.Contact.X,1000*G.GreenTime(),G.Pace);
+            Valid&=G.State==Phase::Outgoing && G.Side==Wing && G.Frame==Plan && G.InGreen() &&
+                G.Contact.Equals(Feed.Path[Plan],.01) && FMath::Abs(G.FromApex()-PhaseOffset*Step)<.10 && Plan>Last+22;
+            Valid&=G.GreenTime()>Margin && (PhaseOffset!=0 || G.GreenTime()==Green);
+            if (PhaseOffset<0) RisePace=G.Pace;
+            if (Lob && PhaseOffset>0) Valid&=G.Pace<RisePace;
+            Margin=G.GreenTime();
+            Last=Plan;
+        }
+    }
+    return Valid;
+}
+
 bool CheckMixedReturns()
 {
     Rally Match;
@@ -313,7 +357,7 @@ bool CheckMixedReturns()
         const auto& Top=Full[int(Stroke::Topspin)];
         const auto& Flat=Full[int(Stroke::Flat)];
         const auto& Loop=Full[int(Stroke::Lob)];
-        Valid&=Flat.Spin<Top.Spin && Top.Spin<Loop.Spin && Loop.Apex>Top.Apex;
+        Valid&=Flat.Spin<Top.Spin && Loop.Spin>0 && Loop.Spin<Top.Spin && Loop.Apex>Top.Apex;
     }
     return Valid;
 }
@@ -322,8 +366,8 @@ bool CheckMixedReturns()
 
 bool CheckStrokes()
 {
-    const bool Flight=CheckFlight(), Timing=CheckReleaseTiming(), Returns=CheckMixedReturns();
-    UE_LOG(LogTemp,Display,TEXT("Stroke checks: flight %d release timing %d returns %d"),Flight,Timing,Returns);
-    return Flight && Timing && Returns;
+    const bool Flight=CheckFlight(), Timing=CheckReleaseTiming(), Returns=CheckMixedReturns(), Windows=CheckWindows();
+    UE_LOG(LogTemp,Display,TEXT("Stroke checks: flight %d release timing %d returns %d windows %d"),Flight,Timing,Returns,Windows);
+    return Flight && Timing && Returns && Windows;
 }
 }
