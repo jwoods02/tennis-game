@@ -16,21 +16,13 @@ Double-click [Watch Capture.command](unreal-prototype/Watch%20Capture.command) t
 | Up / Down | D-pad up / down | Pause and step forward / back by 1/60 s |
 | H | Menu | Hide or show the controls |
 
-## Play the recorded rally on Mac
-
-Double-click [Play Recorded.command](unreal-prototype/Play%20Recorded.command). The athlete only ever plays [court recordings](docs/court-capture.md), untouched, and moves on their own. Each ball is fed to where the next recorded stroke will be. You time the swing and aim it.
-
-| Xbox | Keyboard | Action |
-| --- | --- | --- |
-| Hold A, then release | Space | Load, then swing. Release in the green. |
-| Left stick while holding | WASD | Aim. Forward aims deep. |
-| B | B | Cycle topspin, flat, slice and high loop |
-
-This [early experiment](docs/animation-plan.md#recorded-rally) has no opponent, the balls alternate sides, and the racket is a stand-in that follows the forearm. The [stitched replay](docs/animation-plan.md#stitched-replay) uses a tracked racket swing.
-
 ## Rally against the CPU on Mac
 
-Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and press **X**. It needs Unreal Engine 5.9, Xcode and the Metal toolchain, and runs the game at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
+Double-click **[Play Recorded.command](unreal-prototype/Play%20Recorded.command)** and press **X**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.
+
+This version starts with Human movement. It chooses [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The CPU uses the existing animation. For the original player animation and Sharp movement, launch [Play Rally.command](unreal-prototype/Play%20Rally.command). Both use the same controls and scoring.
+
+Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game runs at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
 
 | Xbox | Keyboard | Action |
 | --- | --- | --- |
@@ -42,13 +34,13 @@ Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and pre
 | D-pad down | M | Mark this moment in the playtest log |
 | Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air, shot and movement |
 
-Set **Movement** to Human to try [human starting and stopping](docs/physics.md#movement) with a slower ball. Sharp is the rally as it has played until now.
+Change **Movement** in the pause menu to compare [starting, stopping and ball pace](docs/physics.md#movement) with the same animation.
 
 Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For an easier opponent, pause and change **CPU level** to Club.
 
 The bar shows when to **release**. Green is centred 155 ms before planned contact, with 78 ms on either side. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
 
-Hold A while running to keep your momentum. With time in hand, your player eases off and sets their feet at least a quarter of a second before contact. The game can adjust your position by up to 56 cm in the last 380 ms. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. There's no automatic return to the middle.
+Hold A while running to keep your momentum. Human lets you keep moving through contact. Sharp tries to set your feet a quarter of a second earlier. The game can adjust your position by up to 56 cm in the last 380 ms. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. There's no automatic return to the middle.
 
 ## Test a change
 
@@ -61,7 +53,9 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command drills` | Replays 20 scripted feeds and checks every pose. |
 | `./launch.command rallycheck` | Replays a 33-second automatic rally and checks every pose. |
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
-| `./launch.command recorded film` | Films 40 seconds of the recorded rally with a scripted player as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
+| `./launch.command recorded check` | Runs a 33-second CPU rally with live recorded movement and checks the near player’s hits. |
+| `./launch.command recorded drills` | Tests the same contacts using the 20 scripted feeds, including rushed swings and misses. |
+| `./launch.command recorded film` | Films the same rally as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
 | `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |

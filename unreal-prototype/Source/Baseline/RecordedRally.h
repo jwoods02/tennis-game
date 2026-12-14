@@ -1,71 +1,57 @@
 #pragma once
 
-#include "CoreMinimal.h"
-#include "Practice.h"
+#include "Athlete.h"
+#include "Skin.h"
 
 class UProceduralMeshComponent;
 
 namespace Tennis
 {
-// A rally where the athlete only ever plays court recordings. The game feeds each ball to where
-// the next recorded stroke will be. The player times the swing and aims it.
 class RecordedRally
 {
 public:
     bool Load();
-    Event Advance(Practice& Game, bool Held, FVector Stick);
+    void Advance(const Practice& Game);
     void Draw(UProceduralMeshComponent& Athlete) const;
-    FVector Root() const;
-    FVector Strings() const;
-    FString Title() const;
-    TOptional<Ball> Tail;
+    Pose Grip;
 
 private:
-    struct Edge { int32 Out, Take, In, Stroke; };
-    struct Stroke
+    static constexpr int32 Points = 21, Rate = 200;
+    struct Frame
     {
-        int32 Frame, Side;
-        FVector Contact;
-        TArray<Edge> Next;
+        int16 Markers[Points][3], Shaft[3], Face[3], Pace[2];
+        FVector Joint(int Index) const;
+        FVector Velocity() const { return FVector(Pace[0], Pace[1], 0); }
+        FQuat Racket() const;
     };
-    struct Take
+    struct Swing
     {
-        float ShoePitch;
-        int32 Count;
-        TArray<int16> Joints, Path;
-        TArray<Stroke> Strokes;
-        FVector Where(double Cursor) const;
-        int32 LeadIn() const;
-        void Read(double Cursor, FVector Anchor, FVector* Out) const;
+        int32 Center, Side;
+        FVector Palm;
     };
-    struct Play
+    struct StepClip { int32 Start, End; };
+    struct Passage
     {
-        int32 Take = 0;
-        double Cursor = 0;
-        FVector Anchor{};
-    };
-    struct Feed
-    {
-        Ball Flight;
-        double LaunchAt;
-        int32 HitFrame, Side;
+        double Cursor = 0, Speed = 0, Age = 0, Blend = .18;
+        int32 End = 0, Shot = INDEX_NONE;
+        FQuat Turn = FQuat::Identity, Fit = FQuat::Identity;
+        FVector Shift{};
     };
 
-    void Aim(int32 From, int32 Index);
-    void Plan(const Play& At, int32 Stroke, double Contact, const Conditions& Court);
-    void Serve(Practice& Game);
-    void Pin(Practice& Game) const;
-    void Judge(Practice& Game, Event Bounce);
-    float Sample(FVector* Joints) const;
+    double Distance(const Frame& Sample, const FQuat& Turn) const;
+    Passage Run(FVector Velocity) const;
+    Passage Prepare(const Practice& Game, double PhaseTime) const;
+    void Sample(const Practice& Game);
 
-    TArray<Take> Takes;
-    Play Now, Before;
-    TOptional<Edge> Pending;
-    TOptional<Feed> Next;
-    FRandomStream Random{20261214};
-    double Clock = 0, Fade = 1;
-    int32 Goal = 0, GoalTake = 0, HitFrame = 0, Side = 1;
-    int32 Streak = 0, Best = 0;
-    bool WasHeld = false, Landed = false;
+    TArray<Frame> Frames;
+    TArray<Swing> Swings;
+    TArray<StepClip> Steps;
+    TArray<Passage> Active;
+    Passage Idle;
+    float ShoePitch = 0;
+    double SearchIn = 0;
+    int32 Feed = -1;
+    FVector Joints[Points]{};
+    HumanPose Body;
 };
 }

@@ -12,17 +12,18 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [recorded [film] | capture [film [takes.opt]] | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [recorded [film | check | drills [film]] | capture [film [takes.opt]] | rally | check [accept] | drills [film] | rallycheck [film] | editor] [engine flags]'
   exit 1
 }
 
-# Replay a scripted session, then check every pose it drew.
+# Replay a scripted session and check its animation trace.
 replay() {
   local name=$1 finish=$2
   local -a script=(${=3})
   shift 3
   local folder="$PWD/Saved/$name" log="$PWD/Saved/$name/run.log"
-  local -a view=($headless)
+  local -a view=($headless) exportMotion=(-ExportMotion)
+  if [[ $name == Recorded ]]; then exportMotion=(); fi
   local film=0
   if [[ ${1:-} == film ]]; then
     shift; film=1
@@ -31,7 +32,7 @@ replay() {
     rm -rf "$folder/Frames"
   fi
   mkdir -p "$folder"
-  "$editor" $court $view -ExportMotion "-abslog=$log" $script "$@" > "$folder/console.log" 2>&1
+  "$editor" $court $view $exportMotion "-abslog=$log" $script "$@" > "$folder/console.log" 2>&1
   if grep -m1 -E 'Animation (missed evaluation|mismatch)|LogTemp: Error: (Missing|Cannot|Baseline)' "$log"; then exit 1; fi
   grep "$finish" "$log" || { print -u2 "Incomplete run. See $log"; exit 1; }
   if (( film )); then
@@ -40,7 +41,9 @@ replay() {
     rm -rf "$folder/Frames"
     print "Film: $folder/$name.mp4"
   fi
-  python3 -B Scripts/check_poses.py "$log"
+  if [[ $name == Recorded ]]; then python3 -B Scripts/check_recorded.py "$log"
+  else python3 -B Scripts/check_poses.py "$log"
+  fi
 }
 
 # Film every take in a capture file, one MP4 each. Defaults to the shipped takes.
@@ -71,18 +74,13 @@ case $mode in
     else open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@"
     fi ;;
   recorded)
-    if [[ ${1:-} == film ]]; then
+    if [[ ${1:-} == drills ]]; then
       shift
-      folder="$PWD/Saved/Recorded"
-      rm -rf "$folder/Frames"; mkdir -p "$folder"
-      "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -RecordedRally -AutoPlay -Film -ReviewSeconds=40 \
-        "-abslog=$folder/run.log" "$@" > "$folder/console.log" 2>&1
-      grep 'Recorded playback:' "$folder/run.log" || { print -u2 "Incomplete run. See $folder/run.log"; exit 1; }
-      ffmpeg -v error -y -framerate 60 -start_number 1 -i "$folder/Frames/Frame%d.png" -an \
-        -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "$folder/Recorded.mp4"
-      rm -rf "$folder/Frames"
-      print "Film: $folder/Recorded.mp4"
-    else open -n "${editor%/Contents/*}" --args $court $screen -RecordedRally "-abslog=$PWD/Saved/recorded.log" "$@"
+      replay Recorded 'Drives complete:' '-RecordedRally -HumanMovement -Drills' "$@"
+    elif [[ ${1:-} == (film|check) ]]; then
+      if [[ $1 == check ]]; then shift; fi
+      replay Recorded 'Rally playback:' '-RecordedRally -HumanMovement -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
+    else open -n "${editor%/Contents/*}" --args $court $screen -RecordedRally -HumanMovement -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/recorded.log" "$@"
     fi ;;
   rally) open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/rally.log" "$@" ;;
   editor) open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;

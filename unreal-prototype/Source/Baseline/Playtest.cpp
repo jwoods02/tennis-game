@@ -23,6 +23,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("actor"),Far ? TEXT("cpu") : TEXT("human"));
     Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : TEXT("rally"));
     Json->WriteValue(TEXT("automated"),bDemo);
+    if (Recorded) Json->WriteValue(TEXT("recorded"),true);
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);

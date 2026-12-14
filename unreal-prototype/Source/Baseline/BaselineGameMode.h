@@ -62,7 +62,6 @@ private:
     bool bCourtLevel=false;
     bool PreparePlayers();
     void StartRally(const TCHAR* Flags);
-    void PlayRecorded(APlayerController& PC,double DeltaSeconds);
     void AdvanceSimulation(FVector Stick);
     void FollowPlayer(double Elapsed);
     void ReviewRally(int Steps,double DeltaSeconds);

@@ -30,6 +30,14 @@ For takes with a racket, the viewer anchors the handle first, fits the arms to i
 
 The racket follows the [optical groundstrokes](optical-capture.md). The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. Run `python3 -B Scripts/racket_test.py -v` to check swing alignment, recovery, overlapping cuts and all three layouts.
 
+## Live rally
+
+[Rally.opt](../unreal-prototype/Content/Player/Rally.opt) uses the first available drill from each of the 15 players credited above. We mirrored P03 and P06, scaled the athletes to a common leg length, centred the joints on the horizontal hip path and kept the first eight detected groundstrokes at most. The [converter](../unreal-prototype/Scripts/rally_pack.py) transfers the optical racket motion and prepares a ready position between swings. The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
+
+RLY2 stores 200 Hz samples of 21 joints in millimetres, the two racket directions in CTN3 units and horizontal velocity in cm/s. Each take includes the sample and wing of each shaft crossing. The [live player](animation-plan.md#recorded-rally) searches these samples as the match unfolds. The game ships the pack. Only rebuilding it requires the source files.
+
+Run `python3 -B Scripts/rally_pack.py --check` with NumPy and the same cached trials as CourtSteps. Omit `--check` to rebuild it.
+
 ## Reproduce the pack
 
 From `unreal-prototype`, use Python 3 with NumPy and curl. Blender 5.3's bundled Python works on this Mac. With cached sources omit `--download`. Without `--check` the converter writes the pack to `--output`, which defaults to the game file.

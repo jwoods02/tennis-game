@@ -4,6 +4,14 @@
 
 Can [recorded human movement](court-capture.md) follow a rally that James controls, and does that rally feel good to play? James reviews each film and playtests the game. Check the hits before sharing a single local film with one question. Keep films and notes in `~/git/docs/game/review/`.
 
+## Recorded rally
+
+Open [Play Recorded.command](../unreal-prototype/Play%20Recorded.command) and press **X**. The blue player uses recorded motion. The far player uses the usual CPU animation. Both this launcher and Play Rally start on Competitive with the same seed. Play Recorded starts on Human. You can change either setting in the pause menu.
+
+[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the live simulation after each step. It matches running speed, direction and pose to steps between swings. When you load, it projects where the run will finish and chooses a whole forehand or backhand for the expected reach and height. The racket waits for release. On a timed shot, the swing reaches the ball on the simulation's contact frame. The animation never writes to the match.
+
+**Next playtest** — How does it feel to change direction after a shot? Watch for sliding when you brake and mark any awkward moment with **M** or D-pad down. The [drill recordings](court-capture.md#live-rally) alternate sides. They have little backward movement, no split step and no turn back to the same side without swinging. All four shot types use the same library of forehands and backhands.
+
 ## Stitched replay
 
 James would playtest at the quality of `step-2/replay.mp4`. He spotted a couple of jittery cuts. The [search](../unreal-prototype/Scripts/stitch.py) made about six cuts per ball and shifted the body a median 68 cm. Those figures alone would have ruled out a replay that looked convincing to him.
@@ -21,16 +29,6 @@ python3 -B Scripts/stitch.py "$review/step-2/rally.log" "$review/racket"
 ```
 
 The [viewer](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) saves `Saved/Capture/Take01.mp4`. For a closer look at contact use `-CaptureView=1` for forehands and `-CaptureView=4` for backhands.
-
-## Next playtest
-
-1. Move the search into the game. Let the stick and the live ball drive the rally and choose recorded movement as it unfolds. Keep Sharp unchanged.
-2. Play a point against the CPU. Address what stands out most, whether that's the grip, the missing split step or the opponent's movement.
-3. James can start a ten-minute phone recording with a real player and racket when the missing movements are clear. The metronome drill alternates sides and has little backward movement. It lacks a split step and a turn back to the same side without a swing.
-
-### Recorded rally
-
-[Play Recorded.command](../unreal-prototype/Play%20Recorded.command) feeds balls to a predetermined run. James found the straight forearm racket and the contact distracting. Retire this experiment once the live version is playable.
 
 ## Step 1. Human movement mode
 
