@@ -2,6 +2,10 @@
 
 A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
 
+## Repeat a forehand in the physics lab
+
+Double-click **[Play Lab.command](physics-lab/Play%20Lab.command)** on Mac or see the [standalone lab](physics-lab/) for setup. Press **Enter** to feed, hold **Space** to prepare and release in green. Move with **WASD**. Choose **Set timing** to repeat an exact swing and **Pin** a result to compare its flight with your next shot. The lab runs separately from both rally prototypes.
+
 ## Rally against the CPU on Mac
 
 Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.

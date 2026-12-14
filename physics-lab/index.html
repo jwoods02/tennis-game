@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101416" />
+    <title>Baseline · Physics Lab</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d2fb60'/%3E%3Cpath d='M0 10 Q22 10 22 32 M10 0 Q10 22 32 22' fill='none' stroke='%23101416' stroke-width='2'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="29" aria-hidden="true">
+          <circle cx="16" cy="16" r="15" fill="currentColor" />
+          <path
+            d="M0 11 Q21 11 21 32 M11 0 Q11 21 32 21"
+            fill="none"
+            stroke="#101416"
+            stroke-width="2.4"
+          />
+        </svg>
+        <em>BASELINE</em>
+        <h1>Physics Lab</h1>
+      </div>
+      <nav aria-label="Control mode" id="modes" class="seg">
+        <button data-mode="play" aria-pressed="true">Live play</button
+        ><button data-mode="set" aria-pressed="false">Set timing</button>
+      </nav>
+      <button id="help" class="outline">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8" />
+        </svg>
+        Controls
+      </button>
+    </header>
+    <main>
+      <section class="workspace">
+        <div class="playfield">
+          <div id="court">
+            <div class="overlay">
+              <div id="status"><i></i><span id="phase">Ready</span></div>
+              <div class="tools">
+                <button id="guides" aria-pressed="true">Guides</button>
+                <button id="camera" title="Change camera (C)">Behind</button>
+                <button id="rate" title="Change playback speed (V)">1×</button>
+                <button id="sound" aria-label="Sound" title="Toggle sound" aria-pressed="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="verdict" role="status" hidden>
+              <b id="result"></b><span id="feedback"></span>
+              <div id="detail"></div>
+            </div>
+          </div>
+          <div class="telemetry">
+            <div class="meter">
+              <div>Spacing<strong id="spacing">Centred</strong></div>
+              <div class="track spaced"><span></span><i id="gap"></i></div>
+            </div>
+            <div class="meter">
+              <div>Preparation<strong id="prep">0 ms</strong></div>
+              <div class="track"><span id="charge"></span></div>
+            </div>
+            <div class="meter timing">
+              <div>Release<strong id="release">Hold Space</strong></div>
+              <div class="track release"><span></span><i id="marker"></i></div>
+            </div>
+          </div>
+          <div class="hints" id="hints"></div>
+        </div>
+        <aside>
+          <div class="settings">
+            <div class="section-title">
+              <h2>Ball machine</h2>
+              <button id="reset" class="link">Reset</button>
+            </div>
+            <label class="select"><select id="preset" aria-label="Feed preset"></select></label>
+            <div id="sliders"></div>
+          </div>
+          <div class="settings">
+            <div class="section-title">
+              <h2>Return</h2>
+              <span>Forehand</span>
+            </div>
+            <div class="seg" id="strokes" role="group" aria-label="Stroke">
+              <button aria-pressed="true">Drive</button><button aria-pressed="false">Topspin</button
+              ><button aria-pressed="false">Slice</button>
+            </div>
+            <div id="aimControl"></div>
+            <div id="program" hidden></div>
+          </div>
+          <div class="stance settings">
+            <div class="section-title">
+              <h2>Starting position</h2>
+              <button class="link" id="align">Line up</button>
+            </div>
+            <div id="steps">
+              <div>
+                <button data-x="-1" aria-label="Move 10 cm left">←</button><span id="xPos"></span
+                ><button data-x="1" aria-label="Move 10 cm right">→</button>
+              </div>
+              <div>
+                <button data-z="-1" aria-label="Move 10 cm forward">↑</button><span id="zPos"></span
+                ><button data-z="1" aria-label="Move 10 cm back">↓</button>
+              </div>
+            </div>
+          </div>
+          <div class="action">
+            <label class="toggle"
+              ><input type="checkbox" id="repeat" /><span></span>Auto-repeat</label
+            >
+            <button id="feed">Feed ball <kbd>↵</kbd></button>
+          </div>
+        </aside>
+      </section>
+      <section class="history">
+        <div class="section-title">
+          <h2>Shot history <small id="count">0</small></h2>
+          <div class="actions">
+            <button class="link" id="ghost" aria-pressed="true">Show previous</button
+            ><button class="link" id="clear">Clear</button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Outcome</th>
+                <th>Stroke</th>
+                <th>Spacing</th>
+                <th>Height</th>
+                <th>Prep</th>
+                <th>Release</th>
+                <th>Pace</th>
+                <th>Spin</th>
+                <th>Net</th>
+                <th>Depth</th>
+                <th>Width</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="empty">Feed a ball to record your first shot.</p>
+      </section>
+    </main>
+    <dialog>
+      <div class="section-title">
+        <h2>Controls</h2>
+        <button id="close" class="outline">Close</button>
+      </div>
+      <p>
+        Set up for a right-handed forehand. Move until the ball would pass beside your right hip.
+        The dashed ring marks a balanced stance. You can also click the court to set your feet
+        before a feed.
+      </p>
+      <dl>
+        <dt>Enter / R · Y</dt>
+        <dd>Feed the same ball again</dd>
+        <dt>WASD / arrows · stick</dt>
+        <dd>Move until you start preparing</dd>
+        <dt>Space · A</dt>
+        <dd>Hold to prepare. Release as the marker passes through green.</dd>
+        <dt>1 / 2 / 3 · bumpers</dt>
+        <dd>Drive, topspin or slice</dd>
+        <dt>G / C / V</dt>
+        <dd>Guides, camera or speed</dd>
+        <dt>Esc · B</dt>
+        <dd>Stop and return to setup</dd>
+      </dl>
+      <p>
+        <b>Set timing</b> runs the swing for you. Vary the preparation time, release offset or
+        starting position separately. Minus means early or crowded. Plus means late or stretched.
+        Starting position is measured right of centre and behind the baseline. Each click moves 10
+        cm.
+      </p>
+      <p>
+        The feed repeats from the same starting position. Change the ball machine to begin another
+        series. The gold path shows the previous return. Pin any shot to keep it for comparison.
+      </p>
+      <p>
+        Height is measured at contact. Net is clearance over the tape. Depth is measured from the
+        net. Width is signed from centre, positive to your right. Negative spin means backspin.
+      </p>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
