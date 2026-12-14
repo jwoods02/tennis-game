@@ -4,7 +4,7 @@ from functools import cache
 import numpy as np
 
 from continuous_capture import rate
-from court_capture import norm, root, smooth
+from court_capture import intervals, norm, root, smooth
 from optical_capture import CENTER, CLIP, HEADER, RATE, strike_frame
 
 GRIP = 8.5
@@ -80,6 +80,45 @@ def track(pose, strokes):
     cursor = np.interp(np.arange(len(pose)), times, np.arange(len(times)))
     frame = forearm_frame(smooth(pose[:, 6], 3), smooth(pose[:, 8], 3))
     return orthogonal(sample(np.array(holds), cursor) @ frame)
+
+
+def recover(pose, axes, hits):
+    """Settle the racket in front of the chest between the finish and the next preparation."""
+    frames = np.arange(len(pose))
+    ready = np.ones(len(pose))
+    settle = np.ones(len(pose))
+    for hit in hits:
+        t = (frames-hit)/rate
+        distance = np.where(t < 0, (-t-.30)/.40, (t-.24)/.34)
+        ready = np.minimum(ready, np.clip(distance, 0, 1))
+        settle = np.minimum(settle, np.clip((np.abs(t)-.08)/.08, 0, 1))
+    weight = (.5-.5*np.cos(np.pi*ready))[:, None, None]
+    pose += weight*(smooth(smooth(pose, 5), 5)-pose)
+
+    right = unit(smooth(pose[:, 4]-pose[:, 3], 12)*[1, 1, 0])
+    front = np.cross(right, UP)
+    chest = pose[:, 3:5].mean(axis=1)
+    # Some recovery steps come from the sprint after the drill, with the arms pumping freely.
+    for arm, side in enumerate((-1, 1)):
+        elbow = chest+front*(8-3*side)+right*22*side-UP*28
+        wrist = chest+front*(29-3*side)+right*(2+8*side)-UP*(24+5*side)
+        palm = wrist+front*7-right*side*5+UP*2
+        joints = [5+arm, 7+arm, 19+arm]
+        pose[:, joints] += .8*weight*(np.stack((elbow, wrist, palm), axis=1)-pose[:, joints])
+
+    ahead = unit(front+[1., 0, 0])
+    across = np.cross(UP, ahead)
+    shaft = unit(ahead*.6-across*.3+UP*.8)
+    hold = orthogonal(np.stack((shaft, across), axis=1))
+    # Both signs describe the same string bed. Turn the shorter way into each hold.
+    for a, b in intervals((ready > 0) & (ready < 1)):
+        middle = (a+b)//2
+        if axes[middle, 1] @ hold[middle, 1] < 0:
+            hold[a:b, 1] *= -1
+    swing = orthogonal(axes+weight*(hold-axes))
+    flips = np.sum(swing[1:, 1]*swing[:-1, 1], axis=1) < 0
+    swing[1:, 1] *= np.cumprod(np.where(flips, -1, 1))[:, None]
+    axes[:] = orthogonal(swing+settle[:, None, None]*(smooth(smooth(swing, 7), 7)-swing))
 
 
 def crossing(axes, strings, peak, side):

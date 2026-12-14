@@ -5,8 +5,8 @@ for the sequence of recorded passages that best follows that path and swings at 
 then writes it as a take for `launch.command capture film`. With --reel it also writes a blind reel
 of stitched and untouched clips and its key.
 
-The recorded poses are never re-solved. Cuts are cross-faded, and the body is shifted while it is
-moving so that it reaches each logged hit. The racket follows the optical strokes. Needs NumPy
+Cuts are cross-faded, and the body is shifted while moving to reach each logged hit. The racket
+follows the optical strokes and the arms return to a ready position between swings. Needs NumPy
 and the source trials cached by court_capture.py.
 """
 import argparse
@@ -357,17 +357,18 @@ def assemble(library, rally, path):
         pace[mine] = t.velocity[frame[mine]]
     cuts = [s*STEP for s in range(1, len(path)) if library.before[path[s]] != path[s-1]]
     gaps = []
-    for cut in cuts:
+    # When cuts overlap, fade the outgoing take into the entire remaining blend.
+    for cut in reversed(cuts):
         old = library.trials[which[cut-1]]
         new = library.trials[which[cut]]
         gaps.append(float(norm(old.feature[frame[cut-1]+1]-new.feature[frame[cut]])/library.alike))
-        for i in range(min(BLEND, total-cut)):
+        length = min(BLEND, total-cut, old.last-frame[cut-1]-1)
+        for i in range(length):
             source = frame[cut-1]+1+i
-            if source >= old.last:
-                break
-            keep = 1-ease((i+1)/(BLEND+1))
+            keep = 1-ease((i+1)/(length+1))
             pose[cut+i] += keep*(old.pose[source]-pose[cut+i])
             pace[cut+i] += keep*(old.velocity[source]-pace[cut+i])
+    gaps.reverse()
     hits = sorted(rally.hit)
     marks = [s*STEP for s in hits]
     grip = None
@@ -378,6 +379,7 @@ def assemble(library, rally, path):
         cuts = np.rint(np.interp(cuts, cursor, np.arange(total))).astype(int).tolist()
         times = np.array([rally.contact_frame[s] for s in hits])
         marks = np.rint(times).astype(int).tolist()
+        racket.recover(pose, grip, times)
         strings = racket.string_centres(pose, grip, times)
     place = rally.place[0]+np.cumsum(pace, axis=0)/rate
 
