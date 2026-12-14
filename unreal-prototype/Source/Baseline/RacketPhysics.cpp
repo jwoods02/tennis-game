@@ -4,13 +4,37 @@ namespace Tennis
 {
 namespace
 {
-constexpr double RacketMass=.165;
+// kg, cm and kg cm² about the racket's centre of mass.
+constexpr double RacketMass=.30, BalanceToStrings=18., SwingInertia=120., TwistInertia=15.;
 constexpr double Restitution=.83, TangentialRestitution=.44, Grip=.56;
 
-double NormalResponse(double Ratio) { return (1.+Restitution)/(1.+Ratio); }
+double NormalResponse(double Along,double Across)
+{
+    const double InverseMass=1./RacketMass+Along*Along/SwingInertia+Across*Across/TwistInertia;
+    return (1.+Restitution)/(1.+BallMass*InverseMass);
+}
+
 double TangentResponse(double Ratio) { return (1.+TangentialRestitution)/(1.+Ratio+1./BallInertia); }
 
-RacketImpact PrepareSwing(const Ball& Incoming,const Ball& Intended)
+// Only the component perpendicular to the lever arm turns the frame in the string plane.
+FVector TangentImpulse(FVector Slip,FVector Lever,bool Inverse=false)
+{
+    const double Radial=TangentResponse(BallMass/RacketMass);
+    const double Turning=TangentResponse(BallMass*(1./RacketMass+Lever.SizeSquared()/(SwingInertia+TwistInertia)));
+    const FVector Axis=Lever.GetSafeNormal();
+    const FVector Along=Axis*(Slip|Axis);
+    if (Inverse) return Along/Radial+(Slip-Along)/Turning;
+    return Along*Radial+(Slip-Along)*Turning;
+}
+
+FVector Shaft(FVector Normal,int Side,double Height)
+{
+    const FVector Along=(FVector::UpVector^Normal).GetSafeNormal()*Side;
+    const double Tilt=FMath::Clamp((Height-100.)/125.,-.56,.60);
+    return Along*FMath::Sqrt(1.-Tilt*Tilt)+(Normal^Along)*(Side*Tilt);
+}
+
+RacketImpact PrepareSwing(const Ball& Incoming,const Ball& Intended,int Side)
 {
     RacketImpact R;
     R.Intended=Intended;
@@ -23,9 +47,9 @@ RacketImpact PrepareSwing(const Ball& Incoming,const Ball& Intended)
     for (int I=0;I<8;++I) R.Normal=(Delta-(R.Normal^Turn)).GetSafeNormal();
     const FVector Arm=-BallRadius*R.Normal;
     const FVector Surface=Incoming.V+(Incoming.Spin^Arm);
-    constexpr double Ratio=BallMass/RacketMass;
     const FVector Along=R.Normal*(Delta|R.Normal);
-    R.Velocity=Surface+Along/NormalResponse(Ratio)+(Delta-Along)/TangentResponse(Ratio);
+    const FVector Lever=Shaft(R.Normal,Side,Incoming.P.Z)*BalanceToStrings;
+    R.Velocity=Surface+Along/NormalResponse(BalanceToStrings,0.)+TangentImpulse(Delta-Along,Lever,true);
     return R;
 }
 }
@@ -41,10 +65,10 @@ bool RacketImpact::Apply(Ball& Incoming) const
     const FVector Relative=Velocity-Incoming.V-(Incoming.Spin^Arm);
     const double Closing=Relative|Normal;
     if (Closing<=0) return false;
-    const double Ratio=BallMass/RacketMass*(1.+.0072*Local.SizeSquared());
-    const double Rebound=Closing*NormalResponse(Ratio);
+    const FVector Lever=Axis*BalanceToStrings+Local;
+    const double Rebound=Closing*NormalResponse(Lever|Axis,Lever|Across);
     const FVector Slip=Relative-Normal*Closing;
-    const FVector Kick=(Slip*TangentResponse(Ratio)).GetClampedToMaxSize(Grip*Rebound);
+    const FVector Kick=TangentImpulse(Slip,Lever).GetClampedToMaxSize(Grip*Rebound);
     Incoming.V+=Normal*Rebound+Kick;
     Incoming.Spin+=(Arm^Kick)/(BallInertia*BallRadius*BallRadius);
     Incoming.Bounces=0;
@@ -74,10 +98,13 @@ void Practice::PlanRacket()
     const double Technique=Assist ? .01*Help().Technique : .55;
     const double Power=Controlled ? FMath::Min(.43,Charge*.7) : Charge;
     const double Block=BlockWeight();
-    // A compact block needs less room to swing, but crowding still opens the face.
-    const double Tuck=.5*Block*FMath::Min(0.,Gap);
-    const FVector SwingReach=Reach-FVector(0,Side*Tuck,0);
+    // Blocking lets the arm extend or tuck without the space needed for a full swing.
+    const double Adjustment=.25*Block*Gap;
+    const FVector SwingReach=Reach-FVector(0,Side*Adjustment,0);
     Delivery=SwingIntent::Plan(Return,Power,PhaseError,Balance,SwingReach,Side);
+    // Plan from a clean strike. A loss of swing speed at contact cannot retroactively add loft.
+    const FVector SetReach(50.,Side>0 ? 99. : -81.,Reach.Z);
+    const SwingIntent Plan=SwingIntent::Plan(Return,Power,0.,1.,SetReach,Side);
     FVector To=Target();
     if (Controlled)
     {
@@ -89,56 +116,44 @@ void Practice::PlanRacket()
     const double Distance=FVector::Dist2D(B.P,To);
     const double Rise=FMath::SmoothStep(ApexBand,.30,-FromApex());
     const double Drop=FMath::SmoothStep(ApexBand,.30,FromApex());
-    const double ForwardPace=Delivery.Forward*(1.-.075*Drop);
-    const double Flight=(Slice ? .87 : Flat ? .54 : .61)+.12*Height;
-    const double Transfer=FMath::Lerp(.36+.12*Rise-.13*Drop,.57,Block);
-    double Speed=.93*FMath::Clamp(Transfer*Closing+1.36*ForwardPace,Distance/1.28,Distance/Flight);
+    const double ForwardPace=Plan.Forward*(1.-.075*Drop);
+    const double Flight=(Slice ? .87 : Flat ? .60 : .66)+.12*Height;
+    const double Response=NormalResponse(BalanceToStrings,0.);
+    double Speed=.93*FMath::Clamp((Response-1.+.12*Rise-.13*Drop)*Closing+Response*ForwardPace,Distance/1.28,Distance/Flight);
     if (Lob) Speed=FMath::Sqrt(981.*Distance)*(1.035+.205*Power);
-    const double Brush=FMath::Clamp(Delivery.Forward*Delivery.Lift*.29,-240.,340.);
+    const double Brush=FMath::Clamp(Plan.Forward*Plan.Lift*.29,-240.,340.);
     const double Cut=Slice ? Side*(48.+47.*Power) : 0.;
     Ball Intent=Ball::Launch(B.P,To,Speed,Brush,B.Court,Cut);
     for (int Try=0;!Lob && Try<6 && Speed>1650;++Try)
     {
         Ball Probe=Intent;
         for (int I=0;I<150 && Probe.P.X<0;++I) Probe.Fly(1./120);
-        if (Probe.P.Z>(Controlled ? 146. : Flat ? 109. : Slice ? 117. : 132.)) break;
+        if (Probe.P.Z>(Controlled ? 146. : Flat ? 119. : Slice ? 117. : 132.)) break;
         Speed*=.94;
         Intent=Ball::Launch(B.P,To,Speed,Brush,B.Court,Cut);
     }
 
-    Racket=PrepareSwing(B,Intent);
+    Racket=PrepareSwing(B,Intent,Side);
     Racket.Residual=Residual;
     const double Risk=(.58+.65*Power)*(Flat ? 1.15 : Lob ? .78 : Slice ? .92 : .86);
     const double Pull=FMath::Sign(Timing)*Rush*(1.-.60*Block);
     const double Jam=-FMath::Sign(Gap)*Spacing;
     const double Control=1.25-.55*Technique;
     const double Yaw=Side*Risk*Control*(.072*Pull+.038*Jam+.033*Unsteady);
-    const double Crowded=Block*FMath::SmoothStep(10.,55.,-Gap);
-    const double Pitch=Risk*Control*(.028*Pull+.016*Jam+.011*Unsteady-.007*Height)+.07*Crowded;
+    const double Pitch=Risk*Control*(.028*Pull+.016*Jam+.011*Unsteady-.007*Height);
     const FVector Lateral=FVector::UpVector^Forward;
     const FQuat Twist=FQuat(FVector::UpVector,Yaw)*FQuat(Lateral,-Pitch);
     Racket.Normal=Twist.RotateVector(Racket.Normal);
-    const double Strain=.12*Spacing+.09*Unsteady+.04*Height+.045*Rush;
-    const double Loss=(Lob ? .34 : .16)*Strain;
-    Racket.Velocity=Twist.RotateVector(Racket.Velocity)*(1.-Loss)+Velocity*(Lob ? .025 : .13);
-    if (!Flat) Racket.Velocity.Z-=Delivery.Forward*Delivery.Lift*Strain*(1.-Technique);
-    if (!Controlled && (Flat || Return==Stroke::Topspin))
-    {
-        const double ShortSwing=1.-FMath::SmoothStep(.30,.55,Power);
-        const double Mistimed=FMath::SmoothStep(1.,1.6,FMath::Abs(Error)/GreenTime());
-        const double LiftHelp=FMath::SmoothStep(0.,.40,Technique);
-        // Limit the extra lift from targeting without taking away the stroke's own brush.
-        const double ExtraLift=FMath::Max(0.,Racket.Velocity.Z-Delivery.Forward*Delivery.Lift);
-        Racket.Velocity.Z-=ExtraLift*ShortSwing*Mistimed*(1.-LiftHelp)*(1.-Block);
-    }
+    const double Strain=.12*SwingIntent::SpacingError(SwingReach,Side)+.09*Unsteady+.04*Height+.045*Rush;
+    const double Transfer=FMath::Sqrt(FMath::Lerp(Delivery.Forward/Plan.Forward,1.,Block+(1.-Block)*Technique));
+    Racket.Velocity=Twist.RotateVector(Racket.Velocity)*Transfer+Velocity*(Lob ? .025 : .13);
+    Racket.Velocity.Z-=Plan.Forward*Plan.Lift*Strain*(1.-Technique);
     Racket.Velocity=Racket.Velocity.GetClampedToMaxSize(3450.);
-    const FVector Along=(FVector::UpVector^Racket.Normal).GetSafeNormal()*Side;
-    const double Tilt=FMath::Clamp((Reach.Z-100.)/125.,-.56,.60);
-    Racket.Axis=Along*FMath::Sqrt(1.-Tilt*Tilt)+(Racket.Normal^Along)*(Side*Tilt);
+    Racket.Axis=Shaft(Racket.Normal,Side,Reach.Z);
     const FVector Vertical=(Racket.Normal^Racket.Axis)*Side;
     const double Miss=FMath::Sign(Reach.X-50.)*FMath::Max(0.,FMath::Abs(Reach.X-50.)-8.);
     const double TimingOffset=Timing*5.8*(1.-.65*Block);
-    const double LateralOffset=(Gap-Tuck)*.19+Miss*.09;
+    const double LateralOffset=(Gap-Adjustment)*.19+Miss*.09;
     FVector Offset=Racket.Axis*LateralOffset+Vertical*(TimingOffset+Unsteady*2.2+Height*1.8);
     const double Budget=(Assist ? Help().Centre : 5)*(.42+.58*Balance)*(.68+.32*Power);
     Offset-=Offset.GetClampedToMaxSize(Budget);

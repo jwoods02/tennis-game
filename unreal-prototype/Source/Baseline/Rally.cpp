@@ -81,8 +81,8 @@ void Rally::ReadBall(Practice& Receiver)
     const bool Club=Level==0;
     if (&Receiver==&Opponent)
     {
-        ReadFrames=Club ? Random.RandRange(61,79) : Random.RandRange(40,60);
-        LoadAt=Club ? .46 : .54;
+        ReadFrames=Club ? Random.RandRange(50,68) : Random.RandRange(40,60);
+        LoadAt=.54;
     }
     else
     {
@@ -132,11 +132,11 @@ void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
     const double Direction=WrongFoot ? FMath::Sign(Sender.Velocity.Y) : Open;
     const bool Low=Receiver.Contact.Z<65;
     const bool Short=Receiver.Contact.X>-1090;
-    const bool Attack=Pressure<.4 && !Low && Receiver.Contact.Z<146 && (Short || Receiver.Contact.X>-1250);
+    const bool Attack=Pressure<.4 && !Low && Receiver.Contact.Z<146 && (Short || Receiver.Contact.Z>85);
     const bool Club=Level==0 && &Receiver==&Opponent;
     const double Roll=Random.FRand();
-    const double LobChance=Low ? .02 : Pressure>.55 ? .42 : Sender.Player.X>-975 ? .36 : .075;
-    const double SliceChance=Low ? .55 : Pressure>.55 ? .39 : .14;
+    const double LobChance=Low ? .02 : Sender.Player.X>-975 ? .36 : .065+.17*Pressure;
+    const double SliceChance=Low ? .55 : .14+.20*Pressure;
     const Stroke Choice=Roll<LobChance ? Stroke::Lob :
         Roll<LobChance+SliceChance ? Stroke::Slice :
         Attack && Roll>(Short ? .39 : .61) ? Stroke::Flat : Stroke::Topspin;
@@ -149,14 +149,14 @@ void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
         Drive ? TEXT("attack open court") : Angle ? TEXT("short angle") :
         Cut ? TEXT("skid low") : TEXT("push deep");
     const double Coverage=Club ? .78 : .90;
-    const double Width=(Lob ? .63 : Cut && !Angle ? .69 : 1.)*Coverage;
-    const double Depth=Lob ? .59 : Angle ? -.84 : Cut ? Random.FRandRange(-.5f,.58f) :
-        Drive ? Random.FRandRange(-.32f,.56f) : Random.FRandRange(.06f,.82f);
+    const double Width=(Lob ? .63 : Cut && !Angle ? .69 : 1.)*Coverage*(1.-.40*Pressure);
+    const double Depth=Lob ? .45 : Angle ? -.65 : Cut ? Random.FRandRange(-.35f,.45f) :
+        Drive ? Random.FRandRange(-.32f,.56f) : Random.FRandRange(.02f,.52f);
     const double Lane=Body ? FMath::Clamp(-Predicted/356.,-.78,.78) :
         Direction*Width*Random.FRandRange(Drive || Angle ? .78f : .48f,1.f);
     Placement=FVector(Depth,Lane,0);
     Receiver.Return=Choice;
-    ReleaseAt=Random.FRandRange(-1.f,1.f)*(.092+.093*Pressure+(Club ? .035 : 0.));
+    ReleaseAt=Random.FRandRange(-1.f,1.f)*(.085+.085*Pressure+(Club ? .035 : 0.));
 }
 
 void Rally::Award(int Winner)

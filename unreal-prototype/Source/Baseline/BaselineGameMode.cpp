@@ -576,7 +576,7 @@ void ABaselineHUD::DrawHUD()
         Ring(G.Path[G.FirstBounce],18,FLinearColor(1,1,1,.8),true);
     const float X=W*.5f, Y=H-52*S;
     const bool Locked=G.ShowMark();
-    const bool BarVisible=G.ShowBar() && (!Incoming || G.ContactIn()>0);
+    const bool BarVisible=G.ShowBar() && (!Incoming || G.ContactIn()>0 || G.Holding);
     const TCHAR* Wing=G.Side>0 ? TEXT("Forehand") : TEXT("Backhand");
     FString Label;
     FLinearColor Accent=Paper;
@@ -597,17 +597,24 @@ void ABaselineHUD::DrawHUD()
             if (G.Pace>0) Label+=FString::Printf(TEXT("   %.0f km/h"),G.Pace);
         }
     }
+    else if (Incoming && G.Holding && G.ContactIn()<=0)
+    {
+        Accent=Amber;
+        Label=FString::Printf(TEXT("%s  %s   /   Release now"),Wing,StrokeName(G.Return));
+    }
     else if (Incoming && BarVisible)
     {
-        const FVector Reach=G.ProjectReach();
-        const bool Reachable=!G.OutsideStrikeZone(Reach);
-        const bool Set=Reachable && FVector::Dist2D(G.Contact-G.Setup,Reach)<26;
-        const FVector Gap=G.Setup-G.Player;
+        Tennis::Practice Preview=G;
+        if (!G.Holding && !G.Committed) Preview.Press(G.Return,G.PreviousStick);
+        const FVector Reach=Preview.ProjectReach();
+        const bool Reachable=!Preview.OutsideStrikeZone(Reach);
+        const bool Set=Reachable && FVector::Dist2D(Preview.Contact-Preview.Setup,Reach)<26;
+        const FVector Gap=Preview.Setup-G.Player;
         const TCHAR* Move=FMath::Abs(Gap.X)>FMath::Abs(Gap.Y) ?
             (Gap.X>0 ? TEXT("Move forward") : TEXT("Move back")) :
             (Gap.Y>0 ? TEXT("Move right") : TEXT("Move left"));
         Accent=Set ? Mint : Reachable ? Amber : Coral;
-        if (Gap.Size2D()>35) Ring(G.Setup,28,Accent,true);
+        if (Gap.Size2D()>35) Ring(Preview.Setup,28,Accent,true);
         if (G.Holding)
         {
             const TCHAR* Read=Set ? TEXT("Set") : !Reachable ? TEXT("Out of reach") :
@@ -616,7 +623,7 @@ void ABaselineHUD::DrawHUD()
                 Wing,StrokeName(G.Return),Read,100*G.Charge,
                 G.Settings.Help.Automatic ? TEXT("Hold or release in green") : TEXT("Release in green"));
         }
-        else Label=FString::Printf(TEXT("%s    /    %s"),Wing,
+        else Label=FString::Printf(TEXT("%s    /    %s"),Preview.Side>0 ? TEXT("Forehand") : TEXT("Backhand"),
             Set ? TEXT("Hold a shot to aim") : Reachable ? TEXT("In reach   /   Step closer for power") : Move);
     }
     else if (Incoming) Label=TEXT("Ball passing");

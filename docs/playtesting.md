@@ -33,6 +33,10 @@ Try the same incoming lob from three depths. Step forward, settle near the peak,
 
 In Simulation, tap topspin against a fast ball with the stick centred. Repeat the feed with a wide aim, first on time, then a little early. Compare the landing positions. Move closer to the ball on the next attempt to see how crowding changes the flight. Against a slower ball, try the same short swing on time and early. Check the net clearance on both attempts.
 
+To test the late window, load early and wait until the ball reaches you. Release while it is passing, then try again holding until it is behind you. The first can still hit with a late penalty. The second should miss. To test forehand preference, run around a ball near the body and compare 0% and 50%. On a wide backhand, even 100% should respect reach.
+
+The `check` command samples 720 stretched flat and topspin contacts across both wings, varying speed, height, release error, spacing and preparation. It counts landings past the service line within 2.1 m of the centre separately from landings within 3.5 m of the net. Those distances are test measurements only.
+
 Shot records include `incomingKmh` for the speed at contact and `blockWeight` for the amount of compact blocking in the swing, from zero to one. Compare those with preparation, release error and the next bounce.
 
 ### Read a playtest

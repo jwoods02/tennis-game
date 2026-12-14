@@ -1,61 +1,63 @@
+Stretch blocks: 526/720 deep middle, 0 short, pace 59 to 84 km/h
+Contact: late release 1 forward approach 1 wing choice 1
 Assists: presets 1 strings 1 controls 1 footwork 1 held returns in 8/8
-Drive clearance cm: topspin rushed -14 timed 114 prepared 41 assisted 65, flat rushed -32 timed 171
-Running block: 73 km/h depth 768 width 74 cm
-Block topspin: pace 61 to 83 km/h, depth 921 cm, width 94 timed 394 cm, late In crowded Long
-Block flat: pace 66 to 87 km/h, depth 892 cm, width 106 timed 379 cm, late In crowded Long
-Single tap wing -1: in 55 out 77 km/h depth 1008 width -6 cm
-Single tap wing 1: in 55 out 77 km/h depth 1007 width 6 cm
-Mixed lobs: 1620 trials, 31 rushed out, lowest clearance 89 cm, apex 230 to 511 cm
+Drive clearance cm: topspin rushed -3 timed 92 prepared 23 assisted 25, flat rushed -16 timed 147
+Running block: 80 km/h depth 787 width 36 cm
+Block topspin: pace 68 to 84 km/h, depth 867 cm, width 90 timed 393 cm, late In crowded Long 1197 cm
+Block flat: pace 72 to 87 km/h, depth 833 cm, width 103 timed 379 cm, late In crowded Long 1341 cm
+Single tap wing -1: in 55 out 78 km/h depth 947 width -8 cm
+Single tap wing 1: in 55 out 78 km/h depth 947 width 7 cm
+Mixed lobs: 1620 trials, 22 rushed out, lowest clearance 14 cm, apex 231 to 512 cm
 Topspin wing -1 hold 67 ms: depth 513 width 395 cm
-Topspin wing -1 hold 642 ms: depth 921 width 360 cm
-Slice wing -1 bend 21.9 cm, target error 1.2 cm
-Topspin wing 1 hold 67 ms: depth 513 width -395 cm
-Topspin wing 1 hold 642 ms: depth 911 width -363 cm
-Slice wing 1 bend 22.0 cm, target error 1.6 cm
-Mixed balance -1/0 set/unsteady/wide: pace 91.0/76.8/77.4 target cm 0.8/39.6/82.5
-Mixed stroke -1/0 hold 36: charge 0.24 forward 1259 pace 71.4 horizontal 67.1 spin 159.9 apex 284.5 flight 1.25 target cm 96.2/2.7/93.4 power 1 timing 1
-Mixed stroke -1/0 hold 96: charge 0.65 forward 1768 pace 93.2 horizontal 90.3 spin 224.9 apex 241.6 flight 1.05 target cm 147.3/1.2/141.2 power 1 timing 1
-Mixed stroke -1/0 hold 156: charge 1.00 forward 2206 pace 112.1 horizontal 110.2 spin 280.6 apex 200.5 flight 0.86 target cm 193.3/0.9/186.4 power 1 timing 1
-Mixed balance -1/1 set/unsteady/wide: pace 101.7/84.3/84.2 target cm 0.5/64.3/134.1
-Mixed stroke -1/1 hold 36: charge 0.24 forward 1424 pace 77.6 horizontal 74.6 spin 26.8 apex 264.0 flight 1.27 target cm 226.7/3.8/195.4 power 1 timing 1
-Mixed stroke -1/1 hold 96: charge 0.65 forward 2063 pace 104.6 horizontal 103.8 spin 38.9 apex 171.6 flight 0.91 target cm 331.4/1.5/292.1 power 1 timing 1
-Mixed stroke -1/1 hold 156: charge 1.00 forward 2615 pace 129.2 horizontal 128.9 spin 49.3 apex 139.4 flight 0.74 target cm 941.1/0.7/442.4 power 1 timing 1
-Mixed balance -1/2 set/unsteady/wide: pace 71.4/62.2/62.9 target cm 0.7/42.2/69.5
-Mixed stroke -1/2 hold 36: charge 0.24 forward 1029 pace 62.0 horizontal 56.6 spin -132.3 apex 367.9 flight 1.70 target cm 47.3/1.6/52.5 power 1 timing 1
-Mixed stroke -1/2 hold 96: charge 0.65 forward 1338 pace 72.6 horizontal 70.7 spin -171.8 apex 235.1 flight 1.35 target cm 68.3/0.3/69.8 power 1 timing 1
-Mixed stroke -1/2 hold 156: charge 1.00 forward 1602 pace 83.0 horizontal 82.3 spin -205.3 apex 176.4 flight 1.15 target cm 94.4/0.4/96.0 power 1 timing 1
-Mixed balance -1/3 set/unsteady/wide: pace 67.4/66.2/65.0 target cm 0.9/43.7/95.2
-Mixed stroke -1/3 hold 36: charge 0.24 forward 819 pace 64.7 horizontal 56.1 spin 101.7 apex 429.0 flight 1.66 target cm 100.9/3.1/96.9 power 1 timing 1
-Mixed stroke -1/3 hold 96: charge 0.65 forward 1080 pace 67.8 horizontal 60.4 spin 134.5 apex 388.9 flight 1.54 target cm 131.9/1.2/124.2 power 1 timing 1
-Mixed stroke -1/3 hold 156: charge 1.00 forward 1303 pace 70.7 horizontal 64.2 spin 162.2 apex 360.8 flight 1.45 target cm 160.9/1.0/152.3 power 1 timing 1
-Mixed balance 1/0 set/unsteady/wide: pace 91.7/77.5/78.0 target cm 0.6/38.2/89.8
-Mixed stroke 1/0 hold 36: charge 0.24 forward 1271 pace 72.5 horizontal 68.1 spin 162.2 apex 262.5 flight 1.22 target cm 101.3/0.1/89.5 power 1 timing 1
-Mixed stroke 1/0 hold 96: charge 0.65 forward 1772 pace 94.0 horizontal 90.9 spin 226.1 apex 223.3 flight 1.04 target cm 153.5/0.4/142.8 power 1 timing 1
-Mixed stroke 1/0 hold 156: charge 1.00 forward 2209 pace 112.9 horizontal 110.8 spin 282.0 apex 182.7 flight 0.85 target cm 202.5/0.8/190.7 power 1 timing 1
-Mixed balance 1/1 set/unsteady/wide: pace 102.4/84.9/84.8 target cm 0.4/64.8/147.9
-Mixed stroke 1/1 hold 36: charge 0.24 forward 1438 pace 78.8 horizontal 75.7 spin 27.2 apex 242.2 flight 1.25 target cm 239.2/0.8/187.1 power 1 timing 1
-Mixed stroke 1/1 hold 96: charge 0.65 forward 2068 pace 105.4 horizontal 104.4 spin 39.1 apex 153.2 flight 0.90 target cm 352.1/0.3/299.5 power 1 timing 1
-Mixed stroke 1/1 hold 156: charge 1.00 forward 2619 pace 129.9 horizontal 129.5 spin 49.4 apex 120.3 flight 0.73 target cm 941.7/0.2/462.6 power 1 timing 1
-Mixed balance 1/2 set/unsteady/wide: pace 72.0/62.8/63.5 target cm 0.5/42.6/73.6
-Mixed stroke 1/2 hold 36: charge 0.24 forward 1039 pace 62.8 horizontal 57.5 spin -132.8 apex 341.6 flight 1.67 target cm 48.2/0.5/49.1 power 1 timing 1
-Mixed stroke 1/2 hold 96: charge 0.65 forward 1341 pace 73.3 horizontal 71.3 spin -170.9 apex 216.3 flight 1.33 target cm 71.7/0.5/71.0 power 1 timing 1
-Mixed stroke 1/2 hold 156: charge 1.00 forward 1605 pace 82.9 horizontal 82.0 spin -204.1 apex 160.7 flight 1.15 target cm 100.7/1.4/99.7 power 1 timing 1
-Mixed balance 1/3 set/unsteady/wide: pace 67.7/66.4/65.1 target cm 0.6/43.3/103.8
-Mixed stroke 1/3 hold 36: charge 0.24 forward 827 pace 65.0 horizontal 56.0 spin 103.1 apex 413.2 flight 1.66 target cm 105.3/1.0/92.4 power 1 timing 1
-Mixed stroke 1/3 hold 96: charge 0.65 forward 1082 pace 68.0 horizontal 60.3 spin 135.0 apex 372.9 flight 1.53 target cm 136.5/0.4/123.1 power 1 timing 1
-Mixed stroke 1/3 hold 156: charge 1.00 forward 1305 pace 71.0 horizontal 64.1 spin 162.7 apex 344.9 flight 1.44 target cm 166.6/0.5/152.3 power 1 timing 1
-Window drive -1 Rise: -229 ms from apex, height 74 cm, depth 950 cm, green 59 ms, pace 111.3 km/h
-Window drive -1 Apex: 0 ms from apex, height 103 cm, depth 1157 cm, green 70 ms, pace 130.1 km/h
-Window drive -1 Drop: 229 ms from apex, height 74 cm, depth 1356 cm, green 81 ms, pace 119.1 km/h
-Window lob -1 Rise: -229 ms from apex, height 139 cm, depth 1191 cm, green 59 ms, pace 124.9 km/h
-Window lob -1 Apex: 0 ms from apex, height 167 cm, depth 1377 cm, green 70 ms, pace 115.6 km/h
-Window lob -1 Drop: 229 ms from apex, height 139 cm, depth 1557 cm, green 81 ms, pace 113.8 km/h
-Window drive 1 Rise: -229 ms from apex, height 74 cm, depth 950 cm, green 59 ms, pace 111.0 km/h
-Window drive 1 Apex: 0 ms from apex, height 103 cm, depth 1157 cm, green 70 ms, pace 130.1 km/h
-Window drive 1 Drop: 229 ms from apex, height 74 cm, depth 1356 cm, green 81 ms, pace 119.0 km/h
-Window lob 1 Rise: -229 ms from apex, height 139 cm, depth 1191 cm, green 59 ms, pace 124.9 km/h
-Window lob 1 Apex: 0 ms from apex, height 167 cm, depth 1377 cm, green 70 ms, pace 115.6 km/h
-Window lob 1 Drop: 229 ms from apex, height 139 cm, depth 1557 cm, green 81 ms, pace 113.8 km/h
+Topspin wing -1 hold 642 ms: depth 940 width 361 cm
+Slice wing -1 bend 22.2 cm, target error 1.8 cm
+Topspin wing 1 hold 67 ms: depth 512 width -395 cm
+Topspin wing 1 hold 642 ms: depth 929 width -363 cm
+Slice wing 1 bend 22.2 cm, target error 2.2 cm
+Mixed balance -1/0 set/unsteady/wide: pace 92.0/89.8/86.2 target cm 0.9/43.1/133.7
+Mixed stroke -1/0 hold 36: charge 0.24 forward 1399 pace 78.6 horizontal 73.8 spin 179.1 apex 309.8 flight 1.29 target cm 118.0/3.6/100.4 power 1 timing 1
+Mixed stroke -1/0 hold 96: charge 0.65 forward 1783 pace 93.8 horizontal 90.8 spin 227.0 apex 243.7 flight 1.05 target cm 166.4/1.2/137.8 power 1 timing 1
+Mixed stroke -1/0 hold 156: charge 1.00 forward 2112 pace 107.8 horizontal 105.8 spin 268.8 apex 210.5 flight 0.90 target cm 214.9/0.9/181.9 power 1 timing 1
+Mixed balance -1/1 set/unsteady/wide: pace 100.0/96.2/90.8 target cm 0.6/56.2/220.3
+Mixed stroke -1/1 hold 36: charge 0.24 forward 1522 pace 81.8 horizontal 79.4 spin 28.7 apex 244.3 flight 1.20 target cm 291.6/4.5/189.6 power 1 timing 1
+Mixed stroke -1/1 hold 96: charge 0.65 forward 2013 pace 102.3 horizontal 101.3 spin 38.0 apex 178.4 flight 0.95 target cm 398.9/1.1/288.8 power 1 timing 1
+Mixed stroke -1/1 hold 156: charge 1.00 forward 2437 pace 120.7 horizontal 120.3 spin 46.0 apex 149.4 flight 0.80 target cm 958.8/1.0/446.4 power 1 timing 1
+Mixed balance -1/2 set/unsteady/wide: pace 71.3/69.6/67.9 target cm 1.3/49.4/153.5
+Mixed stroke -1/2 hold 36: charge 0.24 forward 1029 pace 62.3 horizontal 57.0 spin -134.0 apex 368.3 flight 1.70 target cm 48.4/3.2/51.8 power 1 timing 1
+Mixed stroke -1/2 hold 96: charge 0.65 forward 1338 pace 72.6 horizontal 70.6 spin -172.1 apex 239.3 flight 1.36 target cm 75.8/0.5/66.7 power 1 timing 1
+Mixed stroke -1/2 hold 156: charge 1.00 forward 1602 pace 83.3 horizontal 82.6 spin -205.4 apex 177.7 flight 1.16 target cm 112.2/0.9/92.7 power 1 timing 1
+Mixed balance -1/3 set/unsteady/wide: pace 67.4/65.1/62.6 target cm 0.9/79.0/172.2
+Mixed stroke -1/3 hold 36: charge 0.24 forward 819 pace 64.6 horizontal 56.0 spin 102.8 apex 429.0 flight 1.66 target cm 111.3/5.4/105.6 power 1 timing 1
+Mixed stroke -1/3 hold 96: charge 0.65 forward 1080 pace 67.8 horizontal 60.4 spin 134.7 apex 388.8 flight 1.54 target cm 144.9/1.3/122.6 power 1 timing 1
+Mixed stroke -1/3 hold 156: charge 1.00 forward 1303 pace 70.7 horizontal 64.2 spin 162.3 apex 360.8 flight 1.45 target cm 177.4/1.0/146.1 power 1 timing 1
+Mixed balance 1/0 set/unsteady/wide: pace 92.7/90.4/86.7 target cm 0.6/43.0/151.7
+Mixed stroke 1/0 hold 36: charge 0.24 forward 1409 pace 79.3 horizontal 74.3 spin 180.2 apex 290.5 flight 1.28 target cm 124.3/0.7/95.5 power 1 timing 1
+Mixed stroke 1/0 hold 96: charge 0.65 forward 1786 pace 94.5 horizontal 91.3 spin 228.0 apex 225.8 flight 1.04 target cm 175.5/0.7/138.1 power 1 timing 1
+Mixed stroke 1/0 hold 156: charge 1.00 forward 2115 pace 108.5 horizontal 106.2 spin 269.9 apex 192.9 flight 0.90 target cm 228.0/0.8/184.8 power 1 timing 1
+Mixed balance 1/1 set/unsteady/wide: pace 100.6/96.8/91.3 target cm 0.6/55.5/254.6
+Mixed stroke 1/1 hold 36: charge 0.24 forward 1533 pace 82.6 horizontal 79.9 spin 29.0 apex 225.8 flight 1.19 target cm 314.5/1.1/178.4 power 1 timing 1
+Mixed stroke 1/1 hold 96: charge 0.65 forward 2017 pace 102.9 horizontal 101.8 spin 38.1 apex 160.3 flight 0.94 target cm 434.0/0.5/288.0 power 1 timing 1
+Mixed stroke 1/1 hold 156: charge 1.00 forward 2439 pace 120.5 horizontal 119.9 spin 46.1 apex 131.8 flight 0.80 target cm 959.4/0.7/453.6 power 1 timing 1
+Mixed balance 1/2 set/unsteady/wide: pace 71.9/70.2/68.4 target cm 0.2/51.2/169.5
+Mixed stroke 1/2 hold 36: charge 0.24 forward 1039 pace 63.0 horizontal 57.5 spin -133.4 apex 347.2 flight 1.69 target cm 49.5/0.7/48.2 power 1 timing 1
+Mixed stroke 1/2 hold 96: charge 0.65 forward 1341 pace 73.2 horizontal 71.1 spin -171.0 apex 220.8 flight 1.35 target cm 80.2/0.4/68.1 power 1 timing 1
+Mixed stroke 1/2 hold 156: charge 1.00 forward 1605 pace 83.6 horizontal 82.7 spin -204.2 apex 160.7 flight 1.15 target cm 122.6/1.9/94.5 power 1 timing 1
+Mixed balance 1/3 set/unsteady/wide: pace 67.7/65.2/62.7 target cm 0.6/82.4/189.3
+Mixed stroke 1/3 hold 36: charge 0.24 forward 827 pace 65.0 horizontal 56.0 spin 103.5 apex 413.2 flight 1.66 target cm 116.4/2.0/96.4 power 1 timing 1
+Mixed stroke 1/3 hold 96: charge 0.65 forward 1082 pace 68.0 horizontal 60.3 spin 135.1 apex 372.8 flight 1.53 target cm 152.0/0.6/120.5 power 1 timing 1
+Mixed stroke 1/3 hold 156: charge 1.00 forward 1305 pace 71.0 horizontal 64.1 spin 162.8 apex 344.9 flight 1.44 target cm 186.1/0.5/144.6 power 1 timing 1
+Window drive -1 Rise: -229 ms from apex, height 74 cm, depth 950 cm, green 59 ms, pace 107.8 km/h
+Window drive -1 Apex: 0 ms from apex, height 103 cm, depth 1157 cm, green 70 ms, pace 120.2 km/h
+Window drive -1 Drop: 229 ms from apex, height 74 cm, depth 1356 cm, green 81 ms, pace 112.0 km/h
+Window lob -1 Rise: -229 ms from apex, height 139 cm, depth 1191 cm, green 59 ms, pace 118.8 km/h
+Window lob -1 Apex: 0 ms from apex, height 167 cm, depth 1377 cm, green 70 ms, pace 112.1 km/h
+Window lob -1 Drop: 229 ms from apex, height 139 cm, depth 1557 cm, green 81 ms, pace 108.3 km/h
+Window drive 1 Rise: -229 ms from apex, height 74 cm, depth 950 cm, green 59 ms, pace 107.5 km/h
+Window drive 1 Apex: 0 ms from apex, height 103 cm, depth 1157 cm, green 70 ms, pace 119.9 km/h
+Window drive 1 Drop: 229 ms from apex, height 74 cm, depth 1356 cm, green 81 ms, pace 112.0 km/h
+Window lob 1 Rise: -229 ms from apex, height 139 cm, depth 1191 cm, green 59 ms, pace 118.8 km/h
+Window lob 1 Apex: 0 ms from apex, height 167 cm, depth 1377 cm, green 70 ms, pace 112.0 km/h
+Window lob 1 Drop: 229 ms from apex, height 139 cm, depth 1557 cm, green 81 ms, pace 108.3 km/h
 Stroke checks: flight 1 release timing 1 returns 1 windows 1
 Retreat on lob: Drop, 267 ms from apex at 125 cm, 369 cm travelled, Crushed
 Rally inputs: early load 1 play through 1
@@ -63,17 +65,17 @@ Load check: carry 178 assist 0 gap 1 cm: hit
 Load check: carry 180 assist 0 gap 17 cm: hit
 Load check: carry 86 assist 50 gap 95 cm: Move left
 Load check: carry 55 assist 6 gap 72 cm: hit
-Crosscourt bounce: depth 696 width 393 cm
-Mixed rally: 26 hits, 3 completed points
-Court pace: wings 27/25, strokes 19/15/12/6, heights 40.4 to 110.7, chases 17 shuffles 25 settled 34/34
+Crosscourt bounce: depth 681 width 393 cm
+Mixed rally: 33 hits, 1 completed points
+Court pace: wings 27/30, strokes 36/8/7/6, heights 45.1 to 128.7, chases 21 shuffles 19 settled 36/36
 Rally checks: load 1 mixed 1 control 1 pace 1
 Rally plant: momentum 21.7 cm, then stick reversal 55.0 cm
 Rally wide -1: Rescued, assist 0.0 cm, gap 0.0 cm
 Rally wide 1: Rescued, assist 0.0 cm, gap 0.0 cm
 Rally rescue: high ball 241.0 cm at baseline, contact 65.4 cm
 Rally exchange: 2 hits
-Rally test: 56/55 hits, longest 46, heights 53.8 to 133.7 cm, 5 points
-Rally mix: topspin 38 flat 30 slice 25 lob 18, mean horizontal pace 81.6
+Rally test: 66/64 hits, longest 69, heights 46.2 to 133.2 cm, 3 points
+Rally mix: topspin 80 flat 13 slice 28 lob 9, mean horizontal pace 90.5
 Movement rally: 193 cm in 0.5 s, 513 cm in 1 s, top speed at 0.48 s, stop in 90 cm and 0.29 s, reversal 0.76 s
 Movement human: 117 cm in 0.5 s, 361 cm in 1 s, top speed at 1.19 s, stop in 192 cm and 0.66 s, reversal 1.84 s
 Movement balanced: 152 cm in 0.5 s, 449 cm in 1 s, top speed at 0.69 s, stop in 122 cm and 0.40 s, reversal 1.10 s
@@ -85,14 +87,14 @@ Movement push-off: 84% of a free start over 300 ms, 640 cm/s after 800 ms
 Movement checks: momentum 1 coverage 1 arrival 1 push-off 1
 Stress ball: 360 launches, landing within 7.5 cm, tick phase within 0.03 cm, largest energy gain 0.0e+00
 Stress spin at 94 km/h: descent 10.7/15.8/20.9/22.7 deg, pace kept 0.80/0.71/0.78/0.96, second apex 42/66/105/111 cm (slice/flat/topspin/heavy)
-Stress topspin: 540 shots, 90.4% in, 0.0% net, 323/324 in when timed, full swing 108 km/h at 2648 rpm, lowest timed clearance 40 cm, highest 462 cm
-Stress flat: 540 shots, 75.2% in, 4.8% net, 147/156 in when timed, full swing 121 km/h at 479 rpm, lowest timed clearance 3 cm, highest 469 cm
-Stress slice: 540 shots, 90.4% in, 0.0% net, 324/324 in when timed, full swing 79 km/h at -1868 rpm, lowest timed clearance 48 cm, highest 430 cm
-Stress lob: 540 shots, 94.8% in, 0.0% net, 324/324 in when timed, full swing 71 km/h at 1500 rpm, lowest timed clearance 175 cm, highest 518 cm
-Stress manual rally on Club: 38/60 points won, 12.3 shots a point, 389 shots, 0 out of reach, 0 mistimed, carry 97 cm, assist 0 cm, stalled 0 ticks
-Stress manual rally on Competitive: 30/60 points won, 18.7 shots a point, 579 shots, 0 out of reach, 0 mistimed, carry 117 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Club, human movement: 45/60 points won, 8.3 shots a point, 271 shots, 2 out of reach, 0 mistimed, carry 116 cm, assist 2 cm, stalled 0 ticks
-Stress manual rally on Competitive, human movement: 27/60 points won, 9.8 shots a point, 311 shots, 18 out of reach, 0 mistimed, carry 124 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Club, balanced movement: 39/60 points won, 9.8 shots a point, 315 shots, 1 out of reach, 0 mistimed, carry 93 cm, assist 1 cm, stalled 0 ticks
-Stress manual rally on Competitive, balanced movement: 27/60 points won, 14.4 shots a point, 454 shots, 5 out of reach, 0 mistimed, carry 132 cm, assist 1 cm, stalled 0 ticks
+Stress topspin: 540 shots, 90.2% in, 0.0% net, 324/324 in when timed, full swing 104 km/h at 2569 rpm, lowest timed clearance 59 cm, highest 503 cm
+Stress flat: 540 shots, 74.1% in, 6.9% net, 151/156 in when timed, full swing 114 km/h at 452 rpm, lowest timed clearance 0 cm, highest 451 cm
+Stress slice: 540 shots, 90.4% in, 0.0% net, 324/324 in when timed, full swing 80 km/h at -1869 rpm, lowest timed clearance 49 cm, highest 426 cm
+Stress lob: 540 shots, 94.6% in, 0.0% net, 324/324 in when timed, full swing 71 km/h at 1504 rpm, lowest timed clearance 177 cm, highest 527 cm
+Stress manual rally on Club: 34/60 points won, 10.9 shots a point, 349 shots, 0 out of reach, 0 mistimed, carry 96 cm, assist 0 cm, stalled 0 ticks
+Stress manual rally on Competitive: 18/60 points won, 13.8 shots a point, 440 shots, 0 out of reach, 0 mistimed, carry 112 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Club, human movement: 38/60 points won, 8.3 shots a point, 272 shots, 4 out of reach, 0 mistimed, carry 106 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Competitive, human movement: 25/60 points won, 9.2 shots a point, 298 shots, 14 out of reach, 0 mistimed, carry 135 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Club, balanced movement: 34/60 points won, 11.8 shots a point, 374 shots, 0 out of reach, 0 mistimed, carry 107 cm, assist 1 cm, stalled 0 ticks
+Stress manual rally on Competitive, balanced movement: 24/60 points won, 13.4 shots a point, 426 shots, 1 out of reach, 0 mistimed, carry 118 cm, assist 1 cm, stalled 0 ticks
 Stress checks: ball 1 shots 1 sharp 1 human 1 balanced 1

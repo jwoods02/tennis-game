@@ -35,13 +35,16 @@ bool CheckStrings()
     Feed.P={BallRadius,0,0};
     Feed.V={-1200,0,0};
     Feed.Bounces=1;
-    Ball Clean=Feed, Edge=Feed, Heavy=Feed, Off=Feed, Away=Feed;
+    Ball Clean=Feed, Edge=Feed, Throat=Feed, Twist=Feed, Heavy=Feed, Off=Feed, Away=Feed;
     Edge.P.Y=11;
+    Throat.P.Y=-11;
+    Twist.P.Z=11;
     Off.P.Z=14;
     Away.V.X=1650;
     Heavy.Spin.Y=-160;
     if (!R.Apply(Clean) || !R.Apply(Edge) || !R.Apply(Heavy) || R.Apply(Off) || R.Apply(Away)) return false;
-    return !Clean.Bounces && Clean.V.X>Edge.V.X && Edge.V.X>0 && Clean.Spin.Y>0 &&
+    if (!R.Apply(Throat) || !R.Apply(Twist)) return false;
+    return !Clean.Bounces && Throat.V.X>Clean.V.X && Clean.V.X>Edge.V.X && Edge.V.X>Twist.V.X && Twist.V.X>0 && Clean.Spin.Y>0 &&
         Clean.V.Z!=Heavy.V.Z && Clean.Spin.Y!=Heavy.Spin.Y && Off.V==Feed.V;
 }
 
@@ -52,6 +55,44 @@ ShotReview PlayDrive(Practice G,double Charge,double Error)
     ShotReview Review;
     if (G.Strike()==Event::Hit) Review.Measure(G);
     return Review;
+}
+
+bool CheckStretchedReturns()
+{
+    int Attempts=0, RallyBalls=0, Short=0;
+    double MinPace=200, MaxPace=0;
+    for (int Wing : {-1,1})
+    for (auto Type : {Stroke::Flat,Stroke::Topspin})
+    for (double Incoming : {1200.,1400.,1650.})
+    for (double Error : {-.10,-.05,0.,.05,.10})
+    for (double Height : {46.,90.,128.})
+    for (double Gap : {26.,44.})
+    for (double Charge : {.10,.25})
+    {
+        Practice G;
+        G.Assist=true;
+        G.Settings.Help=ShotAssists::Profile(2);
+        G.Side=Wing;
+        G.Return=Type;
+        G.Balance=.55;
+        G.Player={-1250,160.*Wing,0};
+        G.Velocity={0,320.*Wing,0};
+        G.Aim={0,-1.*Wing,0};
+        G.B.Bounces=1;
+        G.B.P=G.Player+FVector(50,Wing*((Wing>0 ? 99. : 81.)+Gap),Height);
+        G.B.V={-Incoming,190.*Wing,110};
+        G.B.Spin={-40.*Wing,-275,0};
+        const auto R=PlayDrive(G,Charge,Error);
+        ++Attempts;
+        if (R.Outcome!=TEXT("In")) continue;
+        RallyBalls+=R.Landing.X>640 && FMath::Abs(R.Landing.Y)<210;
+        Short+=R.Landing.X<350;
+        MinPace=FMath::Min(MinPace,R.Pace);
+        MaxPace=FMath::Max(MaxPace,R.Pace);
+    }
+    UE_LOG(LogTemp,Display,TEXT("Stretch blocks: %d/%d deep middle, %d short, pace %.0f to %.0f km/h"),
+        RallyBalls,Attempts,Short,MinPace,MaxPace);
+    return RallyBalls>.66*Attempts && Short<.05*Attempts && MaxPace-MinPace>8.;
 }
 
 bool CheckBlocks()
@@ -87,9 +128,9 @@ bool CheckBlocks()
         const auto Fast=PlayDrive(Feed,.20,-.065), Timed=PlayDrive(Feed,.20,0), Late=PlayDrive(Feed,.20,.065);
         Feed.Player.Y-=46;
         const auto Jammed=PlayDrive(Feed,.20,.065);
-        UE_LOG(LogTemp,Display,TEXT("Block %s: pace %.0f to %.0f km/h, depth %.0f cm, width %.0f timed %.0f cm, late %s crowded %s"),
+        UE_LOG(LogTemp,Display,TEXT("Block %s: pace %.0f to %.0f km/h, depth %.0f cm, width %.0f timed %.0f cm, late %s crowded %s %.0f cm"),
             Type==Stroke::Topspin ? TEXT("topspin") : TEXT("flat"),Slow.Pace,Fast.Pace,Fast.Landing.X,
-            Fast.Landing.Y,Timed.Landing.Y,*Late.Outcome,*Jammed.Outcome);
+            Fast.Landing.Y,Timed.Landing.Y,*Late.Outcome,*Jammed.Outcome,Jammed.Landing.X);
         Valid&=Slow.Hit && Fast.Outcome==TEXT("In") && Fast.Pace>Slow.Pace+10 && Fast.Landing.X>780 &&
             FMath::Abs(Fast.Landing.Y)<180 && Timed.Outcome==TEXT("In") && Timed.Landing.Y>300 &&
             Late.Outcome==TEXT("In") && Jammed.Outcome==TEXT("Long");
@@ -153,16 +194,55 @@ Practice TestSwing(Practice G,Stroke Type,int ReleaseFrames)
     const int Key=int(Type);
     for (int Frame=0; Frame<960 && G.State==Phase::Incoming; ++Frame)
     {
-        ShotInput Command{{0,Frame>2 ? .6 : 0.,0},Frame==2 ? Key : -1,G.HitFrame-G.Frame>ReleaseFrames ? 1<<Key : 0};
+        const bool Hold=ReleaseFrames==0 || G.HitFrame-G.Frame>ReleaseFrames;
+        ShotInput Command{{0,Frame>2 ? .6 : 0.,0},Frame==2 ? Key : -1,Hold ? 1<<Key : 0};
         Command.Apply(G);
         if (G.Tick(Command.Stick)==Event::Miss) break;
     }
     return G;
 }
+
+bool CheckContactWindow()
+{
+    Practice Feed;
+    Feed.Assist=true;
+    Feed.Settings.Help=ShotAssists::Profile(2);
+    Feed.Receive({.Width=99,.From=99});
+    const Practice Late=TestSwing(Feed,Stroke::Topspin,-4);
+    const Practice Miss=TestSwing(Feed,Stroke::Topspin,-30);
+    const bool Window=Late.State==Phase::Outgoing && Late.Error>Windup && !Late.InGreen() &&
+        Late.Frame==Late.HitFrame && Late.Contact==Feed.Path[Late.Frame] &&
+        !Late.OutsideStrikeZone(Late.Contact-Late.Player) && Miss.State!=Phase::Outgoing && !Miss.Holding;
+    Practice Deep=Feed;
+    Deep.Player.X=Deep.Setup.X-150.;
+    Deep.Player.Y=Deep.Setup.Y-10.;
+    Deep.Velocity={0,360,0};
+    const FVector Start=Deep.Player;
+    const bool StepIn=Deep.Press(Stroke::Flat,{0,-1,0}) && Deep.Player==Start && !Deep.OutsideStrikeZone(Deep.ProjectReach());
+
+    const auto WingAtLoad=[](double Width,double Travel,int Preference)
+    {
+        Practice G;
+        G.Assist=true;
+        G.Settings.Help=ShotAssists::Profile(2);
+        G.Settings.Help.Forehand=Preference;
+        G.Receive({.Width=Width,.From=Width});
+        G.Side=-1;
+        G.Setup.Y=G.Contact.Y+81;
+        G.Velocity.Y=Travel;
+        G.Press(Stroke::Topspin,{0,1,0});
+        return G.Side;
+    };
+    const bool Wings=WingAtLoad(25,-170,50)==1 && WingAtLoad(-180,-170,50)==-1 &&
+        WingAtLoad(-260,0,100)==-1;
+    UE_LOG(LogTemp,Display,TEXT("Contact: late release %d forward approach %d wing choice %d"),Window,StepIn,Wings);
+    return Window && StepIn && Wings;
+}
 }
 
 bool CheckAssists()
 {
+    const bool Stretch=CheckStretchedReturns(), Window=CheckContactWindow();
     const bool Contact=CheckStrings(), Profiles=CheckProfiles();
     bool Controls=true;
     int Blocks=0;
@@ -198,7 +278,8 @@ bool CheckAssists()
     const Practice Alone=TestSwing(Wide,Stroke::Flat,37);
     const bool Feet=Helped.AssistDistance>60 && Alone.AssistDistance==0 && Alone.State==Phase::Result;
     UE_LOG(LogTemp,Display,TEXT("Assists: presets %d strings %d controls %d footwork %d held returns in %d/8"),Profiles,Contact,Controls,Feet,Blocks);
-    return Profiles && Contact && Controls && Feet && Blocks==8 && CheckRushedDrives() && CheckBlocks() && CheckSingleTap();
+    return Profiles && Contact && Controls && Feet && Blocks==8 && CheckRushedDrives() && CheckBlocks() && CheckSingleTap() &&
+        Stretch && Window;
 }
 }
 

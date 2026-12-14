@@ -28,33 +28,31 @@ double Practice::WindowScale() const
 
 double Practice::BlockWeight() const
 {
-    if (!Assist || Controlled || (Return!=Stroke::Topspin && Return!=Stroke::Flat)) return 0.;
+    if (Controlled || (Return!=Stroke::Topspin && Return!=Stroke::Flat)) return 0.;
     const double IncomingSpeed=HitFrame>0 && Path.IsValidIndex(HitFrame) ?
         FVector::Dist2D(Path[HitFrame-1],Path[HitFrame])/Step : B.V.Size2D();
-    return FMath::SmoothStep(1080.,1400.,IncomingSpeed)*(1.-FMath::SmoothStep(.30,.48,Charge));
+    const FVector Reach=Contact-Player;
+    const double Spacing=SwingIntent::SpacingError(Reach,Side);
+    const double SwingSpeed=SwingIntent::Plan(Return,0.,0.,Balance,Reach,Side).Forward;
+    const double Preparation=Charge*(1.-.5*Spacing);
+    return FMath::SmoothStep(.93,1.24,IncomingSpeed/SwingSpeed)*(1.-FMath::SmoothStep(.30,.48,Preparation));
 }
 
 FVector Practice::Target() const
 {
-    const double Cross=FMath::SmoothStep(50.,290.,-Contact.Y*Aim.Y);
-    const double Angle=Cross*FMath::SmoothStep(.45,.95,FMath::Abs(Aim.Y));
+    const double Timing=1.-FMath::SmoothStep(.20,1.,FMath::Abs(Error)/GreenTime());
+    const double Redirect=Timing*Balance*(1.-SwingIntent::SpacingError(Contact-Player,Side));
+    const FVector Direction=Aim*(1.-.9*BlockWeight()*(1.-Redirect));
+    const double Cross=FMath::SmoothStep(50.,290.,-Contact.Y*Direction.Y);
+    const double Angle=Cross*FMath::SmoothStep(.45,.95,FMath::Abs(Direction.Y));
     const bool Lob=Return==Stroke::Lob;
-    const double Tap=Return==Stroke::Topspin ? 1.-FMath::SmoothStep(.18,.63,Charge) : 0.;
-    const double Wide=FMath::SmoothStep(.28,.92,FMath::Abs(Aim.Y));
-    const double Depth=(Lob ? 902. : 932.)+Aim.X*(Lob ? 142. : 210.)-Angle*(Lob ? 45. : 162.);
+    const double Wide=FMath::SmoothStep(.28,.92,FMath::Abs(Direction.Y));
+    const double Tap=Return==Stroke::Topspin ? Wide*(1.-FMath::SmoothStep(.18,.63,Charge)) : 0.;
+    const double Depth=(Lob ? 902. : 950.)+Direction.X*(Lob ? 142. : 192.)-Angle*(Lob ? 45. : 162.);
     const double Width=(Lob ? 310. : 356.)+Angle*34.;
     const double Margin=Assist ? Help().Margin : 0.;
-    FVector To{FMath::Lerp(Depth,710.+Aim.X*156.-Wide*192.,Tap)-Margin*FMath::Max(0.,Aim.X),
-        Aim.Y*(FMath::Lerp(Width,393.,Tap)-Margin),0};
-    const double Block=BlockWeight();
-    if (Block>0)
-    {
-        const double Redirect=(1.-FMath::SmoothStep(.20,1.,FMath::Abs(Error)/GreenTime()))*
-            Balance*(1.-SwingIntent::SpacingError(Contact-Player,Side));
-        To.X=FMath::Lerp(To.X,1010.+Aim.X*85.-Margin-Angle*90.*Redirect,Block);
-        To.Y*=1.-.9*Block*(1.-Redirect);
-    }
-    return To;
+    return {FMath::Lerp(Depth,710.+Direction.X*156.-Wide*192.,Tap)-Margin*FMath::Max(0.,Direction.X),
+        Direction.Y*(FMath::Lerp(Width,393.,Tap)-Margin),0};
 }
 
 void Practice::Predict()
@@ -81,6 +79,7 @@ void Practice::Plan()
     const Athletics& Body=Athletics::For(Settings);
     const int Previous=HitFrame;
     const int PreviousWing=Side;
+    const double Preference=Assist ? .01*Settings.Help.Forehand : 0.;
     const double BrakeTime=Velocity.Size2D()/(Body.Brake*B.Court.Traction);
     const bool ChooseDepth=Assist && Path.IsValidIndex(ApexFrame) && ApexFrame>FirstBounce;
     const double StopX=Player.X+Velocity.X*.5*BrakeTime;
@@ -113,8 +112,9 @@ void Practice::Plan()
                 .58*Height+1.5*FMath::Max(0.,Height-32);
             const double Position=ChooseDepth ? .24*Travel+.54*FMath::Abs(P.X-Depth)
                 +(Peak ? 40.*FMath::SmoothStep(0.,.12,FMath::Abs(i-ApexFrame)*Step) : 0.) : .45*Travel;
-            const double Score=Position+(Assist && Wing<0 ? Settings.Help.Forehand*.5 : 0.)+3*Rush+HeightCost+2*FMath::Max(0.,FMath::Abs(Goal.Y)-550)
-                +(Previous ? (ChooseDepth ? .08 : .5)*FMath::Abs(i-Previous)+(Wing==PreviousWing ? 0 : 34) : 0);
+            const double Change=Wing==PreviousWing ? 0. : 34.*(1.-Preference);
+            const double Score=Position+(Wing<0 ? 50.*Preference : 0.)+3*Rush+HeightCost+2*FMath::Max(0.,FMath::Abs(Goal.Y)-550)
+                +(Previous ? (ChooseDepth ? .08 : .5)*FMath::Abs(i-Previous)+Change : 0);
             if (Score>=Best) continue;
             Best=Score;
             HitFrame=i;
@@ -164,11 +164,39 @@ bool Practice::Press(Stroke Type,FVector Direction)
     Return=Type;
     MissReason.Reset();
     CarryDistance=AssistDistance=0;
-    const FVector Gap=Setup-Player;
-    const FVector Heading=Gap.GetSafeNormal2D();
-    Running=(Velocity|Heading)>65 || (Direction|Heading)>.32 || (PreviousStick|Heading)>.32;
-    Approach=Assist && !Running ? Player+Gap.GetClampedToMaxSize(Help().Steps) : Setup;
-    if (Assist && Path.IsValidIndex(HitFrame) && OutsideStrikeZone(ProjectReach()))
+    const auto ApproachBall=[&](Practice& G)
+    {
+        const FVector Gap=G.Setup-Player;
+        const FVector Heading=Gap.GetSafeNormal2D();
+        G.Running=(Velocity.Size2D()>65 && (Velocity|Heading)>0) || (Direction|Heading)>.32 || (PreviousStick|Heading)>.32;
+        G.Approach=Assist && !G.Running ? Player+Gap.GetClampedToMaxSize(Help().Steps) : G.Setup;
+    };
+    ApproachBall(*this);
+    if (!Path.IsValidIndex(HitFrame)) return true;
+    const double Preference=Assist ? .5*Settings.Help.Forehand : 0.;
+    const FVector Plant=ProjectReach();
+    if (Preference>0)
+    {
+        Practice Other=*this;
+        Other.Side=-Side;
+        Other.Setup.Y=Contact.Y-(Other.Side>0 ? 99. : -81.);
+        ApproachBall(Other);
+        const auto Cost=[&](const Practice& G,FVector Reach) -> double
+        {
+            if (G.OutsideStrikeZone(Reach)) return BIG_NUMBER;
+            return FVector::Dist2D(Reach,Contact-G.Setup)+.24*FVector::Dist2D(Player,G.Setup)
+                +(G.Side<0 ? Preference : 0.);
+        };
+        if (Cost(Other,Other.ProjectReach())<Cost(*this,Plant))
+        {
+            Side=Other.Side;
+            Setup=Other.Setup;
+            Running=Other.Running;
+            Approach=Other.Approach;
+            return true;
+        }
+    }
+    if (OutsideStrikeZone(Plant))
     {
         // Keep the wing. Search the same bounce for a nearby ball the moving player can actually reach.
         Practice Later=*this;
@@ -181,7 +209,7 @@ bool Practice::Press(Stroke Type,FVector Direction)
             Later.HitFrame=i;
             Later.Contact=P;
             Later.Setup=P-FVector(50,Side>0 ? 99 : -81,P.Z);
-            Later.Approach=Running ? Later.Setup : Player+(Later.Setup-Player).GetClampedToMaxSize(Help().Steps);
+            Later.Approach=(!Assist || Running) ? Later.Setup : Player+(Later.Setup-Player).GetClampedToMaxSize(Help().Steps);
             const FVector Reach=Later.ProjectReach();
             if (OutsideStrikeZone(Reach)) continue;
             const double Cost=SwingIntent::SpacingError(Reach,Side)*55+.55*FMath::Abs(P.Z-102)+.85*(i-Original);
@@ -205,6 +233,13 @@ void Practice::Release()
     Grace=.22;
     Released=State==Phase::Incoming && HitFrame && FirstBounce;
     Error=Controlled ? 0. : -ReleaseIn;
+    if (Released && Frame>=HitFrame && Path.IsValidIndex(Frame+1))
+    {
+        HitFrame=Frame+1;
+        Contact=Path[HitFrame];
+        Setup=Contact-FVector(50,Side>0 ? 99 : -81,Contact.Z);
+        Approach=Player;
+    }
     Committed=State==Phase::Incoming && Error>=-EarlyLimit && HitFrame>Frame;
     Duration=Committed ? FMath::Max(Step,ContactIn()) : FMath::Min(.30,FMath::Max(Windup,ContactIn()));
     Racket={};
@@ -232,13 +267,14 @@ SwingIntent SwingIntent::Plan(Stroke Type,double Power,double Error,double Balan
     const double Rushed=TimingError(Error,Power);
     const double Load=FMath::Clamp(Power,0.,1.);
     const double Transfer=(.64+.36*Balance)*(1.-.32*Spacing-.18*Rushed)*(1.-.19*Low-.11*High);
+    const double Drive=(.74+.26*Balance)*(1.-.26*Spacing-.14*Rushed)*(1.-.13*Low-.08*High);
     const double Up=.24*Low-.12*High;
     switch (Type)
     {
-    case Stroke::Flat:  return {(1070.+1550.*Load)*Transfer,.065+.024*Low};
+    case Stroke::Flat:  return {(1250.+1190.*Load)*Drive,.065+.024*Low};
     case Stroke::Slice: return {(865.+740.*Load)*Transfer,-.44+.12*Low-.08*High};
     case Stroke::Lob:   return {(680.+625.*Load)*Transfer,.43+.09*Low-.055*High};
-    default:            return {(980.+1230.*Load)*Transfer,.44+Up};
+    default:            return {(1190.+925.*Load)*Drive,.44+Up};
     }
 }
 
@@ -296,18 +332,10 @@ Event Practice::Tick(FVector Stick)
             Preview.Release();
             Racket=Preview.Racket;
         }
-        if (HitFrame==Frame+1)
+        if (HitFrame==Frame+1 && (!Assist || Settings.Help.Automatic))
         {
-            if (Assist && !Settings.Help.Automatic)
-            {
-                Holding=false;
-                MissReason=TEXT("Release to swing");
-            }
-            else
-            {
-                Controlled=Assist;
-                Release();
-            }
+            Controlled=Assist;
+            Release();
         }
     }
     PreviousStick=Stick;
@@ -321,6 +349,11 @@ Event Practice::Tick(FVector Stick)
     if (State==Phase::Outgoing) return Event::None;
     const Event E=B.Advance();
     ++Frame;
+    if (Holding && Frame>=HitFrame && (!Path.IsValidIndex(Frame+1) || OutsideStrikeZone(Path[Frame+1]-Player)))
+    {
+        Holding=false;
+        MissReason=TEXT("Release to swing");
+    }
     if (E==Event::Net || E==Event::Fence) return E;
     if (B.Bounces>=2 || Frame>1200) return Event::Miss;
     if (!HitFrame || !FirstBounce) return E;
