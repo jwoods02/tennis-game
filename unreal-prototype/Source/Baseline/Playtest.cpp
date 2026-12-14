@@ -17,6 +17,13 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
         Json->WriteArrayEnd();
     };
     Json->WriteValue(TEXT("event"),Kind);
+    if (FCString::Strcmp(Kind,TEXT("feed"))==0)
+    {
+        FString Revision;
+        if (FParse::Value(FCommandLine::Get(),TEXT("PlaytestRevision="),Revision))
+            Json->WriteValue(TEXT("revision"),Revision);
+        Json->WriteValue(TEXT("rallySeed"),Match.Random.GetInitialSeed());
+    }
     Json->WriteValue(TEXT("ms"),FMath::RoundToInt(Game.Time*1000));
     Json->WriteValue(TEXT("point"),Game.FeedNumber);
     Json->WriteValue(TEXT("hits"),Match.Hits);

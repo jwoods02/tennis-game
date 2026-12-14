@@ -16,15 +16,21 @@ if not path:
     parser.error("No rally logged yet. Start a point or specify a session file.")
 print(path.name)
 events = []
+feed = None
 with path.open() as stream:
     for line in stream:
         if not line.endswith("\n"):
             break
         event = json.loads(line)
+        if feed is None and event["event"] == "feed":
+            feed = event
         if args.practice != (event.get("mode") == "practice"):
             continue
         if args.point is None or event["point"] == args.point:
             events.append(event)
+
+if feed and "rallySeed" in feed:
+    print(f"Build {feed.get('revision', 'unknown')} · seed {feed['rallySeed']}")
 
 for actor in ("human", "cpu"):
     shots = [e for e in events if e["event"] == "shot" and e["actor"] == actor]

@@ -11,6 +11,7 @@ PLAYTESTS = Path(__file__).resolve().parents[1] / "Saved" / "Playtests"
 GREEN_MS = 78
 BAR_MS = 750
 WINDUP_MS = 155
+TICK_MS = round(1000 / 240)
 EXPIRED_MS = -205
 LATE_SWITCH_MS = 300
 
@@ -138,6 +139,13 @@ def analyze(events, green_ms=None):
     return outcomes, releases
 
 
+def contact_delay(release):
+    offset = release["timingMs"]
+    if release.get("committed") and offset >= WINDUP_MS:
+        return TICK_MS
+    return WINDUP_MS - offset
+
+
 def locked(e, offset):
     if not e.get("barLocked") or e.get("barMs") != offset:
         return False
@@ -145,7 +153,7 @@ def locked(e, offset):
     if "inGreen" in e and abs(offset) != window and e["inGreen"] != (abs(offset) < window):
         return False
     if e["event"] == "release":
-        return abs(e["contactInMs"] - (WINDUP_MS - offset)) <= 1
+        return abs(e["contactInMs"] - contact_delay(e)) <= 1
     return e["event"] != "shot" or e.get("contactInMs") == 0
 
 
@@ -168,7 +176,7 @@ def check_targets(events):
                 if "contactInMs" in release and ("barMs" in e or e["event"] in ("release", "shot")):
                     locks[-1] &= locked(e, offset)
                 if e["event"] == "shot":
-                    predicted = release["ms"] - offset + WINDUP_MS
+                    predicted = release["ms"] + contact_delay(release)
                     errors[actor, release["wing"]].append(e["ms"] - predicted)
                     break
     return errors, locks
@@ -223,7 +231,8 @@ def summary(outcomes, releases, green_ms):
     contacts = outcomes["hit"] + outcomes["rescued"]
     early, late = outcomes["Early release"], outcomes["Late release"]
     missed_spacing = sum(outcomes[k] for k in spacing)
-    other = count - contacts - early - late - missed_spacing - outcomes["No swing"]
+    unreleased = outcomes["Release to swing"]
+    other = count - contacts - early - late - missed_spacing - outcomes["No swing"] - unreleased
     pre = [t for r in releases for t in r["pre_switches"]]
     held = [t for r in releases for t in r["held_switches"]]
     print(f"  Releases (median, + late)   all {release_summary(releases)}"
@@ -234,7 +243,8 @@ def summary(outcomes, releases, green_ms):
           f" ({sum(r['outcome'] == 'rescued' for r in green)} rescued)"
           f"   outside  {rate(sum(r['outcome'] in hits for r in outside), len(outside))}")
     print(f"  Misses     {missed_spacing} spacing ({sum(r['outcome'] in spacing for r in green)} in green)"
-          f"   {early+late} timing ({early} early, {late} late)   {outcomes['No swing']} no swing   {other} other")
+          f"   {early+late} timing ({early} early, {late} late)   {unreleased} held too long"
+          f"   {outcomes['No swing']} no swing   {other} other")
     if any(r["load_gap"] is not None for r in completed):
         print(f"  Setup gap, median cm at load/release (n)   hit {gaps(completed, hits)}"
               f"   spacing miss {gaps(completed, spacing)}   timing miss {gaps(completed, ('Early release', 'Late release'))}")

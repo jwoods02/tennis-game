@@ -5,6 +5,10 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 editor="$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 project="$PWD/Baseline.uproject"
 court=("$project" /Game/Academy/California -game -nosplash)
+if revision=$(git rev-parse --short=12 HEAD 2>/dev/null); then
+  git diff --quiet HEAD -- . || revision+="-dirty"
+  court+=("-PlaytestRevision=$revision")
+fi
 headless=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0' -ModelContextProtocolPort=18761)
 sharp='r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5'
 screen=(-windowed -ResX=1920 -ResY=1080 "-ExecCmds=t.MaxFPS 60,$sharp")

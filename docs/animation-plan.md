@@ -2,11 +2,11 @@
 
 *14 December 2026*
 
-**The baseline rally is ready for gameplay work.** James playtested the active recovery in `0ec5d2f` and liked the result. Both ends of the court now use that animation. Keep this build as the comparison when changing [shot selection and contact](roadmap.md#next-make-the-baseline-rally-fun).
+James liked the active recovery in `0ec5d2f`. Both ends of the court now use that animation. Use [baseline rally v2](playtesting.md#baseline-rally-v2) for comparisons when changing shot selection or contact.
 
 ## Recorded rally
 
-Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) and press **A** or **Enter**. Play Recorded opens the same game. Both start on Balanced movement and Competitive with seed 380119. You can change either setting in the pause menu.
+Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) and press **A** or **Enter**. Play Recorded opens the same game. Both start on Balanced movement and Club with seed 380119. You can change movement and CPU level in the pause menu.
 
 [RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. The two players share [the same run and swing libraries](court-capture.md#live-rally). Each matches runs to its own speed, direction and pose. When a player loads, the animation projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Slices draw from [four separate high-to-low swings](court-capture.md#slice-recordings). Backhand slices release the support hand.
 

@@ -2,6 +2,8 @@
 
 A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
 
+The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
+
 ## Rally against the CPU on Mac
 
 Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move towards the ball, hold **B** to prepare topspin and aim with the stick. Keep holding through contact for a controlled rally ball. For a bigger swing, prepare early and release in the green.

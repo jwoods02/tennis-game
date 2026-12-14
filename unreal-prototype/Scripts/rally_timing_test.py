@@ -79,6 +79,15 @@ class RallyTiming(unittest.TestCase):
         events[1]["barMs"] = 80
         self.assertEqual(timing.check_targets(events)[1], [False])
 
+    def test_passing_ball_keeps_original_error_and_meets_next_tick(self):
+        mark = dict(barMs=188, barLocked=True, inGreen=False)
+        events = [event("release", 500, -188, timingMs=188, committed=True, contactInMs=4, **mark),
+                  event("shot", 505, -155, hits=1, contactInMs=0, **mark)]
+        self.assertEqual(timing.check_targets(events), ({("human", "forehand"): [1]}, [True]))
+        self.assertEqual(timing.analyze(events)[1][0]["offset"], 188)
+        events[0]["contactInMs"] = 12
+        self.assertEqual(timing.check_targets(events)[1], [False])
+
     def test_new_release_clock_is_authoritative_at_old_limit(self):
         events = [event("release", 500, -205, timingMs=205, contactInMs=-50, barMs=205, barLocked=True),
                   event("miss", 800, -505, miss="Late release")]
@@ -89,8 +98,15 @@ class RallyTiming(unittest.TestCase):
 
     def test_no_swing_and_out_are_separate(self):
         events = [event("miss", 3000, -205, miss="No swing"), event("end", 3000),
-                  event("bounce", 4800, 110, hits=2), event("end", 4800, hits=2)]
-        self.assertEqual(timing.analyze(events), ({"No swing": 1, "fault": 1}, []))
+                  event("bounce", 4800, 110, hits=2), event("end", 4800, hits=2),
+                  event("miss", 6000, -530, hits=4, miss="Release to swing")]
+        counts, releases = timing.analyze(events)
+        self.assertEqual(counts, {"No swing": 1, "fault": 1, "Release to swing": 1})
+        self.assertEqual(releases, [])
+        output = StringIO()
+        with redirect_stdout(output):
+            timing.summary(counts, releases, None)
+        self.assertIn("1 held too long   1 no swing   0 other", output.getvalue())
 
     def test_unreal_relative_path_and_partial_record(self):
         with TemporaryDirectory() as folder:

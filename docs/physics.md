@@ -2,6 +2,22 @@
 
 ## Unreal rally
 
+### Design decisions
+
+The [playtested baseline](playtesting.md#baseline-rally-v2) separates the shot the player wants, the swing they can deliver and the ball that leaves the strings. The player chooses a stroke and direction. The simulation supplies the racket motion needed to attempt it. This keeps four buttons playable while leaving room to improve through footwork, preparation and timing.
+
+| Question | Where to look first | What to preserve |
+| --- | --- | --- |
+| Could the player reach it? | [Movement](../unreal-prototype/Source/Baseline/Movement.cpp) and [contact planning](../unreal-prototype/Source/Baseline/Practice.cpp) | Project momentum and braking on both wings. Timing the release well cannot put the feet in position. |
+| Why did the swing come out that way? | [Swing planning and impact](../unreal-prototype/Source/Baseline/RacketPhysics.cpp) | Estimate a clean swing first. Re-solving for the same landing point after reducing swing speed gave weak drives artificial loft. |
+| Why did a block go down the middle? | Swing preparation and aiming in `Practice.cpp` | A compact swing has less control over direction. The neutral aim is a gameplay choice. The collision still decides pace and spin, and a poor strike can go long or hit the net. |
+| What should difficulty change? | [Assists](../unreal-prototype/Source/Baseline/ShotAssists.cpp) and [CPU decisions](../unreal-prototype/Source/Baseline/Rally.cpp) | Adjust help with preparation, timing and execution. Both players share the same racket, air and court response. |
+| Did it look wrong or fly wrong? | Compare the practice review with [recorded motion](../unreal-prototype/Source/Baseline/RecordedRally.cpp) | The pose follows the simulated impact. Check the racket alignment separately from the ball trajectory. |
+
+Use a reported shot to construct a repeatable test. Change the cause that also explains nearby contacts. Keep net clearance, service-line depth and placement percentages as measurements. Never steer a ball after impact to meet them.
+
+### Flight and contact planning
+
 [Ball.cpp](../unreal-prototype/Source/Baseline/Ball.cpp) uses centimetres, seconds and radians. Positive X points down the court from the human, Y points right and Z points up. The ball advances at 240 Hz. Drag depends on air-relative speed squared. The spin vector sets the direction of lift and decays during flight. At the bounce, friction opposes slip at the bottom of the ball, changing both speed and spin. The pause menu can change the court's friction, bounce and traction, and add wind or altitude.
 
 The ball mass, radius and drag are based on typical tennis balls and [Cross and Lindsey's free-flight measurements](https://twu.tennis-warehouse.com/learning_center/aerodynamics2.php). The lift curve, decay, string response, surface presets and air settings are tuning choices, not measurements of particular courts or equipment.
