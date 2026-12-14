@@ -25,7 +25,7 @@ struct SwingIntent
     double Forward, Lift;
     static SwingIntent Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing);
 };
-enum class Setting { Surface, Air, Return, Count };
+enum class Setting { Surface, Air, Return, Movement, Count };
 struct MatchSettings
 {
     int Values[int(Setting::Count)]{};
@@ -33,6 +33,14 @@ struct MatchSettings
     void Change(Setting Key, int Delta);
     const TCHAR* Label(Setting Key) const;
     const TCHAR* Value(Setting Key) const;
+};
+
+// How hard a player can start, stop and run, and how much time the ball gives them.
+struct Athletics
+{
+    double Top=640, Push=2180, Fade=1500, Brake=2250, Gather=1900, CarryEase=.66;
+    double Glide=0, ReachSpeed=575, ReachDelay=.14, FeedLead=.58, FeedPace=465, BallPace=1, Width=1;
+    static const Athletics& For(const MatchSettings& Config);
 };
 
 struct Conditions

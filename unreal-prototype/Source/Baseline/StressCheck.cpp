@@ -158,11 +158,16 @@ double Gaussian(FRandomStream& Random)
 
 // A stand-in for a person: reacts late, steers by hand, prepares on the run, releases a little early
 // and recovers to the middle. It measures how the court plays, not how it feels.
-bool CheckManualRally(int Level)
+bool CheckManualRally(int Level,bool Human=false)
 {
     Rally Match;
     Match.Level=Level;
     Practice G;
+    G.Settings.Values[int(Setting::Movement)]=Human;
+    FVector From{},Entry{};
+    TArray<FVector> Trail;
+    double Since=0,Peak=0;
+    bool Feed=false;
     FRandomStream Random(80);
     Match.Start(G);
     int Shots=0,Won=0,Unreachable=0,Mistimed=0,Stalled=0,Exchanges=0,Played=0,React=60;
@@ -193,6 +198,24 @@ bool CheckManualRally(int Level)
             Stick=((FVector(-1250,0,0)-G.Player)/95).GetClampedToMaxSize(1.);
         const FVector Before=G.Player;
         const Event E=Match.Tick(G,Stick,false);
+        if (!Match.FarReceiving && G.State==Phase::Incoming && G.Frame==1)
+        {
+            From=G.Player;
+            Entry=G.Velocity;
+            Since=G.Time;
+            Peak=0;
+            Feed=!Match.Hits;
+            Trail.Reset();
+        }
+        if (G.Frame%12==1) Trail.Add(G.Player-From);
+        Peak=FMath::Max(Peak,G.Velocity.Size2D());
+        // One line per ball reached, for Scripts/coverage.py. Log verbosity keeps it out of the check baseline.
+        if (E==Event::Hit && Match.FarReceiving && Trail.Num()>3)
+        {
+            const FVector A=Trail[Trail.Num()/4], B=Trail[Trail.Num()/2], C=Trail[Trail.Num()*3/4];
+            UE_LOG(LogTemp,Log,TEXT("Reach %d %d %d %.3f %.1f %.1f %.1f %.1f %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f"),Level,int(Human),int(Feed),
+                G.Time-Since,G.Player.X-From.X,G.Player.Y-From.Y,Entry.X,Entry.Y,G.Side,G.Velocity.Size2D(),Peak,A.X,A.Y,B.X,B.Y,C.X,C.Y);
+        }
         const bool Inside=FMath::Abs(G.Player.Y)<489 && G.Player.X>-1389 && G.Player.X<-701;
         Stalled+=Inside && G.Velocity.Size2D()>120 && FVector::Dist2D(G.Player,Before)<.5*G.Velocity.Size2D()*Step;
         if (E==Event::Hit && Match.FarReceiving)
@@ -214,8 +237,8 @@ bool CheckManualRally(int Level)
         Unreachable+=!Mine && G.Feedback.Contains(TEXT("Move"));
         Mistimed+=!Mine && G.Feedback.Contains(TEXT("release"));
     }
-    UE_LOG(LogTemp,Display,TEXT("Stress manual rally on %s: %d/%d points won, %.1f shots a point, %d shots, %d out of reach, %d mistimed, carry %.0f cm, assist %.0f cm, stalled %d ticks"),
-        Match.LevelName(),Won,Match.Played,double(Exchanges)/FMath::Max(1,Match.Played),Shots,Unreachable,Mistimed,Carry/FMath::Max(1,Shots),
+    UE_LOG(LogTemp,Display,TEXT("Stress manual rally on %s%s: %d/%d points won, %.1f shots a point, %d shots, %d out of reach, %d mistimed, carry %.0f cm, assist %.0f cm, stalled %d ticks"),
+        Match.LevelName(),Human ? TEXT(", human movement") : TEXT(""),Won,Match.Played,double(Exchanges)/FMath::Max(1,Match.Played),Shots,Unreachable,Mistimed,Carry/FMath::Max(1,Shots),
         Assist/FMath::Max(1,Shots),Stalled);
     const int Fewest=Level==0 ? 25 : 10, Most=Level==0 ? 50 : 30;
     return Match.Played==60 && !Stalled && Won>=Fewest && Won<=Most && Exchanges>=8*60 &&
@@ -226,6 +249,8 @@ bool CheckManualRally(int Level)
 bool CheckStress()
 {
     const bool Flight=CheckBall(), Shots=CheckShots(), Club=CheckManualRally(0), Competitive=CheckManualRally(1);
+    CheckManualRally(0,true);
+    CheckManualRally(1,true);
     UE_LOG(LogTemp,Display,TEXT("Stress checks: ball %d shots %d club %d competitive %d"),Flight,Shots,Club,Competitive);
     return Flight && Shots && Club && Competitive;
 }

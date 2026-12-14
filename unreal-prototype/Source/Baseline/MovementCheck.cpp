@@ -41,11 +41,12 @@ bool CheckMomentum()
 
 struct Sprint { double Half,Full,TopSpeedAt,StopDistance,StopTime,Reversal; };
 
-Sprint Measure()
+Sprint Measure(bool Human=false)
 {
     Sprint S{};
     Practice G=Runner(FVector(-1045,-480,0));
-    constexpr double Top=640;
+    G.Settings.Values[int(Setting::Movement)]=Human;
+    const double Top=G.RunCap=Athletics::For(G.Settings).Top;
     const double Start=G.Player.Y;
     for (int i=1;i<=360;++i)
     {
@@ -76,6 +77,9 @@ bool CheckCoverage()
     const Sprint Rally=Measure();
     UE_LOG(LogTemp,Display,TEXT("Movement rally: %.0f cm in 0.5 s, %.0f cm in 1 s, top speed at %.2f s, stop in %.0f cm and %.2f s, reversal %.2f s"),
         Rally.Half,Rally.Full,Rally.TopSpeedAt,Rally.StopDistance,Rally.StopTime,Rally.Reversal);
+    const Sprint Human=Measure(true);
+    UE_LOG(LogTemp,Display,TEXT("Movement human: %.0f cm in 0.5 s, %.0f cm in 1 s, top speed at %.2f s, stop in %.0f cm and %.2f s, reversal %.2f s"),
+        Human.Half,Human.Full,Human.TopSpeedAt,Human.StopDistance,Human.StopTime,Human.Reversal);
     return FMath::IsWithin(Rally.Half,186.,200.) && FMath::IsWithin(Rally.Full,505.,521.) &&
         FMath::IsWithin(Rally.TopSpeedAt,.42,.54) && FMath::IsWithin(Rally.StopDistance,86.,96.) &&
         FMath::IsWithin(Rally.Reversal,.7,.84);

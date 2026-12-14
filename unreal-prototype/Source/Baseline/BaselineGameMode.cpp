@@ -130,6 +130,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
         return;
     }
     if (FParse::Param(Flags,TEXT("Competitive"))) Match.Level=1;
+    if (FParse::Param(Flags,TEXT("HumanMovement"))) Game.Settings.Values[int(Tennis::Setting::Movement)]=1;
     int32 Seed;
     if (FParse::Value(Flags,TEXT("RallySeed="),Seed)) Match.Random.Initialize(Seed);
     FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
@@ -374,8 +375,8 @@ void ABaselineHUD::DrawHUD()
         G.Settings.Value(Tennis::Setting::Return),TEXT("Pause")),Paper,W-421*S,36*S,13);
     if (Mode.bFrozen)
     {
-        const float Left=W*.5-258*S, Top=H*.5-150*S;
-        DrawRect(Ink,Left,Top,516*S,300*S);
+        const float Left=W*.5-258*S, Top=H*.5-168*S;
+        DrawRect(Ink,Left,Top,516*S,335*S);
         Caption(TEXT("RALLY    /    PAUSED"),Lime,Left+26*S,Top+23*S,18);
         for (int i=0;i<=int(Tennis::Setting::Count);++i)
         {
@@ -387,8 +388,8 @@ void ABaselineHUD::DrawHUD()
             Caption(Level ? TEXT("CPU level") : G.Settings.Label(Key),Color,Left+30*S,RowY,14);
             Caption(Level ? Mode.Match.LevelName() : G.Settings.Value(Key),Color,Left+257*S,RowY,14);
         }
-        Caption(TEXT("D-pad / arrows   Change     Menu / P   Resume"),Paper,Left+26*S,Top+235*S,14);
-        Caption(TEXT("Court and air changes apply from the next point."),Paper,Left+26*S,Top+264*S,12);
+        Caption(TEXT("D-pad / arrows   Change     Menu / P   Resume"),Paper,Left+26*S,Top+270*S,14);
+        Caption(TEXT("Court and air changes apply from the next point."),Paper,Left+26*S,Top+299*S,12);
         return;
     }
     if (Mode.bGuides)

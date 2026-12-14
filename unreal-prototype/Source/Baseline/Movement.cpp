@@ -4,13 +4,14 @@ namespace Tennis
 {
 void Practice::Move(FVector Stick)
 {
+    const Athletics& Body=Athletics::For(Settings);
     const double Speed=Velocity.Size2D();
     const double Grip=B.Court.Traction;
     const double Since=Swing-Duration;
     const bool Planting=Assist && State==Phase::Outgoing && Since<PlantTime;
     const double CarryThrough=State==Phase::Outgoing && (Planting || Stick.IsNearlyZero()) ?
         FMath::Abs(RunOut)*(1-FMath::SmoothStep(.12,.32,Since)) : 0.;
-    const double Brake=2250*Grip*(1-.66*CarryThrough);
+    const double Brake=Body.Brake*Grip*(1-Body.CarryEase*CarryThrough);
     const bool Tracking=(Holding || Committed) && State==Phase::Incoming;
     FVector Desired=Stick*RunCap;
     if (Holding || Grace>0 || Since<.13 || Planting) Desired=FVector::ZeroVector;
@@ -23,6 +24,13 @@ void Practice::Move(FVector Stick)
     // Otherwise hold the run and brake as late as the court allows.
     const auto Close=[&](double Distance,double Run,double Fastest)
     {
+        if (Body.Glide>0)
+        {
+            // Time the arrival to the hit and keep moving through it.
+            const double Even=Distance/FMath::Max(Step,ToHit);
+            const double Pace=FMath::Max(Even,2*Even-Body.Glide);
+            return FMath::Min3(Pace,Fastest,FMath::Sqrt(Body.Glide*Body.Glide+2*Brake*Distance));
+        }
         const double Spare=Run*(ToHit-SetTime)-Distance;
         const bool Easing=Spare>0 && Distance<=Spare && Distance>1;
         return FMath::Min(Easing ? Run-Run*Run/(2*Distance)*Step : Fastest,FMath::Sqrt(2*Brake*Distance));
@@ -50,7 +58,7 @@ void Practice::Move(FVector Stick)
             // A short plant can check a sprint before it carries the player through the ball.
             const double Overrun=-(Residual|Heading);
             if (Overrun>0 && Gap.Size2D()<100 && Side*Heading.Y>0)
-                GatherBrake+=Grip*1900*FMath::SmoothStep(24.,64.,Overrun);
+                GatherBrake+=Grip*Body.Gather*FMath::SmoothStep(24.,64.,Overrun);
             const double Distance=FMath::Min(Remaining,Residual.Size2D());
             const double Nudge=FMath::Min3(265.,FMath::Sqrt(2*Brake*Distance),Distance*16);
             Desired=(Desired+Residual.GetSafeNormal2D()*Nudge).GetClampedToMaxSize(RunCap);
@@ -59,7 +67,7 @@ void Practice::Move(FVector Stick)
     const bool Braking=(Velocity|Desired)<Speed*Speed-1;
     // The first step is the strongest and fades towards a sprint. Out of a shot the legs take a moment to drive again.
     const double PushOff=State==Phase::Outgoing ? .7+.3*FMath::SmoothStep(PlantTime,PlantTime+.25,Since) : 1.;
-    const double Push=Grip*((2180-1500*Speed/640)*PushOff);
+    const double Push=Grip*((Body.Push-Body.Fade*Speed/Body.Top)*PushOff);
     const FVector Before=Velocity;
     Velocity+=(Desired-Velocity).GetClampedToMaxSize((Braking ? GatherBrake : Push)*Step);
     if (Adjust)

@@ -47,6 +47,7 @@ Rally exchange: 2 hits
 Rally test: 60/52 hits, longest 35, heights 61.1 to 123.8 cm, 8 points
 Rally mix: topspin 24 flat 71 slice 9 loop 8, mean horizontal pace 87.6
 Movement rally: 193 cm in 0.5 s, 513 cm in 1 s, top speed at 0.48 s, stop in 90 cm and 0.29 s, reversal 0.76 s
+Movement human: 117 cm in 0.5 s, 361 cm in 1 s, top speed at 1.19 s, stop in 192 cm and 0.66 s, reversal 1.84 s
 Movement arrival: 415 cm/s over 80 cm in 0.68 s: hardest braking 1076 cm/s2, set 0.30 s early, gap 0.0 cm
 Movement arrival: 300 cm/s over 120 cm in 0.83 s: hardest braking 875 cm/s2, set 0.27 s early, gap 0.0 cm
 Movement arrival: 490 cm/s over 169 cm in 0.56 s: hardest braking 2250 cm/s2, set 0.08 s early, gap 0.2 cm
@@ -61,4 +62,6 @@ Stress slice: 540 shots, 92.0% in, 0.0% net, 324/324 in when timed, full swing 8
 Stress loop: 540 shots, 90.0% in, 0.0% net, 324/324 in when timed, full swing 73 km/h at 2920 rpm, lowest timed clearance 181 cm, highest 614 cm
 Stress manual rally on Club: 40/60 points won, 34.0 shots a point, 1041 shots, 1 out of reach, 19 mistimed, carry 71 cm, assist 11 cm, stalled 0 ticks
 Stress manual rally on Competitive: 18/60 points won, 20.7 shots a point, 630 shots, 30 out of reach, 12 mistimed, carry 123 cm, assist 11 cm, stalled 0 ticks
+Stress manual rally on Club, human movement: 40/60 points won, 32.4 shots a point, 992 shots, 0 out of reach, 20 mistimed, carry 80 cm, assist 22 cm, stalled 0 ticks
+Stress manual rally on Competitive, human movement: 11/60 points won, 37.6 shots a point, 1133 shots, 21 out of reach, 28 mistimed, carry 116 cm, assist 15 cm, stalled 0 ticks
 Stress checks: ball 1 shots 1 club 1 competitive 1
