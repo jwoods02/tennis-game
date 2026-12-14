@@ -49,6 +49,37 @@ constexpr Drill Drills[]={
     {TEXT("Left to reach the fence"),From(850,125,2800, 188, 250),Stroke::Topspin,DrillFrames,0,0}
 };
 constexpr int Count=UE_ARRAY_COUNT(Drills);
+
+bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
+{
+    using namespace Tennis;
+    Practice OnTime, Other;
+    OnTime.Assist = true;
+    OnTime.Settings.Values[int(Setting::Movement)] = 1;
+    OnTime.Receive({.Width=-81.*1880/2320});
+    if (!OnTime.HitFrame || OnTime.Side!=-1) return false;
+    while (OnTime.ContactIn()>.29)
+        if (OnTime.Tick({})==Event::Miss || OnTime.State!=Phase::Incoming) return false;
+    OnTime.Press();
+    Practice Late = OnTime;
+    RecordedRally NormalMotion = Motion, LateMotion = Motion;
+    while (Late.Frame<Late.HitFrame)
+    {
+        if (OnTime.Holding && OnTime.ReleaseIn<=0) OnTime.Release();
+        if (Late.Frame+1==Late.HitFrame) Late.Release();
+        OnTime.Tick({});
+        Late.Tick({});
+        NormalMotion.Advance(OnTime,Other);
+        LateMotion.Advance(Late,Other);
+        if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),
+                Late.ContactIn()*1000, FVector::Dist(NormalMotion.Grip.Racket,LateMotion.Grip.Racket));
+            return false;
+        }
+    }
+    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Contact,.001);
+}
 }
 
 const TCHAR* ABaselineGameMode::DrillName() const { return Drills[FMath::Min(DrillFrame/DrillFrames,Count-1)].Name; }
@@ -58,6 +89,8 @@ FVector ABaselineGameMode::DrillInput()
     using namespace Tennis;
     const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
     const Drill& D=Drills[Take];
+    if (Recorded && DrillFrame==0)
+        UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(*Recorded) ? TEXT("passed") : TEXT("failed"));
     if (!Frame)
     {
         Match=Rally{};

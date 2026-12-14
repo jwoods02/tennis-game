@@ -54,7 +54,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command rallycheck` | Replays a 33-second automatic rally and checks every pose. |
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
 | `./launch.command recorded check` | Runs a 33-second CPU rally with live recorded movement and checks the near player’s hits. |
-| `./launch.command recorded drills` | Tests the same contacts using the 20 scripted feeds, including rushed swings and misses. |
+| `./launch.command recorded drills` | Checks contact and grip across 20 feeds. Also compares an on-time backhand with a last-tick release. |
 | `./launch.command recorded film` | Films the same rally as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |

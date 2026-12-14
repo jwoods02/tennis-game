@@ -8,9 +8,13 @@ Can [recorded human movement](court-capture.md) follow a rally that James contro
 
 Open [Play Recorded.command](../unreal-prototype/Play%20Recorded.command) and press **X**. The blue player uses recorded motion. The far player uses the usual CPU animation. Both this launcher and Play Rally start on Competitive with the same seed. Play Recorded starts on Human. You can change either setting in the pause menu.
 
-[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the live simulation after each step. It matches running speed, direction and pose to steps between swings. When you load, it projects where the run will finish and chooses a whole forehand or backhand for the expected reach and height. The racket waits for release. On a timed shot, the swing reaches the ball on the simulation's contact frame. The animation never writes to the match.
+[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. It matches recorded runs to the current speed, direction and pose. When you load, it projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Backhand slices use one-handed recordings. Those clips have no measured spin or slice labels.
 
-**Next playtest** — How does it feel to change direction after a shot? Watch for sliding when you brake and mark any awkward moment with **M** or D-pad down. The [drill recordings](court-capture.md#live-rally) alternate sides. They have little backward movement, no split step and no turn back to the same side without swinging. All four shot types use the same library of forehands and backhands.
+**Preparation and recovery.** The [drill recordings](court-capture.md#live-rally) contain no stationary wait, split step or reversal without a swing. The player shifts weight in a short authored stance and splits around the opponent's hit when slow enough. Under braking, the search favours a step facing the net. The outside foot briefly holds near the expected stop. A harder swing can keep up to 80 ms more of the recorded finish. These adjustments only affect the drawing of the player.
+
+**Late release.** In the first playtest, a backhand on point 15 had just one simulation step between release and contact. Holding the shot used to freeze the racket 95 ms early. Now the swing continues as the ball approaches. Releasing still determines whether the game awards a hit. The [drill check](../unreal-prototype/Source/Baseline/Drills.cpp) compares the racket path at every step of a backhand released on time and another released one tick before contact.
+
+**Next playtest.** James found the weight of the direction change broadly reasonable. Watch the plant and push back towards centre, especially after a sprint or a hard drive. Mark awkward moments with **M** or D-pad down. Revisit speed-dependent braking and recovery time after judging the new animation. The player movement rules and hitboxes are unchanged.
 
 ## Stitched replay
 
@@ -32,7 +36,7 @@ The [viewer](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) saves `S
 
 ## Step 1. Human movement mode
 
-Choose **Movement → Human** in the pause menu or use `-HumanMovement`. It changes [starting, stopping and ball pace](physics.md#movement). James has yet to play it.
+Choose **Movement → Human** in the pause menu or use `-HumanMovement`. It changes [starting, stopping and ball pace](physics.md#movement). Play Recorded starts with this setting.
 
 ### Step 1 results
 
