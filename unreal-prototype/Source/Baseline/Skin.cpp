@@ -189,7 +189,7 @@ void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
         const double Side=I ? 1. : -1.;
         const V Palm=Body.Wrist[I]+Body.HandDirection[I]*8.5;
         const V Handle=Racket.Hands[1]+Axis*(I ? 0. : 9.5);
-        const double Grip=I ? 1. : 1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle));
+        const double Grip=I ? 1. : FMath::Max(Racket.SupportGrip,1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle)));
         // The forearm can line up with the shaft at contact and flip the palm over.
         const V Guide=Body.Wrist[I]-Body.Shoulder[I]-V::UpVector*26.975;
         const V Reach=V::VectorPlaneProject(Guide,Axis).GetSafeNormal(UE_SMALL_NUMBER,Racket.Face);

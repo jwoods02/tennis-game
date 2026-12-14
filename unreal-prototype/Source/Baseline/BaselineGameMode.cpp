@@ -155,7 +155,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     FarMesh->SetRelativeRotation(FRotator(0,180,0));
     Motion[0].Footage=Motion[1].Footage=&Footage;
     if (bDemo) Match.Start(Game);
-    if (Recorded) Recorded->Advance(Game);
+    if (Recorded) Recorded->Advance(Game,Match.Opponent);
 }
 
 void ABaselineGameMode::PlayImpact(Tennis::Event Event)
@@ -277,7 +277,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
 {
     const auto Event = PlayStep(Stick);
-    if (Recorded) Recorded->Advance(Game);
+    if (Recorded) Recorded->Advance(Game,Match.Opponent);
     else
     {
         Motion[0].Advance(Game,Match.Opponent,Game.FeedNumber);
@@ -291,6 +291,8 @@ void ABaselineGameMode::AdvanceSimulation(FVector Stick)
     const bool Far=!Match.FarReceiving;
     const auto& Hitter=Far ? Match.Opponent : Game;
     const Tennis::Pose& P=Recorded && !Far ? Recorded->Grip : *Performance[int(Far)].Current;
+    if (bDemo && Recorded && !Far)
+        UE_LOG(LogTemp,Display,TEXT("RecordedGrip %d %.4f"),Evaluations[0]+1,P.SupportGrip);
     if (bDemo)
         UE_LOG(LogTemp,Display,TEXT("Impact %d %d %d %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f"),
             Evaluations[int(Far)]+1,int(Far),Game.FeedNumber,Hitter.Contact.X,Hitter.Contact.Y,Hitter.Contact.Z,
