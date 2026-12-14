@@ -63,6 +63,26 @@ Competitive rallies run almost twice as long in Human. Shorten them only if Jame
 
 Human movement lets the recordings follow three to four times as many balls. That supports the review: the shape of the run was the mismatch. It is still short of the one ball in five allowed to fail in step 2. Step 2 should use all 93 trials and more than one cut, and should look at what the remaining balls share. Club does worse than Competitive. Our guess is that its slower balls leave the player waiting, which the metronome drill never shows. That is untested.
 
+### Step 1 video review
+
+Codex reviewed three sets on 14 December. Its reports are in `review/`.
+
+**Reviewer check: 8 of 10.** It flagged all six planted faults and one of the four untouched clips. It timed both cuts to within a frame, including one that skipped only 0.06 s, and both changes of speed, including the 1.2× one. It called the 4 cm slide a change of speed and mistook a real pivot for a slide. Both mistakes were marked low confidence. Trust its medium and high confidence calls. Treat a low-confidence slide as noise, and expect it to miss sliding under about 10 cm.
+
+**Step 1 films: it picked Human as closer to the match footage, blind, with moderate confidence.** The difference shows on the widest balls, where the Human player is still travelling as the ball leaves and takes another foothold. Both films share the same fault: the body leans or travels ahead while the feet trail together and catch up late. That comes from the procedural feet, which this plan replaces.
+
+**Reference tally: real players move through the ball.** In the match windows the near player was still travelling on 141 of 147 readable groundstrokes.
+
+| Seen in the match footage | Count |
+| --- | --- |
+| One or two more footfalls after contact before turning back | 83 of 91 countable turns |
+| No further footfall | 5 of 91 |
+| Split step at the opponent's hit | 110 of 116 readable approaches |
+| Still moving during that split | 82 of 110 |
+| Run under 2 m, 2 to 4 m, over 4 m | 53, 61, 25 |
+
+Human mode takes no extra footfall on most balls and one on the widest. The footage says one or two is normal, so the carry after contact is still too short. The court recordings have no split steps at all.
+
 In the scripted rally film, the near player now moves through contact at 0.3–2.7 m/s. In Sharp it was under 0.15 m/s. Recorded players sit between, at a median 0.84 m/s.
 
 ### Step 2: stitched replay
@@ -72,6 +92,20 @@ This is the first time the recordings play a rally, and it needs no runtime syst
 Report the share of balls with no fit, how far the body had to be moved to follow the log, and planted-foot drift against the 1.9 cm the recordings already have. Balls with no fit become the list of movements to record.
 
 If the cuts show, try a model that fills the motion between two poses, such as [MotionBricks](https://github.com/NVlabs/MotionBricks), before recording more.
+
+### Step 2 first look
+
+[stitch.py](../unreal-prototype/Scripts/stitch.py) searches all the recordings for the passages that best follow a logged rally and swing at each logged hit. Films are in `review/step-2/`. Nobody has reviewed them yet.
+
+**The recordings cannot play the scripted Human rally.** On 9 of its 11 balls the player runs to the middle, stops for about half a second and goes back to the same corner. Every turn in the recordings includes a swing, and the recorded players spend 6% of a rally under 0.5 m/s against 21% in the game. The search made 5.7 cuts a ball and still had to shift the body a median 68 cm.
+
+**Following a recorded player's rally with the other players' recordings took 1.4 cuts a ball.** The body still had to be shifted a median 30 cm a ball. The blind reel uses these clips, so it tests whether cuts and shifts are visible when the movement asked for exists.
+
+These figures come from one untuned search. We stopped tuning it on purpose. The pass marks above were guesses, and nothing has yet shown which of them a viewer can see.
+
+### Change of approach
+
+The steps above take the game's rally and make the recordings follow it. Build the next playable version the other way round. The athlete plays recorded passages untouched, and the game feeds balls that those passages can reach. Widen what it can do one movement at a time, and judge each addition by playing it.
 
 ### Steps 3 to 5
 
@@ -86,7 +120,7 @@ The first three tasks are ready. The rest wait for a step. `review/` below means
 | Reference tally | Nothing | In the match windows listed in [animation](animation.md#video-references), tally every stroke by the near player. Is the player still travelling at contact? How many steps follow contact before they turn back? Is there a split step at the opponent's hit, and is the player moving during it? Roughly how far did they run, and in which direction? |
 | Reviewer check | The reel in `review/reviewer-check/`, ready | Find the faults in a reel of capture takes. Some clips are untouched. Others have a hard cut, a sliding foot or a change of speed added on purpose |
 | Step 1 | The two films in `review/step-1/`, ready | Where do the feet slide, float or fall behind the body in each film? Which film looks more like the match footage? |
-| Step 2 | The blind reel | Which clips are stitched, and at what times are the joins? |
+| Step 2 | The reel and replay in `review/step-2/`, ready | Which clips are stitched, and at what times are the joins? Where does the replay look least like a person? |
 | Step 3 | Drill films cut off at contact | Call the read as correct or wrong, and the stroke as compact or full, before the ball is hit |
 | Step 4 | The blind reel and the technique videos | Which swings were corrected? Where do the grip, racket face or finish differ from the reference? |
 | Capture trial | Phone footage of a real player | Which movements on the shot list were recorded cleanly, and when does each stroke happen? |

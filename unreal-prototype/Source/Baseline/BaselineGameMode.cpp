@@ -299,6 +299,10 @@ void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
     FParse::Value(FCommandLine::Get(),TEXT("FramesFrom="),From);
     FParse::Value(FCommandLine::Get(),TEXT("FramesTo="),To);
     if (bFilm && Game.Time>From && Game.Time<To) Film(FMath::RoundToInt(Game.Time*60));
+    // One line a frame for Scripts/stitch.py: the near player, the ball and who hit last.
+    const bool InPlay=Game.State==Tennis::Phase::Incoming || Game.State==Tennis::Phase::Outgoing;
+    UE_LOG(LogTemp,Log,TEXT("Track %.4f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %d %d %d"),Game.Time,Game.Player.X,Game.Player.Y,
+        Game.Velocity.X,Game.Velocity.Y,Game.B.P.X,Game.B.P.Y,Game.B.P.Z,Match.Hits,int(Match.FarReceiving),Game.Side,int(InPlay));
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;
@@ -355,6 +359,8 @@ void ABaselineHUD::DrawHUD()
     };
     if (Mode.Capture)
     {
+        FVector Ball;
+        if (Mode.Capture->Ball(Ball)) DrawBall(Ball);
         if (!Mode.Capture->ShowControls) return;
         DrawRect(Ink,24*S,24*S,488*S,43*S);
         DrawRect(Lime,24*S,24*S,4*S,43*S);

@@ -43,7 +43,8 @@ bool ContinuousCapture::Load(const FString& Path)
     int32 Magic, Rate, Points, Count;
     Reader << Magic << Rate << Points << Count;
     static_assert(sizeof(Frame) == MarkerCount*3*sizeof(int16));
-    if (Magic != 0x314e5443 || Rate != SampleRate || Points != MarkerCount || Count < 1 || Count > 100) return false;
+    const bool HasBall = Magic == 0x324e5443;
+    if ((Magic != 0x314e5443 && !HasBall) || Rate != SampleRate || Points != MarkerCount || Count < 1 || Count > 100) return false;
     for (int32 Index = 0; Index < Count; ++Index)
     {
         if (Reader.TotalSize() - Reader.Tell() < 16) return false;
@@ -54,6 +55,12 @@ bool ContinuousCapture::Load(const FString& Path)
             Frames > (Reader.TotalSize() - Reader.Tell()) / int64(sizeof(Frame))) return false;
         Clip.Frames.SetNumUninitialized(Frames);
         Reader.Serialize(Clip.Frames.GetData(), Frames*sizeof(Frame));
+        if (HasBall)
+        {
+            if (Reader.TotalSize() - Reader.Tell() < int64(Frames)*3*sizeof(int16)) return false;
+            Clip.Ball.SetNumUninitialized(Frames*3);
+            Reader.Serialize(Clip.Ball.GetData(), Frames*3*sizeof(int16));
+        }
         UE_LOG(LogTemp, Display, TEXT("Court capture P%02d: %d frames from %d at %d Hz"),
             Clip.Player, Frames, Clip.Start, Rate);
     }
@@ -143,7 +150,7 @@ void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Came
         Draw(Camera, Athlete);
         if (FilmTick >= Settle)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FilmFolder/
-                FString::Printf(TEXT("Take%02d/Frame%d.png"), Selected+1, FilmTick-Settle+1)), false, false);
+                FString::Printf(TEXT("Take%02d/Frame%d.png"), Selected+1, FilmTick-Settle+1)), true, false);
         ++FilmTick;
         return;
     }
@@ -170,6 +177,23 @@ void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Came
     }
     if (!Paused) Time = FMath::Fmod(Time + Delta*(Slow ? .5 : 1.), Duration);
     Draw(Camera, Athlete);
+}
+
+bool ContinuousCapture::Ball(FVector& Position) const
+{
+    const Take& Clip = Takes[Selected];
+    if (!Clip.Ball.Num()) return false;
+    const double Cursor = FMath::Min(Time*SampleRate, double(Clip.Frames.Num()-1));
+    const int32 A = FMath::Min(FMath::FloorToInt(Cursor), Clip.Frames.Num()-2);
+    auto Read = [&](int32 Index)
+    {
+        const int16* V = &Clip.Ball[3*Index];
+        return FVector(V[0], V[1], V[2])*.1 + FVector(BaselineX, 0, 0);
+    };
+    // A negative height marks a ball that is out of play.
+    if (Clip.Ball[3*A+2] < 0 || Clip.Ball[3*A+5] < 0) return false;
+    Position = FMath::Lerp(Read(A), Read(A+1), Cursor-A);
+    return true;
 }
 
 FString ContinuousCapture::Status() const

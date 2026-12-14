@@ -51,6 +51,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
 | `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
 | `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
+| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings cut together](docs/animation-plan.md#step-2-first-look) and writes a take for `capture film`. Needs NumPy and the source trials. |
 | `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 

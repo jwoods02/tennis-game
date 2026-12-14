@@ -17,6 +17,7 @@ public:
     void StartFilm(const FString& Folder, int32 Angle);
     void Update(APlayerController& Controller, ACameraActor& Camera, UProceduralMeshComponent& Athlete, double Delta);
     FString Status() const;
+    bool Ball(FVector& Position) const;
     bool ShowControls = true;
 
 private:
@@ -30,6 +31,7 @@ private:
         int32 Player, Start;
         float ShoePitch;
         TArray<Frame> Frames;
+        TArray<int16> Ball;
         HumanPose Sample(double Seconds) const;
     };
 
