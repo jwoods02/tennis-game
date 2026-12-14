@@ -21,7 +21,7 @@ class RecordedRally
     {
         int32 Center, Side;
         FVector Palm;
-        bool TwoHands;
+        bool Slice;
     };
     struct StepClip { int32 Start, End; };
     struct Passage
@@ -38,6 +38,7 @@ public:
     struct Library
     {
         bool Load();
+        bool LoadPack(bool Slice);
         TArray<Frame> Frames;
         TArray<Swing> Swings;
         TArray<StepClip> Steps;

@@ -25,7 +25,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("automated"),bDemo);
     if (bRecorded) Json->WriteValue(TEXT("recorded"),true);
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
-    const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
+    const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("lob")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
     Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : TEXT("manual"));
     Json->WriteValue(TEXT("holding"),Actor.Holding);
@@ -37,6 +37,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("carryCm"),FMath::RoundToInt(Actor.CarryDistance));
     Json->WriteValue(TEXT("cpuLevel"),Match.LevelName());
     Json->WriteValue(TEXT("rescued"),Actor.Rescued);
+    Json->WriteValue(TEXT("quality"),Actor.Quality);
     Json->WriteValue(TEXT("balance"),Actor.Balance);
     Json->WriteValue(TEXT("gapCm"),FVector::Dist2D(Actor.Setup,Actor.Player));
     Json->WriteValue(TEXT("horizontalKmh"),Game.B.V.Size2D()*.036);
@@ -105,6 +106,7 @@ Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
         Record(Held ? TEXT("release") : TEXT("decision"),Far,Stick);
     if (E==Event::Hit) Record(TEXT("shot"),Far,Stick);
     if (E==Event::Bounce) Record(TEXT("bounce"),Far,Stick);
+    if (E==Event::Fence) Record(TEXT("fence"),Far,Stick);
     if (E==Event::Net) Record(TEXT("net"),Far,Stick);
     if (E==Event::Miss) Record(TEXT("miss"),Far,Stick);
     if (Points!=Match.Played) Record(TEXT("end"),Far,Stick);

@@ -49,7 +49,12 @@ bool TrackReturn(const Practice& G,ReturnSample& Sample)
     {
         const Event E=B.Advance();
         Sample.Apex=FMath::Max(Sample.Apex,B.P.Z);
-        if (E==Event::Net) return false;
+        if (E==Event::Net)
+        {
+            Sample.Error=FVector::Dist2D(B.P,G.Target());
+            Sample.Net=B.NetClearance;
+            return true;
+        }
         if (E!=Event::Bounce) continue;
         Sample.Flight=(i+1)*Step;
         Sample.Net=B.NetClearance;
@@ -63,13 +68,12 @@ bool TrackReturn(const Practice& G,ReturnSample& Sample)
 
 bool PlayReturn(Rally Match,Practice G,Stroke Type,int Hold,double Timing,ReturnSample& Sample)
 {
-    G.Settings.Values[int(Setting::Return)]=int(Type);
     const int Release=G.HitFrame-FMath::RoundToInt((Windup-Timing)/Step);
     const int Wing=G.Side;
     const FVector Contact=G.Contact;
     for (int i=0;i<960 && !Match.Played;++i)
     {
-        if (G.Frame==Release-Hold) G.Press();
+        if (G.Frame==Release-Hold) G.Press(Type);
         if (G.Frame==Release) G.Release();
         if (Match.Tick(G,{},false)!=Event::Hit) continue;
         const Ball& Opposite=Match.Opponent.B;
@@ -85,10 +89,10 @@ bool CheckReleaseTiming()
 {
     struct Attempt { int TicksLeft; bool Hit; const TCHAR* Label; };
     const Attempt Cases[]={
-        {76,false,TEXT("Early release")},{75,true,TEXT("Rescued")},
+        {96,false,TEXT("Early release")},{94,true,TEXT("Rescued")},
         {56,true,TEXT("Early")},{55,true,TEXT("Clean")},{37,true,TEXT("Clean")},
         {19,true,TEXT("Clean")},{18,true,TEXT("Late")},{1,true,TEXT("Rescued")},
-        {0,false,TEXT("Late release")},{-1,false,TEXT("Late release")}
+        {0,true,TEXT("Rescued")}
     };
     int ContactFrame=0;
     for (int Wing : {-1,1})
@@ -99,14 +103,19 @@ bool CheckReleaseTiming()
         Feed.Receive({.Width=Y,.From=Y});
         if (Feed.Side!=Wing || Feed.HitFrame<=88 || (ContactFrame && Feed.HitFrame!=ContactFrame)) return false;
         ContactFrame=Feed.HitFrame;
-        for (int i=0;i<ContactFrame-88;++i) Feed.Tick({});
+        for (int i=0;i<ContactFrame-113;++i) Feed.Tick({});
         for (const Attempt& A : Cases)
         {
             Practice G=Feed;
-            const int LoadAt=A.TicksLeft<37 ? 37 : 88;
-            for (int i=88;i>LoadAt;--i) G.Tick({});
+            const int LoadAt=A.TicksLeft<37 ? 37 : 113;
+            for (int i=113;i>LoadAt;--i) G.Tick({});
             G.Press();
-            for (int i=LoadAt;i>A.TicksLeft;--i) G.Tick({});
+            for (int i=LoadAt;i>FMath::Max(1,A.TicksLeft);--i) G.Tick({});
+            if (!A.TicksLeft)
+            {
+                if (G.Tick({})!=Event::Hit || G.Holding || !G.Rescued) return false;
+                continue;
+            }
             G.Release();
             const bool Timing=G.Committed==A.Hit && FMath::Abs(G.Error-(Windup-A.TicksLeft*Step))<1.e-6;
             Event E=Event::None;
@@ -121,7 +130,7 @@ bool CheckReleaseTiming()
             }
         }
         // Crossing the planned contact just before pressing must not switch wings or reset the clock.
-        for (int i=88;i>37;--i) Feed.Tick({});
+        for (int i=113;i>37;--i) Feed.Tick({});
         Feed.Player.Y+=Wing*180;
         Feed.Press();
         if (!Feed.Holding || Feed.Side!=Wing || Feed.HitFrame!=ContactFrame) return false;
@@ -147,7 +156,7 @@ bool CheckStrokeBalance(Practice Feed,Stroke Type)
         Set.Error<FMath::Min(Rushed.Error,Stretch.Error);
 }
 
-bool CheckLoopTargets()
+bool CheckLobTargets()
 {
     int Trials=0, RushedOut=0;
     double Clearance=1.e9, Low=1.e9, High=0;
@@ -157,9 +166,9 @@ bool CheckLoopTargets()
     {
         Practice Feed;
         constexpr double Speeds[]={2080,1760,2550}, Spins[]={42,236,-127};
-        Feed.Settings.Values[int(Setting::Return)]=int(Stroke::Loop);
         Feed.Assist=true;
         Feed.Receive({.Width=(Wing>0 ? 99. : -81.)*1880/2320,.Pace=Speeds[Pace],.Spin=Spins[Spin]});
+        Feed.Return=Stroke::Lob;
         if (Feed.Side!=Wing || !Feed.FirstBounce || Feed.HitFrame<=Feed.FirstBounce) return false;
         Feed.Player=Feed.Setup;
         for (;Feed.Frame<Feed.HitFrame;++Feed.Frame) Feed.B.Advance();
@@ -185,7 +194,7 @@ bool CheckLoopTargets()
                 if (G.Strike()!=Event::Hit || !TrackReturn(G,Shot) || (!Rush && !Shot.In) ||
                     Shot.Pace<=Last.Pace || Shot.Horizontal<=Last.Horizontal || (Charge>0 && Shot.Flight>=Last.Flight))
                 {
-                    UE_LOG(LogTemp,Error,TEXT("Loop failure: wing %d feed %d/%d aim %.1f/%.1f rush %d charge %.2f pace %.2f -> %.2f"),
+                    UE_LOG(LogTemp,Error,TEXT("Lob failure: wing %d feed %d/%d aim %.1f/%.1f rush %d charge %.2f pace %.2f -> %.2f"),
                         Wing,Pace,Spin,Aim.X,Aim.Y,Rush,Charge,Last.Pace,Shot.Pace);
                     return false;
                 }
@@ -198,8 +207,61 @@ bool CheckLoopTargets()
             }
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Mixed loops: %d trials, %d rushed out, lowest clearance %.0f cm, apex %.0f to %.0f cm"),
+    UE_LOG(LogTemp,Display,TEXT("Mixed lobs: %d trials, %d rushed out, lowest clearance %.0f cm, apex %.0f to %.0f cm"),
         Trials,RushedOut,Clearance,Low,High);
+    return true;
+}
+
+bool CheckPlacement()
+{
+    for (int Wing : {-1,1})
+    {
+        Practice Feed;
+        Feed.Settings.Values[int(Setting::Movement)]=2;
+        Feed.Assist=true;
+        const double Lane=Wing>0 ? 99. : -81.;
+        Feed.Receive({.Width=Lane,.From=Lane});
+        if (Feed.Side!=Wing || Feed.HitFrame<193) return false;
+        double Short=0;
+        for (int Ticks : {16,154})
+        {
+            Practice G=Feed;
+            const FVector Aim(0,-Wing,0);
+            while (G.Frame<G.HitFrame-37-Ticks) G.Tick({});
+            if (!G.Press(Stroke::Topspin,Aim)) return false;
+            for (int i=0;i<Ticks;++i) G.Tick(Aim);
+            G.Release();
+            while (G.Frame<G.HitFrame && G.State==Phase::Incoming) G.Tick({});
+            if (G.State!=Phase::Outgoing) return false;
+            for (int i=0;i<720 && !G.B.Bounces;++i)
+                if (G.B.Advance()==Event::Net) return false;
+            const FVector At=G.B.Bounce;
+            UE_LOG(LogTemp,Display,TEXT("Topspin wing %d hold %.0f ms: depth %.0f width %.0f cm"),Wing,Ticks*Step*1000,At.X,At.Y);
+            if (!G.B.Bounces || -Wing*At.Y<335 || FMath::Abs(At.Y)>Sideline || At.X>Baseline) return false;
+            if (Ticks==16)
+            {
+                Short=At.X;
+                if (Short<360 || Short>640) return false;
+            }
+            else if (At.X<Short+220) return false;
+        }
+        Practice Cut=Feed;
+        Cut.Player=Cut.Setup;
+        Cut.Return=Stroke::Slice;
+        Cut.Charge=1;
+        for (;Cut.Frame<Cut.HitFrame;++Cut.Frame) Cut.B.Advance();
+        if (Cut.Strike()!=Event::Hit || Cut.B.Spin.Z*Wing<65) return false;
+        const FVector From=Cut.B.P, To=Cut.Target();
+        double Bend=0;
+        for (int i=0;i<720 && !Cut.B.Bounces;++i)
+        {
+            if (Cut.B.Advance()==Event::Net) return false;
+            const double Straight=FMath::Lerp(From.Y,To.Y,(Cut.B.P.X-From.X)/(To.X-From.X));
+            Bend=FMath::Max(Bend,Wing*(Straight-Cut.B.P.Y));
+        }
+        UE_LOG(LogTemp,Display,TEXT("Slice wing %d bend %.1f cm, target error %.1f cm"),Wing,Bend,FVector::Dist2D(To,Cut.B.Bounce));
+        if (!Cut.B.Bounces || Bend<15 || FVector::Dist2D(To,Cut.B.Bounce)>35) return false;
+    }
     return true;
 }
 
@@ -207,7 +269,7 @@ bool CheckMixedReturns()
 {
     Rally Match;
     Match.Random.Initialize(481);
-    bool Valid=CheckLoopTargets();
+    bool Valid=CheckLobTargets() && CheckPlacement();
     for (int Wing : {-1,1})
     {
         Practice Feed;
@@ -220,7 +282,7 @@ bool CheckMixedReturns()
         }
         while (Feed.Side!=Wing || Feed.ReleaseIn<.85 || FVector::Dist2D(Feed.Setup,Feed.Player)>30);
         ReturnSample Full[4];
-        for (Stroke Type : {Stroke::Topspin,Stroke::Flat,Stroke::Slice,Stroke::Loop})
+        for (Stroke Type : {Stroke::Topspin,Stroke::Flat,Stroke::Slice,Stroke::Lob})
         {
             Valid&=CheckStrokeBalance(Feed,Type);
             ReturnSample Previous;
@@ -250,7 +312,7 @@ bool CheckMixedReturns()
         }
         const auto& Top=Full[int(Stroke::Topspin)];
         const auto& Flat=Full[int(Stroke::Flat)];
-        const auto& Loop=Full[int(Stroke::Loop)];
+        const auto& Loop=Full[int(Stroke::Lob)];
         Valid&=Flat.Spin<Top.Spin && Top.Spin<Loop.Spin && Loop.Apex>Top.Apex;
     }
     return Valid;

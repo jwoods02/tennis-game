@@ -124,6 +124,7 @@ void CourtSteps::Advance(DriveMotion& D,const Practice& G,double Read)
                     S.Duration=FMath::Min(S.Duration,.17+.031*Run);
             }
         }
+        if (G.State==Phase::Result && !Hopping) S.Duration=FMath::Max(.24,S.Duration);
         S.Duration=Step*FMath::RoundToInt(S.Duration/Step);
         Legs[i].Tracking=Tracking;
         Legs[i].Avoidance=V::ZeroVector;

@@ -89,7 +89,6 @@ static bool CheckMixedRally()
     A.Random.Initialize(712673);
     B.Random.Initialize(712673);
     Practice First, Repeat;
-    First.Settings.Values[int(Setting::Return)]=int(Stroke::Slice);
     bool Left=false, Right=false, Deep=false, Short=false;
     for (int i=0;i<24;++i)
     {
@@ -102,7 +101,7 @@ static bool CheckMixedRally()
         Right|=Bounce.Y>150;
         Deep|=Bounce.X<-815;
         Short|=Bounce.X>-720;
-        First.Press();
+        First.Press(Stroke::Slice);
         if (!First.Holding || First.Return!=Stroke::Slice) return false;
     }
     if (!Left || !Right || !Deep || !Short) return false;
@@ -140,6 +139,7 @@ static bool CheckRallyControl()
             if (AutoFrames && !Match.FarReceiving && ((Near.Setup-Near.Player)|Near.Velocity)<=0) return false;
             Practice Direct=Near;
             Direct.Assist=true;
+            Direct.RunCap=Athletics::For(Direct.Settings).Top;
             Direct.Destination=FVector::ZeroVector;
             for (int i=0;i<192;++i)
             {
@@ -205,9 +205,113 @@ static bool CheckCourtPace()
         Low<72 && High>105 && Chases>=3 && Shuffles>=3 && Recoveries>=8 && Settled*2>Recoveries;
 }
 
+static bool CheckPlayThrough()
+{
+    for (bool Far : {false,true})
+    for (int Kind=0;Kind<4;++Kind)
+    {
+        Rally Match;
+        Practice Near;
+        Match.Start(Near);
+        Match.FarReceiving=Far;
+        Practice& Receiver=Far ? Match.Opponent : Near;
+        Practice& Sender=Far ? Near : Match.Opponent;
+        Sender.State=Phase::Outgoing;
+        Receiver.State=Phase::Incoming;
+        Receiver.HitFrame=Receiver.FirstBounce=0;
+        Receiver.B=Ball{};
+        const bool Net=Kind==0, Wide=Kind==1, Long=Kind==2;
+        Receiver.B.P=Net ? FVector(8,0,62) : FVector(Long ? -1250 : -1100,Wide ? 430 : 0,4);
+        Receiver.B.V=Net ? FVector(-2400,0,-100) : FVector(-1800,0,-430);
+        const Event E=Match.Tick(Near,{},false);
+        if (Net)
+        {
+            if (E!=Event::Net || Receiver.B.V.X<=0 || Receiver.B.P.X<=0) return false;
+        }
+        else if (E!=Event::Bounce || Receiver.B.V.Z<=0) return false;
+        const bool Winner=!Net && !Wide && !Long;
+        if (Match.Played!=int(!Winner)) return false;
+        const FVector AtCall=Near.B.P;
+        bool Fence=false;
+        for (int i=0;i<240*3 && Near.FeedNumber==1;++i)
+        {
+            const Event Next=Match.Tick(Near,{},false);
+            if (!i && Near.B.P==AtCall) return false;
+            if (Next==Event::Fence)
+            {
+                if (Receiver.B.V.X<=0 || FMath::Abs(Receiver.B.P.X+BackFence-BallRadius)>.01) return false;
+                Fence=true;
+            }
+            if (Near.FeedNumber==1 && Near.B.P!=Reverse(Match.Opponent.B.P)) return false;
+        }
+        if (Near.FeedNumber!=2 || Match.Played!=1 || Match.Points[Winner ? !Far : Far]!=1 || Fence==Net) return false;
+    }
+    Ball Side;
+    Side.P={200,SideFence-5,80};
+    Side.V={200,1100,15};
+    return Side.Advance()==Event::Fence && Side.V.Y<0 && Side.V.Size()<500;
+}
+
+static bool CheckEarlyLoad()
+{
+    for (int Wing : {-1,1})
+    {
+        Practice G;
+        G.Assist=true;
+        G.Settings.Values[int(Setting::Movement)]=1;
+        G.RunCap=Athletics::For(G.Settings).Top;
+        G.Receive({.Width=Wing*300.,.Pace=1930});
+        if (G.Side!=Wing || FVector::Dist2D(G.Player,G.Setup)<220) return false;
+        const FVector Start=G.Player, Run(0,Wing,0);
+        const FVector Forecast=G.ProjectReach(Run);
+        const int Contact=G.HitFrame;
+        if (!G.Press(Stroke::Topspin,Run)) return false;
+        for (int i=0;i<60;++i) G.Tick(-Run);
+        const double Load=G.Charge;
+        if (!G.Press(Stroke::Slice) || G.Charge!=Load || G.Return!=Stroke::Slice) return false;
+        while (G.ReleaseIn>0) G.Tick(-Run);
+        if (G.Press(Stroke::Flat) || G.Charge!=1 || G.Side!=Wing || G.HitFrame!=Contact) return false;
+        G.Release();
+        while (G.Frame<Contact) G.Tick(-Run);
+        if (G.State!=Phase::Outgoing || G.Return!=Stroke::Slice || G.Aim.Y*Wing>-.95 ||
+            !(G.Contact-G.Player).Equals(Forecast,.01) || FVector::Dist2D(G.Player,Start)<210) return false;
+    }
+    return true;
+}
+
+static bool CheckLaterContact()
+{
+    Practice G;
+    G.State=Phase::Incoming;
+    G.Assist=true;
+    G.Player.X=-1280;
+    G.B.P={-590,99,82};
+    G.B.V={-1100,0,270};
+    G.B.Bounces=1;
+    G.Predict();
+    constexpr int First=100;
+    if (G.Path.Num()<=First+28) return false;
+    G.FirstBounce=1;
+    G.HitFrame=First;
+    G.Contact=G.Path[First];
+    G.Setup=G.Contact-FVector(50,99,G.Contact.Z);
+    const FVector Forecast=G.ProjectReach();
+    if (!G.Press() || G.HitFrame<=First || G.HitFrame>First+28 || G.Side!=1) return false;
+    const int Planned=G.HitFrame;
+    for (int i=0;i<Planned;++i)
+    {
+        if (G.Holding && G.ReleaseIn<=0) G.Release();
+        G.Tick({});
+    }
+    return G.State==Phase::Outgoing && G.Frame==Planned && (G.Contact-G.Player).Equals(Forecast,.01);
+}
+
 bool CheckRally()
 {
-    if (!CheckRunningLoad() || !CheckMixedRally() || !CheckRallyControl() || !CheckCourtPace()) return false;
+    const bool Early=CheckEarlyLoad() && CheckLaterContact(), Through=CheckPlayThrough();
+    UE_LOG(LogTemp,Display,TEXT("Rally inputs: early load %d play through %d"),Early,Through);
+    const bool Load=CheckRunningLoad(), Mixed=CheckMixedRally(), Control=CheckRallyControl(), Court=CheckCourtPace();
+    UE_LOG(LogTemp,Display,TEXT("Rally checks: load %d mixed %d control %d pace %d"),Load,Mixed,Control,Court);
     Practice Running;
     Running.State=Phase::Outgoing;
     Running.Assist=true;
@@ -233,10 +337,9 @@ bool CheckRally()
         for (int i=0;i<600 && Stationary.State==Phase::Incoming;++i)
         {
             if (Stationary.Holding && Stationary.ReleaseIn<=0) Stationary.Release();
-            const double Until=(Stationary.HitFrame-Stationary.Frame)*Step;
             Stationary.Tick({});
             const double Travel=FVector::Dist2D(Stationary.Player,Start);
-            if (Travel>(Until>AdjustmentWindow ? .1 : AdjustmentLimit+.1)) return false;
+            if (Travel>AdjustmentLimit+1) return false;
         }
         if (Stationary.State!=Phase::Result || Stationary.AssistDistance<40) return false;
         for (int i=0;i<180 && FVector::Dist2D(Wide.Player,Wide.Setup)>195;++i)
@@ -330,9 +433,9 @@ bool CheckRally()
     }
     UE_LOG(LogTemp,Display,TEXT("Rally test: %d/%d hits, longest %d, heights %.1f to %.1f cm, %d points"),
         Returns[0],Returns[1],Match.Longest,Low,High,Match.Played-8);
-    UE_LOG(LogTemp,Display,TEXT("Rally mix: topspin %d flat %d slice %d loop %d, mean horizontal pace %.1f"),
+    UE_LOG(LogTemp,Display,TEXT("Rally mix: topspin %d flat %d slice %d lob %d, mean horizontal pace %.1f"),
         Strokes[0],Strokes[1],Strokes[2],Strokes[3],PaceSum/FMath::Max(1,Returns[0]+Returns[1]));
-    return Match.Longest>=5 && Returns[1]>5 && Low<65 && Match.Played>8 &&
+    return Early && Through && Load && Mixed && Control && Court && Match.Longest>=5 && Returns[1]>5 && Low<65 && Match.Played>8 &&
         Strokes[0] && Strokes[1] && Strokes[2] && Strokes[3];
 }
 }

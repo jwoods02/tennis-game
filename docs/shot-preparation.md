@@ -18,7 +18,7 @@ These are observations about the controls described in the manuals. The animatio
 
 ## The topspin button
 
-For the first playable test, try direct shot selection with **A flat, B topspin, X slice and Y lob**. This would replace today's shot cycling. Move the existing start and guide commands before trying it. Test a timed tap for control and release timing for a held stroke. Keep the hold-through-contact scheme as a comparison if release timing distracts from reading the ball.
+The [playable rally](../README.md#rally-against-the-cpu-on-mac) uses **A flat, B topspin, X slice and Y lob**. Test a timed tap across court for a shorter topspin angle, then compare a held release. The table describes the intended feel and animation, including work still to do.
 
 | You do this | You should see this | What it buys you |
 | --- | --- | --- |

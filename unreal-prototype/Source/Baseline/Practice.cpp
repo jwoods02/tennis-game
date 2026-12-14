@@ -2,11 +2,32 @@
 
 namespace Tennis
 {
+namespace
+{
+double SpacingError(FVector Reach,int Wing)
+{
+    const double Gap=FMath::Abs(Reach.Y-(Wing>0 ? 99 : -81));
+    return FMath::Max(FMath::SmoothStep(7.,63.,Gap),
+        FMath::SmoothStep(7.,46.,FMath::Abs(Reach.X-50.)));
+}
+
+double TimingError(double Error,double Charge)
+{
+    return FMath::SmoothStep(.066-.036*Charge,.19-.032*Charge,FMath::Abs(Error));
+}
+}
+
 FVector Practice::Target() const
 {
-    const double Cross=Assist ? FMath::SmoothStep(50.,290.,-Contact.Y*Aim.Y) : 0.;
+    const double Cross=FMath::SmoothStep(50.,290.,-Contact.Y*Aim.Y);
     const double Angle=Cross*FMath::SmoothStep(.45,.95,FMath::Abs(Aim.Y));
-    return {930+Aim.X*165-Angle*155,Aim.Y*(332+Angle*48),0};
+    const bool Lob=Return==Stroke::Lob;
+    const double Tap=Return==Stroke::Topspin ? 1.-FMath::SmoothStep(.18,.63,Charge) : 0.;
+    const double Wide=FMath::SmoothStep(.28,.92,FMath::Abs(Aim.Y));
+    const double Depth=(Lob ? 1010. : 932.)+Aim.X*(Lob ? 142. : 210.)-Angle*(Lob ? 45. : 162.);
+    const double Width=(Lob ? 310. : 356.)+Angle*34.;
+    return {FMath::Lerp(Depth,710.+Aim.X*156.-Wide*192.,Tap),
+        Aim.Y*FMath::Lerp(Width,393.,Tap),0};
 }
 
 void Practice::Predict()
@@ -15,11 +36,11 @@ void Practice::Predict()
     Path.Add(B.P);
     Ball Copy=B;
     FirstBounce=0;
-    while (Path.Num()<960 && Copy.P.X>-1500 && Copy.Bounces<2)
+    while (Path.Num()<1200 && Copy.P.X>-1620 && Copy.Bounces<2)
     {
-        const Event Event=Copy.Advance();
-        if (Event==Event::Net) break;
-        if (Event==Event::Bounce && !FirstBounce) FirstBounce=Path.Num();
+        const Event E=Copy.Advance();
+        if (E==Event::Net || E==Event::Fence) break;
+        if (E==Event::Bounce && !FirstBounce) FirstBounce=Path.Num();
         Path.Add(Copy.P);
     }
 }
@@ -30,21 +51,22 @@ void Practice::Plan()
     const Athletics& Body=Athletics::For(Settings);
     const int Previous=HitFrame;
     const int PreviousWing=Side;
+    const double BrakeTime=Velocity.Size2D()/(Body.Brake*B.Court.Traction);
     for (int i=FMath::Max(FirstBounce+1,Frame+2);i<Path.Num()-1;i+=2)
     {
         const FVector P=Path[i];
-        if (P.X < -1340 || P.X > -650 || P.Z<33 || P.Z>175) continue;
+        if (P.X < -1570 || P.X > -605 || P.Z<29 || P.Z>178) continue;
         const double Left=(i-Frame)*Step;
-        const FVector Projected=Player+Velocity*FMath::Min(.16,Left);
+        const FVector Projected=Player+Velocity*FMath::Min(.5*BrakeTime,Left);
         for (int Wing : {-1,1})
         {
             const FVector Goal(P.X-50,P.Y-(Wing>0 ? 99 : -81),0);
             const double Travel=FVector::Dist2D(Goal,Projected);
             const double Rush=FMath::Max(0.,Travel-Body.ReachSpeed*FMath::Max(0.,Left-Body.ReachDelay));
             const double Height=FMath::Abs(P.Z-102);
-            const double Score=.36*Travel+3*Rush+.62*Height+1.6*FMath::Max(0.,Height-32)
-                +2*FMath::Max(0.,FMath::Abs(Goal.Y)-490)
-                +(Previous ? .45*FMath::Abs(i-Previous)+(Wing==PreviousWing ? 0 : 15) : 0);
+            const double Score=.45*Travel+3*Rush+.58*Height+1.5*FMath::Max(0.,Height-32)
+                +2*FMath::Max(0.,FMath::Abs(Goal.Y)-550)
+                +(Previous ? .5*FMath::Abs(i-Previous)+(Wing==PreviousWing ? 0 : 34) : 0);
             if (Score>=Best) continue;
             Best=Score;
             HitFrame=i;
@@ -64,25 +86,62 @@ void Practice::Receive(const FeedShot& Shot)
     if (FirstBounce) Plan();
     State=Phase::Incoming;
     Feedback.Reset();
+    MissReason.Reset();
     Pace=0;
     Holding=Committed=Released=false;
     Charge=0;
     Swing=1;
     Aim=FVector::ZeroVector;
-    Return=Stroke(Settings.Get(Setting::Return));
+    Return=Stroke::Topspin;
 }
 
-void Practice::Press()
+bool Practice::Press(Stroke Type,FVector Direction)
 {
-    if (Holding || Swing<Duration+.64 || State!=Phase::Incoming) return;
-    if (ReleaseIn>.26) Plan();
+    if (State!=Phase::Incoming || Committed || HitFrame<=Frame || Swing<Duration+.45) return false;
+    if (Holding)
+    {
+        if (ContactIn()<=.26 || Type==Return) return false;
+        Return=Type;
+        return true;
+    }
     Holding=true;
     Released=false;
     Charge=0;
     Aim=FVector::ZeroVector;
-    Return=Stroke(Settings.Get(Setting::Return));
-    Carry=UnassistedVelocity=Velocity;
-    CarryDistance=0;
+    Return=Type;
+    MissReason.Reset();
+    CarryDistance=AssistDistance=0;
+    const FVector Gap=Setup-Player;
+    const FVector Heading=Gap.GetSafeNormal2D();
+    Running=(Velocity|Heading)>65 || (Direction|Heading)>.32 || (PreviousStick|Heading)>.32;
+    Approach=Assist && !Running ? Player+Gap.GetClampedToMaxSize(AdjustmentLimit) : Setup;
+    if (Assist && Path.IsValidIndex(HitFrame) && OutsideStrikeZone(ProjectReach()))
+    {
+        // Keep the wing. Search the same bounce for a nearby ball the moving player can actually reach.
+        Practice Later=*this;
+        const int Original=HitFrame, Last=FMath::Min(Path.Num()-2,Original+28);
+        double Best=BIG_NUMBER;
+        for (int i=HitFrame+2;i<=Last;i+=2)
+        {
+            const FVector P=Path[i];
+            if (P.Z<26 || P.Z>178 || P.X< -1570) continue;
+            Later.HitFrame=i;
+            Later.Contact=P;
+            Later.Setup=P-FVector(50,Side>0 ? 99 : -81,P.Z);
+            Later.Approach=Running ? Later.Setup : Player+(Later.Setup-Player).GetClampedToMaxSize(AdjustmentLimit);
+            const FVector Reach=Later.ProjectReach();
+            if (OutsideStrikeZone(Reach)) continue;
+            const double Cost=SpacingError(Reach,Side)*55+.55*FMath::Abs(P.Z-102)+.85*(i-Original);
+            if (Cost>=Best) continue;
+            Best=Cost;
+            Contact=P;
+            Setup=Later.Setup;
+            Approach=Later.Approach;
+            HitFrame=i;
+        }
+        ReleaseIn=ContactIn()-Windup;
+    }
+    return true;
 }
 
 void Practice::Release()
@@ -93,13 +152,11 @@ void Practice::Release()
     Grace=.22;
     Released=State==Phase::Incoming && HitFrame && FirstBounce;
     Error=-ReleaseIn;
-    if (FMath::Abs(Error)>=.16)
-        MissReason=Error<0 ? TEXT("Early release") : TEXT("Late release");
-    Committed=State==Phase::Incoming && FMath::Abs(Error)<.16 && HitFrame>Frame;
-    Duration=Committed ? FMath::Max(Step,Windup-Error) : Windup;
+    Committed=State==Phase::Incoming && Error>=-EarlyLimit && HitFrame>Frame;
+    Duration=Committed ? FMath::Max(Step,ContactIn()) : FMath::Min(.30,FMath::Max(Windup,ContactIn()));
     if (!Committed)
     {
-        if (MissReason.IsEmpty()) MissReason=TEXT("Late release");
+        MissReason=Error<0 ? TEXT("Early release") : TEXT("Late release");
         Contact=Player+FVector(50,Side>0 ? 99. : -81.,100);
     }
 }
@@ -112,41 +169,38 @@ void Practice::Finish(const TCHAR* Message)
     Holding=Committed=false;
 }
 
-SwingIntent SwingIntent::Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing)
+SwingIntent SwingIntent::Plan(Stroke Type,double Power,double Error,double Balance,FVector Reach,int Wing)
 {
     const double Low=FMath::SmoothStep(10.,63.,94.-Reach.Z);
     const double High=FMath::SmoothStep(7.,63.,Reach.Z-103.);
-    const double Gap=FMath::Abs(Reach.Y-(Wing>0 ? 99 : -81));
-    const double Spacing=FMath::Max(FMath::SmoothStep(6.,61.,Gap),
-        FMath::SmoothStep(8.,39.,FMath::Abs(Reach.X-50.)));
-    const double Rushed=FMath::SmoothStep(Green*.6,.164,FMath::Abs(TimingError));
+    const double Spacing=SpacingError(Reach,Wing);
+    const double Rushed=TimingError(Error,Power);
     const double Load=FMath::Clamp(Power,0.,1.);
-    const double Transfer=(.77+.23*Balance)*(1.-.2*Spacing-.11*Rushed)*(1.-.12*Low-.06*High);
+    const double Transfer=(.64+.36*Balance)*(1.-.32*Spacing-.18*Rushed)*(1.-.19*Low-.11*High);
     const double Up=.24*Low-.12*High;
     switch (Type)
     {
-    case Stroke::Flat:  return {(1040.+1240.*Load)*Transfer,.16+Up};
-    case Stroke::Slice: return {(835.+660.*Load)*Transfer,-.39+.13*Low-.1*High};
-    case Stroke::Loop:  return {(680.+680.*Load)*Transfer,.86+.18*Low-.21*High};
-    default:            return {(950.+1080.*Load)*Transfer,.39+Up};
+    case Stroke::Flat:  return {(1070.+1550.*Load)*Transfer,.065+.024*Low};
+    case Stroke::Slice: return {(865.+740.*Load)*Transfer,-.44+.12*Low-.08*High};
+    case Stroke::Lob:   return {(680.+625.*Load)*Transfer,.94+.18*Low-.15*High};
+    default:            return {(980.+1230.*Load)*Transfer,.44+Up};
     }
 }
 
 bool Practice::OutsideStrikeZone(FVector Reach) const
 {
     const double Width=Reach.Y*Side;
-    return Width>149 || Width<15 || FMath::Abs(Reach.X-50)>38 || Reach.Z>175 || Reach.Z<28;
+    return Width>159 || Width<5 || FMath::Abs(Reach.X-50)>52 || Reach.Z>180 || Reach.Z<24;
 }
 
 Event Practice::Strike()
 {
     Committed=false;
     const FVector Reach=B.P-Player;
-    const double Stretch=FMath::Abs(Reach.Y-(Side>0 ? 99 : -81));
     if (B.Bounces!=1 || OutsideStrikeZone(Reach))
     {
-        const bool Wide=FMath::Abs(Reach.Y)>149 || Reach.Y*Side<15;
-        MissReason=Reach.Z>175 ? TEXT("Too high") : Reach.Z<28 ? TEXT("Too low") :
+        const bool Wide=FMath::Abs(Reach.Y)>159 || Reach.Y*Side<5;
+        MissReason=Reach.Z>180 ? TEXT("Too high") : Reach.Z<24 ? TEXT("Too low") :
             Wide ? (Reach.Y>0 ? TEXT("Move right") : TEXT("Move left")) :
             Reach.X>50 ? TEXT("Move forward") : TEXT("Move back");
         Finish(TEXT("Move into position"));
@@ -156,59 +210,65 @@ Event Practice::Strike()
     SpeedAtHit=Velocity.Size2D();
     RunOut=FMath::SmoothStep(85.,210.,FMath::Abs(Velocity.Y))*FMath::Sign(Velocity.Y);
     ContactHeight=Reach.Z;
-    Rescued=Stretch>27 || FMath::Abs(Reach.X-50)>23 || FMath::Abs(Error)>.126;
-    const double Timing=1-FMath::SmoothStep(Green,.17,FMath::Abs(Error));
-    const double Difficulty=FMath::Clamp((FMath::Abs(Reach.Z-105)-25)/65,0.,1.);
-    const double Control=Timing*(.64+.36*Balance)*(1-.26*Difficulty-.008*Stretch);
-    const bool Slice=Return==Stroke::Slice;
-    Delivery=SwingIntent::Plan(Return,Charge,Error,Balance,Reach,Side);
-    const double Rotation=FMath::Clamp(Delivery.Forward*Delivery.Lift*.29,-210.,320.)*(.8+.2*Control);
+    const double Spacing=SpacingError(Reach,Side);
+    const double Rushed=TimingError(Error,Charge);
+    const double Difficulty=FMath::SmoothStep(23.,76.,FMath::Abs(Reach.Z-105));
+    const double Unsteady=FMath::Clamp(1.-Balance,0.,1.);
+    Quality=(1.-.62*Spacing)*(1.-.53*Rushed)*(1.-.77*Unsteady)*(1.-.41*Difficulty);
+    Rescued=Spacing>.37 || FMath::Abs(Error)>.126 || Quality<.55;
+    const bool Slice=Return==Stroke::Slice, Flat=Return==Stroke::Flat, Lob=Return==Stroke::Lob;
+    const double Block=Assist && !Lob ? FMath::SmoothStep(.12,.15,Error) : 0.;
+    const double Power=Charge*(1.-.36*Block);
+    Delivery=SwingIntent::Plan(Return,Power,Error,Balance,Reach,Side);
+    const double Rotation=FMath::Clamp(Delivery.Forward*Delivery.Lift*.29,-240.,340.)*(.78+.22*Quality);
     FVector To=Target();
     if (Assist)
     {
-        const double Quality=Timing*FMath::Clamp(1.-Stretch/105.,0.,1.);
-        To.Y=FMath::Lerp(Aim.Y*304,To.Y,Quality);
-        To.X=FMath::Lerp(930+Aim.X*165,To.X,Quality);
+        const double Safety=FMath::Max(Block,Flat ? FMath::SmoothStep(.2,.66,Spacing) : 0.);
+        To.Y*=1.-.15*Safety;
+        To.X=FMath::Lerp(To.X,880.,.29*Safety);
     }
-    To.Y+=Error*(620*(1-Timing))*Side;
-    To.X-=100*(1-Control);
     const FVector Normal=(To-B.P).GetSafeNormal2D();
-    // Normal rebound off a moving string bed; incoming pace also powers a short block.
     const double Closing=FMath::Max(0.,-(B.V|Normal));
     const double RacketSpeed=Delivery.Forward+(Velocity|Normal)*.28;
     const double Rebound=.36*Closing+1.36*RacketSpeed;
-    const double MinimumFlight=(Slice ? .91 : Return==Stroke::Flat ? .65 : .7)+.15*Difficulty;
+    const double MinimumFlight=(Slice ? .87 : Flat ? .54 : .61)+.12*Difficulty;
     const double Distance=FVector::Dist2D(B.P,To);
     double Speed=FMath::Clamp(Rebound,Distance/1.28,Distance/MinimumFlight);
-    if (Return==Stroke::Loop)
-    {
-        // Bias weak loops toward the range speed so a slower swing doesn't require a towering lob.
-        const double RangeSpeed=FMath::Sqrt(981.*Distance);
-        Speed=FMath::Lerp(RangeSpeed,Rebound,Rebound<RangeSpeed ? .2 : .5);
-    }
-    Speed*=Athletics::For(Settings).BallPace;
+    if (Lob)
+        Speed=FMath::Sqrt(981.*Distance)*(.86+.28*Power*(.45+.55*Quality));
+    else Speed*=Athletics::For(Settings).BallPace;
     const FVector Tangent=FVector::UpVector^Normal;
     const FVector IncomingSlip=FVector::VectorPlaneProject(B.V+(B.Spin^(-Normal*BallRadius)),Normal);
     const FVector IncomingSpin=B.Spin;
-    B=Ball::Launch(B.P,To,Speed,Rotation,B.Court);
-    if (Return!=Stroke::Loop)
+    const double Sidespin=Slice ? Side*(48.+47.*Power)*(.68+.32*Quality) : 0.;
+    B=Ball::Launch(B.P,To,Speed,Rotation,B.Court,Sidespin);
+    if (!Lob)
     {
-        // Trade pace for clearance on low pickups rather than driving straight into the tape.
-        for (int Try=0;Try<5;++Try)
+        // Pick a playable nominal trajectory before applying the actual face and timing errors.
+        for (int Try=0;Try<6;++Try)
         {
             Ball Probe=B;
-            for (int i=0;i<120 && Probe.P.X<0;++i) Probe.Fly(1./120);
-            if (Probe.P.Z>111+8*Control || Speed<=1750) break;
-            Speed*=.93;
-            B=Ball::Launch(B.P,To,Speed,Rotation,B.Court);
+            for (int i=0;i<150 && Probe.P.X<0;++i) Probe.Fly(1./120);
+            if (Probe.P.Z>(Flat ? 109. : Slice ? 117. : 132.) || Speed<=1650) break;
+            Speed*=.94;
+            B=Ball::Launch(B.P,To,Speed,Rotation,B.Court,Sidespin);
         }
     }
-    B.V+=IncomingSlip*(.025+.052*(1-Control));
-    B.Spin+=IncomingSpin*.042+FVector::UpVector*((Velocity|Tangent)*.06+Error*180);
-    B.V.Z+=B.V.Z*.05*(1-Control)+.03*B.V.Size2D()*Error;
+    const double Risk=(.56+.65*Power)*(Flat ? 1.15 : Lob ? .78 : Slice ? .92 : .86);
+    const double Pull=Side*FMath::Sign(Error)*Rushed;
+    const double Jam=Reach.Y*Side<(Side>0 ? 99 : 81) ? 1. : -1.;
+    const double Face=FMath::Sign(Error)*Rushed+.66*Jam*Spacing+.34*Unsteady-.26*Difficulty;
+    B.V+=IncomingSlip*(.012+.034*(1.-Quality));
+    B.V+=Tangent*(Speed*Risk*(.084*Pull+.042*Jam*Side*Spacing+.036*Side*Unsteady));
+    B.V.Z+=Speed*Risk*.043*Face;
+    B.Spin+=IncomingSpin*.035+FVector::UpVector*((Velocity|Tangent)*.055+Error*145);
     Pace=B.V.Size()*.036;
-    Feedback=FMath::Abs(Error)<Green ? TEXT("Clean") : Error<0 ? TEXT("Early") : TEXT("Late");
-    if (Rescued) Feedback=TEXT("Rescued");
+    Feedback=Spacing>.37 ? (Jam>0 ? TEXT("Jammed") : TEXT("Stretched")) :
+        FMath::Abs(Error)>.126 ? TEXT("Rescued") :
+        FMath::Abs(Error)>=Green ? (Error<0 ? TEXT("Early") : TEXT("Late")) :
+        Quality>.89 && Charge>.91 && !Slice && !Lob ? TEXT("Crushed") :
+        Unsteady>.26 ? TEXT("On the run") : TEXT("Clean");
     State=Phase::Outgoing;
     return Event::Hit;
 }
@@ -219,8 +279,9 @@ Event Practice::Tick(FVector Stick)
     Grace=FMath::Max(0.,Grace-Step);
     if (Holding)
     {
-        Charge=FMath::Min(1.,Charge+Step/.68);
-        Aim=FMath::Lerp(Aim,Stick,.075);
+        Charge=FMath::Min(1.,Charge+Step/FullLoad);
+        Aim=FMath::Lerp(Aim,Stick,Charge<.09 ? .36 : .075);
+        if (HitFrame==Frame+1) Release();
     }
     PreviousStick=Stick;
     Move(Stick);
@@ -232,19 +293,11 @@ Event Practice::Tick(FVector Stick)
     }
     if (State==Phase::Outgoing) return Event::None;
     const Event E=B.Advance();
-    if (E==Event::Net)
-    {
-        Finish(TEXT("Net"));
-        return E;
-    }
     ++Frame;
-    if (!HitFrame || !FirstBounce || Frame>HitFrame+12 || B.Bounces>=2)
-    {
-        if (HitFrame && FirstBounce) ReleaseIn=ContactIn()-Windup;
-        if (B.Bounces>=2 || B.P.X < -1750 || Frame>960) return Event::Miss;
-        return E;
-    }
-    if (!Holding && Swing>.8 && Frame%12==0 && ReleaseIn>.3) Plan();
+    if (E==Event::Net || E==Event::Fence) return E;
+    if (B.Bounces>=2 || Frame>1200) return Event::Miss;
+    if (!HitFrame || !FirstBounce) return E;
+    if (!Holding && !Committed && Swing>.8 && Frame%12==0 && ReleaseIn>.3) Plan();
     ReleaseIn=ContactIn()-Windup;
     if (Committed && Frame>=HitFrame) return Strike();
     return E;

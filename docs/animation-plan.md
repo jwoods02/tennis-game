@@ -6,20 +6,20 @@
 
 ## Recorded rally
 
-Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) and press **X**. Play Recorded opens the same game. Both start on Human movement and Competitive with seed 380119. You can change either setting in the pause menu.
+Open [Play Rally.command](../unreal-prototype/Play%20Rally.command) and press **A** or **Enter**. Play Recorded opens the same game. Both start on Balanced movement and Competitive with seed 380119. You can change either setting in the pause menu.
 
-[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. The two players share [118 swings and 2,617 candidate step starts](court-capture.md#live-rally) from 15 trials. Each matches runs to its own speed, direction and pose. When a player loads, the animation projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Backhand slices use one-handed recordings. Those clips have no measured spin or slice labels.
+[RecordedRally](../unreal-prototype/Source/Baseline/RecordedRally.cpp) reads the simulation after each step. The two players share [the same run and swing libraries](court-capture.md#live-rally). Each matches runs to its own speed, direction and pose. When a player loads, the animation projects where the run will finish and chooses a whole swing for the expected reach and height. Backhand drives use two hands. Slices draw from [four separate high-to-low swings](court-capture.md#slice-recordings). Backhand slices release the support hand.
 
 **Preparation and recovery.** The search favours lateral steps that keep the chest facing the net and bring the feet down under braking. As the player slows, the last step keeps playing through a 300 ms blend. The current foot positions guide where the player settles and which leg takes the weight first. The next run or swing can interrupt the blend at any time. Harder swings can keep up to 80 ms more of the recorded finish.
 
 **Waiting.** The [court drills](court-capture.md#live-rally) have no sustained wait for an opponent to hit. The ready stance borrows the hip rise and staggered heel lifts from a change of direction in P10, drill 04, samples 4945–5025. We reduced the movement, kept the forefeet planted and alternated sides. The sway eases during a long wait. Opponent contact doesn't trigger a hop or a turn.
 
-**Late release.** In the first playtest, a backhand on point 15 had just one simulation step between release and contact. Holding the shot used to freeze the racket 95 ms early. Now the swing continues as the ball approaches. Releasing still determines whether the game awards a hit. The [drill check](../unreal-prototype/Source/Baseline/Drills.cpp) compares the racket path at every step of a backhand released on time and another released one tick before contact.
+**Late release.** In the first playtest, a backhand on point 15 had just one simulation step between release and contact. Holding the shot used to freeze the racket 95 ms early. Now the swing continues as the ball approaches. Holding through contact triggers a late block. The [drill check](../unreal-prototype/Source/Baseline/Drills.cpp) compares the racket path at every step of a backhand released on time and another released one tick before contact.
 
 ## What to preserve
 
-- In `./launch.command recorded check`, the opening 33 seconds produced 12 hits on each side. All 1,981 player and ball samples and every playtest event matched the previous build. The [contact check](../unreal-prototype/Scripts/check_recorded.py) checks the hitter, support grip and string centre on both sides, including the far player's rotation into court coordinates.
-- Run `./launch.command recorded drills` for the 20 fixed feeds, the late backhand and the weight shift after stopping in either direction. Run `./launch.command check` for the 67 simulation results. Compare [old and new films](playtesting.md#test-a-change) at game speed. The local reference is `~/git/docs/game/review/both-players/replay.mp4`.
+- Use `./launch.command recorded check` to test 33 seconds of play. The [contact check](../unreal-prototype/Scripts/check_recorded.py) checks the hitter, support grip and string centre on both sides, including the far player's rotation into court coordinates.
+- Run `./launch.command recorded drills` for the 20 fixed feeds, the late backhand and the weight shift after stopping in either direction. Run `./launch.command check` for the simulation results. Compare [old and new films](playtesting.md#test-a-change) at game speed. The local reference is `~/git/docs/game/review/both-players/replay.mp4`.
 - The game still decides reach, timing and whether a hit counts. The racket is fitted to the scheduled contact. A convincing hit can coexist with a frustrating miss. Mark those with **M** or D-pad down and check the [playtest log](playtesting.md#read-a-playtest) before changing the motion.
 
 ## When to expand the library

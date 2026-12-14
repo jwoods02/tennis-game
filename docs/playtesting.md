@@ -8,15 +8,15 @@ Run `check`, `recorded drills` and `recorded check` from `unreal-prototype` afte
 
 | Command | What fails it |
 | --- | --- |
-| `./launch.command check` | Energy gained in flight or at a bounce, spin acting the wrong way, a release scored at the wrong time, a timed shot landing out, or movement outside its [figures](physics.md#movement) |
-| `./launch.command recorded drills` | A lost weight shift, sliding forefeet during the wait, a different backhand path on a last-tick release, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
+| `./launch.command check` | Energy gained in flight or at a bounce, spin acting the wrong way, a release scored at the wrong time, loss of shot variety or control, or movement outside its [figures](physics.md#movement) |
+| `./launch.command recorded drills` | An upward slice, a lost weight shift, sliding forefeet during the wait, a different backhand path on a last-tick release, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
 | `./launch.command recorded check` | Missing hits from either side, a wrong support grip, a misplaced far racket or a string centre more than one ball radius from contact |
 | `./launch.command drills` | A classic animation pose outside its limits on any of the same 20 feeds |
 | `./launch.command rallycheck` | The classic pose limits over a 33-second rally between two scripted players |
 
-`check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Some limits describe today's rules, such as the 160 ms cutoff and every green release landing in. Change those tests when the rule changes.
+`check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Green describes timing. The stress checks allow errors on timed shots and check that risky drives can miss.
 
-The last four drills record problems to fix, so they don't look right yet. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
+The last four drills cover a body ball, a lob, a short ball and a ball left to hit the fence. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
 
 For classic body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`.
 
@@ -28,7 +28,7 @@ For classic body and racket overlaps, run Blender on the exported motion after `
 
 Every rally writes a log to `unreal-prototype/Saved/Playtests/`. `rally-` files are yours and `auto-` files come from scripts. Press D-pad down or M during play to mark a moment. A mark can refer to the previous point.
 
-Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one point. Run `python3 -B Scripts/rally_timing.py --details` for release timing, spacing and misses. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. `carryCm` estimates travel from the existing run. `assistCm` counts the final adjustment beyond that run.
+Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one point. Run `python3 -B Scripts/rally_timing.py --details` for release timing, spacing and misses. Coordinates are world centimetres, velocities are cm/s and spin is rad/s. Positive `timingMs` means late. `carryCm` tracks motion from the run and `assistCm` counts adjustments from a standing load. Check `quality`, `feedback` and `gapCm` alongside the shot and the subsequent bounce, net or fence event.
 
 ## Unreal rally history
 

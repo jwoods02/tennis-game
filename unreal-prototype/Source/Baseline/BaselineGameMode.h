@@ -28,6 +28,7 @@ class ABaselineGameMode : public AGameModeBase
 public:
     ABaselineGameMode();
     virtual void BeginPlay() override;
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void Tick(float DeltaSeconds) override;
     Tennis::Practice Game;
     Tennis::Rally Match;
@@ -42,6 +43,9 @@ public:
     int Selection = 0;
     double Accumulator = 0;
 private:
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
+    FQuat BallTurn=FQuat::Identity;
+    void DisplayBall(FVector Position);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> AthleteMesh;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Rig;
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> FarRig;
@@ -94,6 +98,9 @@ private:
     double SoundUntil = 0;
     double CameraY = 0, CameraSpeed = 0;
     bool bCameraSet = false;
+    double CameraBack=0;
+    int FenceViewPoint=0;
+    double FenceViewSide=0;
     bool bFixedFrames = false;
     int StepsPerFrame[9]{};
     TArray<double> FrameMs;
@@ -107,7 +114,6 @@ class ABaselineHUD : public AHUD
 public:
     virtual void DrawHUD() override;
 private:
-    void DrawBall(FVector Position);
-    UPROPERTY() TObjectPtr<class UTexture2D> Felt;
+    void DrawShadow(FVector Position);
     UPROPERTY() TObjectPtr<class UTexture2D> BallShadow;
 };

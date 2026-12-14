@@ -38,6 +38,19 @@ RLY2 stores 200 Hz samples of 21 joints in millimetres, the two racket direction
 
 Run `python3 -B Scripts/rally_pack.py --check` with NumPy and the same cached trials as CourtSteps. Omit `--check` to rebuild it.
 
+## Slice recordings
+
+[Slices.opt](../unreal-prototype/Content/Player/Slices.opt) contains four separate 1.5 s intervals from the 200 Hz eight-camera data by Emmerson, Needham, Williams and Colyer credited above. Each uses 150 samples before and after the centre below. We selected swings in which the hitting hand starts high, drops as it moves forward and finishes lower. The backhands separate the hands during the swing. The source provides no stroke labels, ball spin or racket markers, so the slice classification and contact frame are estimates.
+
+| Trial | Wing | Centre sample, zero-based |
+| --- | --- | --- |
+| P02-06 | Forehand | 3879 |
+| P02-06 | Backhand | 3481 |
+| P01-05 | Backhand | 4316 |
+| P13-02 | Backhand | 3459 |
+
+The [converter](../unreal-prototype/Scripts/rally_pack.py) scales and centres the recorded body, estimates shaft orientation from the wrist and hand markers, sets an open face and blends into recovery. The game fits the strings to the incoming ball. To reproduce the pack, cache these three trials in `Saved/Locomotion`, then run `python3 -B Scripts/rally_pack.py --slices --check` with NumPy. Omit `--check` to rebuild.
+
 ## Reproduce the pack
 
 From `unreal-prototype`, use Python 3 with NumPy and curl. Blender 5.3's bundled Python works on this Mac. With cached sources omit `--download`. Without `--check` the converter writes the pack to `--output`, which defaults to the game file.

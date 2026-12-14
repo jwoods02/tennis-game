@@ -10,6 +10,7 @@ public class Baseline : ModuleRules
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/CourtSteps.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Continuous.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Rally.opt", StagedFileType.UFS);
+        RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Slices.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Athlete.skin", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Groundstrokes.opt", StagedFileType.UFS);
     }

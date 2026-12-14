@@ -1,12 +1,14 @@
 # Gameplay
 
-For the proposed controls, see [the topspin button](shot-preparation.md#the-topspin-button) and the [Animation North Star](animation-north-star.md). The controls below are playable today.
-
 ## Unreal rally
 
-See [the Mac controls](../README.md#rally-against-the-cpu-on-mac). Try a wide ball. Compare holding A while standing still with starting a run and holding A on the way. The latter should let you prepare without stopping. Try reversing direction after contact: the first step should slow the run before you can push back.
+See [Mac controls](../README.md#rally-against-the-cpu-on-mac). Follow the white bounce ring. Move towards the coloured setup ring and choose a stroke as soon as the forehand or backhand looks reachable. Hold to build power and aim at the far ring. Release when the timing marker enters green. Try the following patterns.
 
-Use Y to check how the predicted bounce, contact and foot position differ. Feeds vary in placement, speed and spin. The CPU times its runs and recoveries to the incoming ball while you keep full stick control. Wide balls can still force a sprint, and both players reset to the middle between points.
+- Tap B in green with the stick across court. Look for a short bounce inside the service line, then drive A into the space you opened. Holding B longer sends it deeper.
+- When the ball crowds you, try X for a low skidding return. Compare this with the pace and risk of loading A in the same space.
+- On the run, try Y to buy recovery time. Use the stick to brake and push back after the plant.
+
+The CPU can attack space, hit behind a recovering player, play at the body, change direction or buy time with a lob. A net ball falls on the hitter’s side. Winners and misses play out towards the fence. D-pad up or G adds trajectory guides.
 
 ## Web controls
 

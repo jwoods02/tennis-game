@@ -22,8 +22,17 @@ FQuat RecordedRally::Frame::Racket() const
 
 bool RecordedRally::Library::Load()
 {
+    if (!LoadPack(false) || !LoadPack(true)) return false;
+    UE_LOG(LogTemp, Display, TEXT("Recorded rally: %d swings, %d steps. Motion adapted from Emmerson, Needham, Williams and Colyer (2026), https://doi.org/10.6084/m9.figshare.32085123.v1 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"), Swings.Num(), Steps.Num());
+    UE_LOG(LogTemp, Display, TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
+    return true;
+}
+
+bool RecordedRally::Library::LoadPack(bool Slice)
+{
     TArray<uint8> Bytes;
-    if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectContentDir()/TEXT("Player/Rally.opt"))) || Bytes.Num()<20)
+    const TCHAR* File = Slice ? TEXT("Player/Slices.opt") : TEXT("Player/Rally.opt");
+    if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectContentDir()/File)) || Bytes.Num()<20)
         return false;
     FMemoryReader Reader(Bytes);
     int32 Magic, Hz, Count, Takes;
@@ -57,10 +66,13 @@ bool RecordedRally::Library::Load()
             {
                 const FVector Support = Strike.Wrist[0]+Strike.HandDirection[0]*8.5;
                 const bool TwoHands = Side<0 && FVector::Dist(Palm,Support)<40;
-                Swings.Add({Center, Side, Palm, TwoHands});
-                if (Side>0) ++Forehands;
-                else if (TwoHands) ++Drives;
-                else ++Slices;
+                if (Side>0 || TwoHands!=Slice)
+                {
+                    Swings.Add({Center, Side, Palm, Slice});
+                    if (Side>0) ++Forehands;
+                    else if (TwoHands) ++Drives;
+                    else ++Slices;
+                }
             }
 
             // A long gap can contain an undetected swing. Never run through one.
@@ -73,9 +85,7 @@ bool RecordedRally::Library::Load()
             Last = Index;
         }
     }
-    UE_LOG(LogTemp, Display, TEXT("Recorded rally: %d swings, %d steps. Motion adapted from Emmerson, Needham, Williams and Colyer (2026), https://doi.org/10.6084/m9.figshare.32085123.v1 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"), Swings.Num(), Steps.Num());
-    UE_LOG(LogTemp, Display, TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
-    return !Reader.IsError() && Reader.AtEnd() && Forehands && Drives && Slices && !Steps.IsEmpty();
+    return !Reader.IsError() && Reader.AtEnd() && Forehands && (Slice ? Slices : Drives && !Steps.IsEmpty());
 }
 
 double RecordedRally::Distance(const Frame& Sample, const FQuat& Turn) const
@@ -141,17 +151,20 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
     const FVector Goal = Connect ? Reach : FVector(50,Game.Side>0 ? 99. : -81.,100);
     const FVector Normal = ((Game.Target()-Game.Contact).GetSafeNormal2D()-Game.B.V.GetSafeNormal2D()*.4).GetSafeNormal2D();
     Passage Choice;
+    const bool Slice = Game.Return==Stroke::Slice;
     double Best = BIG_NUMBER;
     for (int32 I=0; I<Clips.Swings.Num(); ++I)
     {
         const Swing& Shot = Clips.Swings[I];
-        if (Shot.Side!=Game.Side || Shot.TwoHands!=(Game.Side<0 && Game.Return!=Stroke::Slice)) continue;
+        if (Shot.Side!=Game.Side || Shot.Slice!=Slice) continue;
         const int32 Start = Shot.Center+FMath::RoundToInt(PhaseTime*Rate);
         const Frame& At = Clips.Frames[Shot.Center];
         const FQuat Source = At.Racket();
         const double Rise = FMath::Clamp((Goal.Z-Shot.Palm.Z)/Racquet::PalmToCenter,-1.,1.);
         const FVector Axis = (FVector::UpVector^Normal)*(Shot.Side*FMath::Sqrt(1.-Rise*Rise))+FVector::UpVector*Rise;
         const FVector Shift = Goal-Shot.Palm-Axis*Racquet::PalmToCenter;
+        const FVector Face = Slice ? Normal+FVector::UpVector*.22 : Normal;
+        const FQuat Fit = FRotationMatrix::MakeFromXY(Axis, Face).ToQuat()*Source.Inverse();
         const double Cost = Shift.SizeSquared2D()/225. + FMath::Square(Shift.Z/4.)
             + FVector::DistSquared(Axis,Source.GetAxisX())*12.
             + FVector::DistSquared(Clips.Frames[Start].Velocity(), Game.Velocity)/22500.
@@ -162,7 +175,7 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
         Choice.Shot = I;
         Choice.End = Shot.Center+Rate*7/10;
         Choice.Blend = FMath::Clamp(-PhaseTime,Step,.19);
-        Choice.Fit = FRotationMatrix::MakeFromXY(Axis, Normal).ToQuat()*Source.Inverse();
+        Choice.Fit = Fit;
         if (Connect) Choice.Shift = FVector(Shift.X, Shift.Y, 0);
     }
     return Choice;
@@ -201,8 +214,7 @@ void RecordedRally::Advance(const Practice& Game, int32 Point)
     {
         const int32 Current = Active.Last().Shot;
         const bool ReleasedMiss = Game.Swing<=Step && !Game.Committed && Game.State!=Phase::Outgoing;
-        const bool TwoHands = Game.Side<0 && Game.Return!=Stroke::Slice;
-        const bool ChangeGrip = Loading && Current!=INDEX_NONE && Clips.Swings[Current].TwoHands!=TwoHands;
+        const bool ChangeGrip = Loading && Current!=INDEX_NONE && Clips.Swings[Current].Slice!=(Game.Return==Stroke::Slice);
         const double PhaseTime = Loading ? -FMath::Max(Step,Game.ContactIn()) : SinceHit;
         if (Current==INDEX_NONE || ChangeGrip || (ReleasedMiss && Game.Error<0))
             Active.Add(Prepare(Game,PhaseTime));
@@ -307,7 +319,7 @@ void RecordedRally::Sample(const Practice& Game)
                 const double Fit = 1.-FMath::SmoothStep(0.,1./6,FMath::Abs(Time));
                 Hold = FQuat::Slerp(FQuat::Identity,Clip.Fit,Fit)*Hold;
                 Shift = Clip.Shift*(1.-FMath::SmoothStep(0.,.48,FMath::Abs(Time)));
-                if (Shot.TwoHands)
+                if (Shot.Side<0 && !Shot.Slice)
                     Support = FMath::SmoothStep(-.44,-.24,Time)*(1.-FMath::SmoothStep(.08,.23,Time));
             }
             for (int I=0; I<Points; ++I)
@@ -324,6 +336,25 @@ void RecordedRally::Sample(const Practice& Game)
     FVector World[Points];
     for (int I=0; I<Points; ++I) World[I] = Joints[I]+Game.Player;
     Body = PoseFromJoints(World,Clips.ShoePitch);
+    if ((Game.Holding || Game.Committed) && Game.ContactIn()>0 && Game.Charge>.45)
+    {
+        const double Until = Game.ContactIn();
+        const double Load = FMath::SmoothStep(.45,1.,Game.Charge)*Game.Balance*
+            FMath::SmoothStep(0.,.19,Until)*(1.-FMath::SmoothStep(.24,.52,Until));
+        const FVector Sink(0,0,5.5*Load);
+        Body.Hip -= Sink;
+        Body.Chest -= Sink;
+        Body.Head -= Sink;
+        for (int I=0; I<2; ++I)
+        {
+            Body.Shoulder[I] -= Sink;
+            Body.Elbow[I] -= Sink;
+            Body.Wrist[I] -= Sink;
+            const FVector Thigh = Body.Thigh[I], Knee = Body.Knee[I], Ankle = Body.Ankle[I];
+            Body.Thigh[I] -= Sink;
+            Body.Knee[I] = BendPoint(Body.Thigh[I],Ankle,Knee,FVector::Dist(Thigh,Knee),FVector::Dist(Knee,Ankle)).Key;
+        }
+    }
     Grip.Axis = Racket.GetAxisX();
     Grip.Face = Racket.GetAxisY();
     HoldRecordedRacket(Body,Grip);

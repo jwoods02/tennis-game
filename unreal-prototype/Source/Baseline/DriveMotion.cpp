@@ -75,7 +75,7 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point)
     if (Incoming && (G.Holding || G.Committed) && Until>-1.)
         Planned=G.Contact;
     if (Incoming && G.Holding && Frame>=-1 && Until<=1.) Releasing=true;
-    if (Frame<-30 || Frame>=48 || G.Committed) Releasing=false;
+    if (Frame<-30 || Frame>=48 || G.Committed || G.State==Phase::Outgoing) Releasing=false;
     if (Releasing && !G.Committed)
         Frame+=Step*58.;
     else if (Manual && Incoming && Wing==G.Side && (G.Holding || G.Committed) && Until>0 && Frame>=-24. && Frame<0.)
@@ -137,7 +137,7 @@ void DriveMotion::Advance(const Practice& G,const Practice& Other,int Point)
         Power+=.085*(Strength-Power);
         const bool Slicing=G.Return==Stroke::Slice && (G.Assist || G.Holding || Swing);
         Cut+=FMath::Clamp(double(Slicing)-Cut,-Step*4,Step*4);
-        Brush+=.08*((G.Return==Stroke::Loop ? 1.35 : G.Return==Stroke::Topspin ? 1. : 0.)-Brush);
+        Brush+=.08*((G.Return==Stroke::Lob ? 1.35 : G.Return==Stroke::Topspin ? 1. : 0.)-Brush);
     }
     const double Lead=Other.Committed || Other.Holding ? (Other.Frame-Other.HitFrame)*Step*60 : -60;
     const double Read=Incoming ? G.Frame*Step*60 : Lead;

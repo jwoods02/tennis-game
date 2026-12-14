@@ -142,8 +142,9 @@ def check_log(path):
     """Balls reached by the scripted stand-in during `launch.command check`."""
     names = {0: "Club", 1: "Competitive"}
     for row in re.findall(r"LogTemp: Reach (.+)", path.read_text(errors="replace")):
-        level, human, _, seconds, x, y, vx, vy, side, _, _, *path = map(float, row.split())
-        group = f"{names[int(level)]}, {'human' if human else 'sharp'} movement"
+        level, mode, _, seconds, x, y, vx, vy, side, _, _, *path = map(float, row.split())
+        movement = ("sharp", "human", "balanced")[int(mode)]
+        group = f"{names[int(level)]}, {movement} movement"
         yield Ball(group, seconds, (x, y), (vx, vy), int(side), path)
 
 

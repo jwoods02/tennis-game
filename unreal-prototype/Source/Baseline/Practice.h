@@ -8,24 +8,26 @@ constexpr double Step = 1.0 / 240;
 constexpr double Windup = .155;
 constexpr double Green = .078;
 constexpr double ReleaseCenter = .75;
-constexpr double AdjustmentLimit = 56;
-constexpr double AdjustmentWindow = .38;
+constexpr double AdjustmentLimit = 125;
+constexpr double FullLoad = .62;
+constexpr double EarlyLimit = .24;
 constexpr double PlantTime = .24;
-constexpr double SetTime = .25;
+constexpr double BackFence = 1900;
+constexpr double SideFence = 1000;
 constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 constexpr double BallRadius = 3.35;
 
 enum class Phase { Free, Incoming, Outgoing, Result };
-enum class Event { None, Bounce, Net, Hit, Miss };
-enum class Stroke { Topspin, Flat, Slice, Loop };
+enum class Event { None, Bounce, Net, Fence, Hit, Miss };
+enum class Stroke { Topspin, Flat, Slice, Lob };
 
 struct SwingIntent
 {
     double Forward, Lift;
     static SwingIntent Plan(Stroke Type,double Power,double TimingError,double Balance,FVector Reach,int Wing);
 };
-enum class Setting { Surface, Air, Return, Movement, Count };
+enum class Setting { Surface, Air, Movement, Count };
 struct MatchSettings
 {
     int Values[int(Setting::Count)]{};
@@ -39,7 +41,7 @@ struct MatchSettings
 struct Athletics
 {
     double Top=640, Push=2180, Fade=1500, Brake=2250, Gather=1900, CarryEase=.66;
-    double Glide=0, ReachSpeed=575, ReachDelay=.14, FeedLead=.58, FeedPace=465, BallPace=1, Width=1;
+    double ReachSpeed=575, ReachDelay=.14, FeedLead=.58, FeedPace=465, BallPace=1, Width=1;
     static const Athletics& For(const MatchSettings& Config);
 };
 
@@ -60,8 +62,8 @@ struct Ball
     FVector Spin{};
     Conditions Court;
     int Bounces = 0;
-    static Ball Launch(FVector From, FVector To, double Speed, double Rotation, const Conditions& Court);
-    Event Advance();
+    static Ball Launch(FVector From, FVector To, double Speed, double Rotation, const Conditions& Court, double Sidespin=0);
+    Event Advance(bool Boundaries=true);
     FVector Bounce{};
     double NetClearance = 0;
     void Fly(double Seconds);
@@ -81,8 +83,8 @@ struct Practice
     Stroke Return = Stroke::Topspin;
     TArray<FVector> Path;
     int Frame=0, HitFrame=0, FirstBounce=0, Side=1, FeedNumber=0;
-    FVector Setup{}, Carry{}, PreviousStick{};
-    double Balance=1, SpeedAtHit=0, ContactHeight=0;
+    FVector Setup{}, Approach{}, PreviousStick{};
+    double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;
     FVector Player{-1250,0,0}, Velocity{}, Effort{}, Aim{}, Contact{-1200,100,100};
     FVector Destination{};
@@ -92,13 +94,14 @@ struct Practice
     SwingIntent Delivery{};
     bool Assist=false, Rescued=false, Released=false;
     double AssistDistance=0, CarryDistance=0, RunCap=640;
-    FVector ReadFrom{}, UnassistedVelocity{};
+    FVector ReadFrom{};
+    bool Running=false;
     FString MissReason;
     FString Feedback;
     double ContactIn() const { return (HitFrame-Frame)*Step; }
     double ReleaseMark() const { return Released ? Error : -ReleaseIn; }
     bool InGreen() const { return FMath::Abs(ReleaseMark())<Green; }
-    bool ShowMark() const { return Released && (State==Phase::Incoming || Swing<.85); }
+    bool ShowMark() const { return Released && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     FVector Target() const;
     bool OutsideStrikeZone(FVector Reach) const;
@@ -107,7 +110,8 @@ struct Practice
     void Plan();
     void Move(FVector Stick);
     Event Strike();
-    void Press();
+    bool Press(Stroke Type=Stroke::Topspin, FVector Direction={});
+    FVector ProjectReach(FVector Direction={}) const;
     void Release();
     Event Tick(FVector Stick);
     void Finish(const TCHAR* Message);

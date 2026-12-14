@@ -4,14 +4,12 @@ Keep [the web prototype](../web-prototype/) playable while we compare engines. T
 
 ## Next: make the baseline rally fun
 
-The [playable Unreal rally](../README.md#rally-against-the-cpu-on-mac) now uses the same recorded animation for both players. Keep [this version](animation-plan.md#what-to-preserve) as the reference while working on the hit. Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to check whether the player can read and control a shot.
+The [playable Unreal rally](../README.md#rally-against-the-cpu-on-mac) has four direct shot buttons, early preparation on the run, three movement settings and an opponent that changes pace and spin. Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to check how much the player can read without the guides.
 
-1. **Choose the shot directly.** A flat, B topspin, X slice, Y lob. Move start and guides elsewhere.
-2. **Rework the hit.** Contact happens where the ball is when the swing arrives, so the player can take it early or let it drop. Poor timing gives a poor shot, not an air swing. Holding a shot button keeps moving the player to the right spacing, including round a ball at the body. Let them back up to the fence.
-3. **Make the ball a real object.** Draw it in the scene, turn it with its spin, cast a shadow, hit the net and fence, and keep it moving after the point. Offer a stronger shadow as an option.
-4. **Give each shot its own shape and risk.** Heavier topspin that kicks, flat that stays low, slice that skids. Errors come from timing, spacing and power.
-5. **Make power and timing readable.** Show the load in the legs. A timed, balanced forehand should look and feel far better than a stretched one.
-6. **Vary the CPU.** It hits flat for most shots, which hides the differences between strokes.
+1. Compare a tapped crosscourt topspin with a held drive and a flat follow-up. Measure which misses come from a jammed swing, a late release or aiming too close to the line.
+2. Check the size of the ball against both rackets, especially on fast returns, and the height of the shadow on lobs.
+3. Compare the separate slice recordings against labelled slices when available. Add more forehand cuts at different heights.
+4. Test changes to timing, footwork and CPU recovery against the same feeds on Balanced movement.
 
 Serves, net play and full matches come after the rally is fun.
 

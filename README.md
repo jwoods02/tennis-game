@@ -4,21 +4,23 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 ## Rally against the CPU on Mac
 
-Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **X**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.
+Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.
 
-Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The rally starts on Human movement against a Competitive CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game. For comparison, run `./launch.command classic` from `unreal-prototype` for the original animation and Sharp movement.
+Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The rally starts on Balanced movement against a Competitive CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game. For comparison, run `./launch.command classic` from `unreal-prototype` for the original animation and Sharp movement.
 
 Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game runs at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
 
 | Xbox | Keyboard | Action |
 | --- | --- | --- |
-| X | X | Start the rally |
-| Left stick | WASD | Move. While holding A, aim instead. Forward aims deep. |
-| Hold A, then release | Space | Load, then swing. Release in the green. |
-| B | B | Cycle topspin, flat, slice and high loop |
-| Y | Y | Show the predicted path, bounce, contact and setup position |
+| A or View | Space or Enter | Start the rally |
+| Left stick | WASD | Move. While holding a shot, aim instead. Forward aims deep. |
+| A | Space | Flat drive |
+| B | B | Topspin. Tap and aim across court for a short angle. |
+| X | X | Slice with backspin and sidespin |
+| Y | Y | Lob |
+| D-pad up | G | Show the predicted path, bounce and contact |
 | D-pad down | M | Mark this moment in the playtest log |
-| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air, shot and movement |
+| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air or movement |
 
 Change **Movement** in the pause menu to compare [starting, stopping and ball pace](docs/physics.md#movement) with the same animation.
 
@@ -26,7 +28,9 @@ Each point starts with a feed to you. Games use deuce and advantage. There are n
 
 The bar shows when to **release**. Green is centred 155 ms before planned contact, with 78 ms on either side. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
 
-Hold A while running to keep your momentum. Human lets you keep moving through contact. Sharp tries to set your feet a quarter of a second earlier. The game can adjust your position by up to 56 cm in the last 380 ms. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. There's no automatic return to the middle.
+Start moving towards a wide ball, then hold a shot button. The player continues the approach while you aim. The dashed ring marks the setup, with mint for good spacing, amber for a difficult return and coral for a ball you still need to chase. From a standstill the player can adjust up to 1.25 m.
+
+A full load takes 620 ms. Switch strokes by pressing another shot button with more than 260 ms to contact. Let go in green for the strongest return. Holding through contact gives a late block. After a 240 ms plant, steer back into court yourself.
 
 ## Watch continuous tennis motion on Mac
 

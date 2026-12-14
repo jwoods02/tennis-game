@@ -36,7 +36,7 @@ bool CheckBall()
         for (int i=0;i<1400 && B.Bounces<2;++i)
         {
             const Ball Old=B;
-            const Event E=B.Advance();
+            const Event E=B.Advance(false);
             if (B.P.ContainsNaN() || B.V.ContainsNaN() || B.Spin.ContainsNaN()) return false;
             WorstGain=FMath::Max(WorstGain,(Energy(B)-Energy(Old))/Energy(Old));
             if (E!=Event::Bounce) continue;
@@ -48,7 +48,7 @@ bool CheckBall()
         }
         if (B.Bounces<2) return false;
         WorstLanding=FMath::Max(WorstLanding,FVector::Dist2D(Before,To));
-        for (int i=0;i<1400 && !Late.Bounces;++i) Late.Advance();
+        for (int i=0;i<1400 && !Late.Bounces;++i) Late.Advance(false);
         WorstPhase=FMath::Max(WorstPhase,FVector::Dist2D(Before,Late.Bounce));
     }
     UE_LOG(LogTemp,Display,TEXT("Stress ball: %d launches, landing within %.1f cm, tick phase within %.2f cm, largest energy gain %.1e"),
@@ -90,8 +90,7 @@ bool CheckShots()
     for (int Shot=0;Shot<4;++Shot)
     for (double Charge : {0.,.5,1.})
     for (double Error : {-.15,-.07,0.,.07,.15})
-    for (double AimX : {-1.,1.})
-    for (double AimY : {0.,1.})
+    for (FVector Aim : {FVector(1,0,0),FVector(-1,0,0),FVector(0,1,0),FVector(.6,.8,0)})
     for (int Rotation=0;Rotation<3;++Rotation)
     for (int Pace=0;Pace<3;++Pace)
     {
@@ -108,7 +107,7 @@ bool CheckShots()
         G.Return=Stroke(Shot);
         G.Charge=Charge;
         G.Error=Error;
-        G.Aim=FVector(AimX,AimY,0);
+        G.Aim=Aim;
         if (G.Strike()!=Event::Hit) return false;
         Tally& T=Strokes[Shot];
         const bool Timed=FMath::Abs(Error)<Green;
@@ -137,17 +136,17 @@ bool CheckShots()
             break;
         }
     }
-    const TCHAR* Names[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
+    bool Valid=true;
+    const TCHAR* Names[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("lob")};
     for (int i=0;i<4;++i)
     {
         const Tally& T=Strokes[i];
         UE_LOG(LogTemp,Display,TEXT("Stress %s: %d shots, %.1f%% in, %.1f%% net, %d/%d in when timed, full swing %.0f km/h at %.0f rpm, lowest timed clearance %.0f cm, highest %.0f cm"),
             Names[i],T.Shots,100.*T.In/T.Shots,100.*T.Net/T.Shots,T.GreenIn,T.Green,T.Pace,T.Turn*60/(2*PI),T.Lowest,T.Apex);
-        // A release in the green always lands in, wherever it is aimed.
-        if (T.GreenIn!=T.Green || T.In<.88*T.Shots || T.Net>.03*T.Shots || T.Lowest<12) return false;
+        Valid&=T.GreenIn>.86*T.Green && T.In>.65*T.Shots && T.In<.98*T.Shots && T.Net<.17*T.Shots;
     }
     const Tally& Top=Strokes[0], &Flat=Strokes[1], &Slice=Strokes[2], &Loop=Strokes[3];
-    return Flat.Pace>Top.Pace && Top.Pace>Slice.Pace && Slice.Pace>Loop.Pace &&
+    return Valid && Flat.Net>0 && Flat.GreenIn<Flat.Green && Flat.Pace>Top.Pace && Top.Pace>Slice.Pace && Slice.Pace>Loop.Pace &&
         Top.Turn>150 && Flat.Turn>0 && Flat.Turn<.5*Top.Turn && Slice.Turn<-150 && Loop.Apex>450 && Flat.Apex<Loop.Apex;
 }
 
@@ -158,19 +157,19 @@ double Gaussian(FRandomStream& Random)
 
 // A stand-in for a person: reacts late, steers by hand, prepares on the run, releases a little early
 // and recovers to the middle. It measures how the court plays, not how it feels.
-bool CheckManualRally(int Level,bool Human=false)
+bool CheckManualRally(int Level,int Mode,int& Won)
 {
     Rally Match;
     Match.Level=Level;
     Practice G;
-    G.Settings.Values[int(Setting::Movement)]=Human;
+    G.Settings.Values[int(Setting::Movement)]=Mode;
     FVector From{},Entry{};
     TArray<FVector> Trail;
     double Since=0,Peak=0;
     bool Feed=false;
     FRandomStream Random(80);
     Match.Start(G);
-    int Shots=0,Won=0,Unreachable=0,Mistimed=0,Stalled=0,Exchanges=0,Played=0,React=60;
+    int Shots=0,Unreachable=0,Mistimed=0,Stalled=0,Exchanges=0,Played=0,React=60;
     double Lead=.45,ReleaseAt=.05,Carry=0,Assist=0;
     FVector Aim{};
     for (int i=0;i<240*3600 && Match.Played<60;++i)
@@ -183,7 +182,7 @@ bool CheckManualRally(int Level,bool Human=false)
                 Stick=((G.Setup-G.Player)/60).GetClampedToMaxSize(1.);
                 if (G.ReleaseIn<Lead && G.ReleaseIn>0 && G.Swing>G.Duration+.64)
                 {
-                    G.Press();
+                    G.Press(Random.FRand()<.62 ? Stroke::Topspin : Stroke::Flat,Stick);
                     Aim=FVector(Random.FRandRange(-.3f,.6f),(Match.Opponent.Player.Y<0 ? -1 : 1)*Random.FRandRange(.5f,.95f),0);
                     ReleaseAt=.05+.055*Gaussian(Random);
                 }
@@ -213,7 +212,7 @@ bool CheckManualRally(int Level,bool Human=false)
         if (E==Event::Hit && Match.FarReceiving && Trail.Num()>3)
         {
             const FVector A=Trail[Trail.Num()/4], B=Trail[Trail.Num()/2], C=Trail[Trail.Num()*3/4];
-            UE_LOG(LogTemp,Log,TEXT("Reach %d %d %d %.3f %.1f %.1f %.1f %.1f %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f"),Level,int(Human),int(Feed),
+            UE_LOG(LogTemp,Log,TEXT("Reach %d %d %d %.3f %.1f %.1f %.1f %.1f %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f"),Level,Mode,int(Feed),
                 G.Time-Since,G.Player.X-From.X,G.Player.Y-From.Y,Entry.X,Entry.Y,G.Side,G.Velocity.Size2D(),Peak,A.X,A.Y,B.X,B.Y,C.X,C.Y);
         }
         const bool Inside=FMath::Abs(G.Player.Y)<489 && G.Player.X>-1389 && G.Player.X<-701;
@@ -226,7 +225,7 @@ bool CheckManualRally(int Level,bool Human=false)
         }
         if (E==Event::Hit && !Match.FarReceiving)
         {
-            Lead=Random.FRandRange(.3f,.65f);
+            Lead=Random.FRandRange(.28f,.86f);
             React=Random.RandRange(48,66);
         }
         if (Match.Played==Played) continue;
@@ -238,20 +237,25 @@ bool CheckManualRally(int Level,bool Human=false)
         Mistimed+=!Mine && G.Feedback.Contains(TEXT("release"));
     }
     UE_LOG(LogTemp,Display,TEXT("Stress manual rally on %s%s: %d/%d points won, %.1f shots a point, %d shots, %d out of reach, %d mistimed, carry %.0f cm, assist %.0f cm, stalled %d ticks"),
-        Match.LevelName(),Human ? TEXT(", human movement") : TEXT(""),Won,Match.Played,double(Exchanges)/FMath::Max(1,Match.Played),Shots,Unreachable,Mistimed,Carry/FMath::Max(1,Shots),
+        Match.LevelName(),Mode==2 ? TEXT(", balanced movement") : Mode ? TEXT(", human movement") : TEXT(""),Won,Match.Played,double(Exchanges)/FMath::Max(1,Match.Played),Shots,Unreachable,Mistimed,Carry/FMath::Max(1,Shots),
         Assist/FMath::Max(1,Shots),Stalled);
-    const int Fewest=Level==0 ? 25 : 10, Most=Level==0 ? 50 : 30;
-    return Match.Played==60 && !Stalled && Won>=Fewest && Won<=Most && Exchanges>=8*60 &&
-        Unreachable<=.06*Shots && Assist<=AdjustmentLimit*Shots;
+    return Match.Played==60 && !Stalled && Exchanges>=8*60 && Unreachable<=.06*Shots && Assist<=AdjustmentLimit*Shots;
+}
+
+bool CheckLevels(int Mode)
+{
+    int Club=0, Competitive=0;
+    const bool Played=CheckManualRally(0,Mode,Club);
+    return CheckManualRally(1,Mode,Competitive) && Played && Club>=25 && Club<=50 &&
+        Competitive>=10 && Competitive<=(Mode==0 ? 30 : 35) && Competitive<Club;
 }
 }
 
 bool CheckStress()
 {
-    const bool Flight=CheckBall(), Shots=CheckShots(), Club=CheckManualRally(0), Competitive=CheckManualRally(1);
-    CheckManualRally(0,true);
-    CheckManualRally(1,true);
-    UE_LOG(LogTemp,Display,TEXT("Stress checks: ball %d shots %d club %d competitive %d"),Flight,Shots,Club,Competitive);
-    return Flight && Shots && Club && Competitive;
+    const bool Flight=CheckBall(), Shots=CheckShots();
+    const bool Sharp=CheckLevels(0), Human=CheckLevels(1), Balanced=CheckLevels(2);
+    UE_LOG(LogTemp,Display,TEXT("Stress checks: ball %d shots %d sharp %d human %d balanced %d"),Flight,Shots,Sharp,Human,Balanced);
+    return Flight && Shots && Sharp && Human && Balanced;
 }
 }

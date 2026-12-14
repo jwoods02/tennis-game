@@ -106,7 +106,7 @@ const StrokeCapture* StrokeLibrary::Select(const DriveMotion& D,FVector Reach,FV
 {
     const StrokeCapture* Best=nullptr;
     double MinCost=DBL_MAX;
-    const double Lift=Type==Stroke::Flat ? .16 : Type==Stroke::Loop ? .72 : .35;
+    const double Lift=Type==Stroke::Flat ? .16 : Type==Stroke::Lob ? .72 : .35;
     const double Pace=950+1020*Charge;
     const double Movement=FMath::SmoothStep(45.,290.,Run.Size2D());
     const double Stagger=D.StepThrough ? 68. : FMath::Lerp(47.,27.,Movement);

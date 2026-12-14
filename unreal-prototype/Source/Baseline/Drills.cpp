@@ -32,19 +32,19 @@ constexpr Drill Drills[]={
     {TEXT("Flat down the line"),     From(823,108,2375,  33, 217),Stroke::Flat,    10,.76, .93},
     {TEXT("Flat crosscourt"),        From(874,139,2420,  73,-195),Stroke::Flat,     7,.74, .97},
     {TEXT("Retreating slice"),       From(1049,150,3060,104,-183),Stroke::Slice,   36,.17, .54},
-    {TEXT("Lift a low backhand"),    From(676,119,2140,-148,-329),Stroke::Loop,    17,.36, .84},
+    {TEXT("Lift a low backhand"),    From(676,119,2140,-148,-329),Stroke::Lob,    17,.36, .84},
     {TEXT("Reverse a sprint"),       From(828,154,1990,  55, 318),Stroke::Topspin,  7,.28,-.63,0,21,-1},
     {TEXT("Late change of wing"),    From(790,143,1860,  78,  83),Stroke::Topspin, 44,.27,-.21,0,64, 1},
     {TEXT("Short preparation"),      From(946,131,2870,  82,-215),Stroke::Flat,    26,.12, .38},
     {TEXT("High ball on the run"),   From(641,192,1780, 211, 432),Stroke::Topspin, 62,.31,-.85},
-    {TEXT("Full charge high loop"),  From(757,159,2010, 128, 203),Stroke::Loop,     7,.81, .24},
+    {TEXT("Full charge lob"),  From(757,159,2010, 128, 203),Stroke::Lob,     7,.81, .24},
     {TEXT("Inside the baseline"),    From(544,127,1890,-109,-157),Stroke::Slice,    9,.34,-.81},
     {TEXT("Early rescue"),           From(865,162,2350,  86, 345),Stroke::Topspin,  8,.54,-.47,.15},
     {TEXT("Late block"),             From(921,142,2570,  61,-291),Stroke::Topspin, 19,.22,-.34,-.11},
-    {TEXT("Released too early"),     From(797,142,1800,  35, 223),Stroke::Flat,    12,.62,-.76,.23},
-    {TEXT("Outside reach"),          From(825,140,1760,  43,-474),Stroke::Topspin, 79,.46, .67},
+    {TEXT("Released too early"),     From(797,142,1800,  35, 223),Stroke::Flat,    12,.62,-.76,.29},
+    {TEXT("Outside reach"),          From(825,140,1760,  43,-474),Stroke::Topspin, 98,.46, .67},
     {TEXT("Straight at the body"),   From(850,125,2400,  90,   0),Stroke::Topspin, 12,.60, .40,0,0,0,true},
-    {TEXT("High loop to let drop"),  From(973,110,1950, 252,  99),Stroke::Topspin, 12,.60, .30},
+    {TEXT("Lob to let drop"),  From(973,110,1950, 252,  99),Stroke::Topspin, 12,.60, .30},
     {TEXT("Short ball to attack"),   From(420,120,1500,  40,  99),Stroke::Flat,    10,.60, .90},
     {TEXT("Left to reach the fence"),From(850,125,2800, 188, 250),Stroke::Topspin,DrillFrames,0,0}
 };
@@ -81,6 +81,38 @@ bool CheckRecovery(Tennis::RecordedRally Motion)
             if (!Toe(0).Equals(Left,.1) || !Toe(1).Equals(Right,.1)) return false;
         }
         if (Travel.GetSize().Y<2. || Travel.GetSize().Z<1.) return false;
+    }
+    return true;
+}
+
+bool CheckCuts(const Tennis::RecordedRally& Source)
+{
+    using namespace Tennis;
+    for (int Side : {-1,1})
+    {
+        Practice G;
+        RecordedRally Motion = Source;
+        G.Assist = true;
+        const double Width = Side>0 ? 99. : -81.;
+        G.Receive({.Width=Width,.From=Width});
+        if (G.Side!=Side || !G.HitFrame) return false;
+        G.Press(Stroke::Slice);
+        double Before = 0;
+        for (int T=0;T<G.HitFrame+6;++T)
+        {
+            if (G.Holding && G.ReleaseIn<=0) G.Release();
+            const Event E = G.Tick({});
+            Motion.Advance(G,G.FeedNumber);
+            if (G.HitFrame-G.Frame==5) Before = Motion.Grip.Racket.Z;
+            if (E==Event::Miss || (E==Event::Hit && !Motion.Grip.Racket.Equals(G.Contact,.01))) return false;
+            if (G.State!=Phase::Outgoing) continue;
+            if (G.Swing-G.Duration<4.5*Step) continue;
+            const double Vertical = (Motion.Grip.Racket.Z-Before)/(10*Step);
+            UE_LOG(LogTemp,Display,TEXT("Recorded slice %d vertical %.1f cm/s"),Side,Vertical);
+            if (Vertical>=-100) return false;
+            break;
+        }
+        if (G.State!=Phase::Outgoing) return false;
     }
     return true;
 }
@@ -127,15 +159,16 @@ FVector ABaselineGameMode::DrillInput()
     if (bRecorded && DrillFrame==0)
     {
         UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Descending slices: %s"), CheckCuts(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
         UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
     }
     if (!Frame)
     {
         Match=Rally{};
         Match.Played=Take;
-        Game.Settings.Values[int(Setting::Return)]=int(D.Shot);
         Match.Start(Game);
         Game.Receive(D.Ball);
+        Game.Return=D.Shot;
         History[0]=History[1]=FStrokeHistory{};
         UE_LOG(LogTemp,Display,TEXT("Challenge %d %s"),Take,D.Name);
     }
@@ -143,7 +176,7 @@ FVector ABaselineGameMode::DrillInput()
         return ((FVector(-1250,0,0)-Game.Player)/75).GetClampedToMaxSize(1.);
     if (Game.State!=Phase::Incoming || Frame<D.React || Match.Hits || !Game.MissReason.IsEmpty()) return {};
     if (Frame<D.Redirect) return {0,D.InitialStick,0};
-    if (Game.ReleaseIn<D.Preparation && !Game.Holding && !Game.Committed) Game.Press();
+    if (Game.ReleaseIn<D.Preparation && !Game.Holding && !Game.Committed) Game.Press(D.Shot);
     if (Game.Holding && Game.ReleaseIn<=D.ReleaseAt) Game.Release();
     if (Game.Holding || Game.Committed) return {0,D.Aim,0};
     return D.Still ? FVector::ZeroVector : ((Game.Setup-Game.Player)/72).GetClampedToMaxSize(1.);

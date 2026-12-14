@@ -179,7 +179,7 @@ void OpticalMotion::Prepare(const StrokeLibrary& Library,const DriveMotion& Driv
         Target=Landing+Rest+(Target-Landing-Rest).GetClampedToMaxSize(26.);
     }
     Type=G.Return;
-    Charge=FMath::Min(1.,Prediction.Charge+FMath::Max(G.ReleaseIn,0.)/.68);
+    Charge=FMath::Min(1.,Prediction.Charge+FMath::Max(G.ReleaseIn,0.)/FullLoad);
     const bool Keep=Anticipating && Clip;
     Anticipating=Preview;
     if (!Keep) Clip=Library.Select(Drive,Target-Landing,Run,Type,Charge);
@@ -287,7 +287,7 @@ void OpticalMotion::Apply(const DriveMotion& D,const Practice& G,Pose& P) const
     const double T=D.Frame;
     const bool Back=Side<0;
     const bool Flat=Type==Stroke::Flat;
-    const bool Loop=Type==Stroke::Loop;
+    const bool Loop=Type==Stroke::Lob;
     const double Race=Ramp(50,250,Run.Size2D());
     const OpticalFrame Sample=Clip->Sample(SourceFrame);
     const auto& Impact=Clip->Impact;
@@ -307,7 +307,8 @@ void OpticalMotion::Apply(const DriveMotion& D,const Practice& G,Pose& P) const
         const auto Delivery=SwingIntent::Plan(Type,Charge,Released ? G.Error : 0.,G.Balance,
             Target-Landing+V(BallRadius,0,0),Side);
         const V Recorded=Clip->Velocity*Speed;
-        const double Through=FMath::Clamp(Delivery.Forward,Recorded.X*.68,Recorded.X*1.37);
+        const double Limit=Back ? 1940.-260.*Ramp(110,143,Target.Z) : 2060.;
+        const double Through=FMath::Min(Limit,FMath::Clamp(Delivery.Forward,Recorded.X*.68,Recorded.X*1.37));
         const double Lateral=Recorded.Y*.7+G.Aim.Y*Through*.12;
         const V Tangent(Through,Lateral,Through*Delivery.Lift);
         const double Seconds=T/60.;

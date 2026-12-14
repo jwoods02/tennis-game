@@ -195,9 +195,9 @@ struct Swing
                     const auto& Last=Path.Elbow[i];
                     const auto& W=Path.Wrist[i];
                     const auto& F=Path.Flexion[i];
-                    const V Elastic=(C.Elbow-Last.Last-Last.Velocity*.83)/1.38;
-                    const V Drag=(C.Wrist-W.Last-W.Velocity*.87)/1.56;
-                    E[K+7]=(Bend-F.Last.X-F.Velocity.X*.74)/.055;
+                    const V Elastic=(C.Elbow-Last.Last-Last.Velocity*.87)/.96;
+                    const V Drag=(C.Wrist-W.Last-W.Velocity*.87)/(1.56-.38*First*P.Capture);
+                    E[K+7]=(Bend-F.Last.X-F.Velocity.X*.77)/.038;
                     for (int j=0;j<3;++j)
                     {
                         E[K+j]=Elastic[j];

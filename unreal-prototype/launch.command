@@ -76,10 +76,10 @@ case $mode in
   rally|recorded)
     if [[ ${1:-} == drills ]]; then
       shift
-      replay Recorded 'Drives complete:' '-RecordedRally -HumanMovement -Drills' "$@"
+      replay Recorded 'Drives complete:' '-RecordedRally -Drills' "$@"
     elif [[ ${1:-} == (film|check) ]]; then
       if [[ $1 == check ]]; then shift; fi
-      replay Recorded 'Rally playback:' '-RecordedRally -HumanMovement -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
+      replay Recorded 'Rally playback:' '-RecordedRally -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005' "$@"
     else open -n "${editor%/Contents/*}" --args $court $screen -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/$mode.log" "$@"
     fi ;;
   classic) open -n "${editor%/Contents/*}" --args $court $screen -ClassicAnimation -Competitive -RallySeed=380119 "-abslog=$PWD/Saved/classic.log" "$@" ;;
