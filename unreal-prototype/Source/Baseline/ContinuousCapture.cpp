@@ -1,4 +1,5 @@
 #include "ContinuousCapture.h"
+#include "Athlete.h"
 #include "AthleteSurface.h"
 #include "Skin.h"
 #include "Camera/CameraActor.h"
@@ -43,8 +44,11 @@ bool ContinuousCapture::Load(const FString& Path)
     int32 Magic, Rate, Points, Count;
     Reader << Magic << Rate << Points << Count;
     static_assert(sizeof(Frame) == MarkerCount*3*sizeof(int16));
-    const bool HasBall = Magic == 0x324e5443;
+    static_assert(sizeof(RacketFrame) == 6*sizeof(int16));
+    const bool HasRacket = Magic == 0x334e5443;
+    const bool HasBall = Magic == 0x324e5443 || HasRacket;
     if ((Magic != 0x314e5443 && !HasBall) || Rate != SampleRate || Points != MarkerCount || Count < 1 || Count > 100) return false;
+    const int64 BytesPerFrame = sizeof(Frame) + (HasBall ? 3*sizeof(int16) : 0) + (HasRacket ? sizeof(RacketFrame) : 0);
     for (int32 Index = 0; Index < Count; ++Index)
     {
         if (Reader.TotalSize() - Reader.Tell() < 16) return false;
@@ -52,19 +56,25 @@ bool ContinuousCapture::Load(const FString& Path)
         int32 Frames;
         Reader << Clip.Player << Clip.Start << Frames << Clip.ShoePitch;
         if (!FMath::IsFinite(Clip.ShoePitch) || Frames < 2 ||
-            Frames > (Reader.TotalSize() - Reader.Tell()) / int64(sizeof(Frame))) return false;
+            Frames > (Reader.TotalSize() - Reader.Tell()) / BytesPerFrame) return false;
         Clip.Frames.SetNumUninitialized(Frames);
         Reader.Serialize(Clip.Frames.GetData(), Frames*sizeof(Frame));
         if (HasBall)
         {
-            if (Reader.TotalSize() - Reader.Tell() < int64(Frames)*3*sizeof(int16)) return false;
             Clip.Ball.SetNumUninitialized(Frames*3);
             Reader.Serialize(Clip.Ball.GetData(), Frames*3*sizeof(int16));
+        }
+        if (HasRacket)
+        {
+            Clip.Racket.SetNumUninitialized(Frames);
+            Reader.Serialize(Clip.Racket.GetData(), Frames*sizeof(RacketFrame));
         }
         UE_LOG(LogTemp, Display, TEXT("Court capture P%02d: %d frames from %d at %d Hz"),
             Clip.Player, Frames, Clip.Start, Rate);
     }
     UE_LOG(LogTemp, Display, TEXT("Continuous motion adapted from Emmerson, Needham, Williams and Colyer (2026), https://doi.org/10.6084/m9.figshare.32085123.v1 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"));
+    if (HasRacket)
+        UE_LOG(LogTemp, Display, TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
     return !Reader.IsError() && Reader.AtEnd();
 }
 
@@ -100,7 +110,7 @@ HumanPose PoseFromJoints(const FVector* Joints, float ShoePitch)
     return P;
 }
 
-HumanPose ContinuousCapture::Take::Sample(double Seconds) const
+HumanPose ContinuousCapture::Take::Sample(double Seconds, Pose& Grip) const
 {
     const double Cursor = FMath::Min(Seconds*SampleRate, double(Frames.Num()-1));
     const int32 A = FMath::Min(FMath::FloorToInt(Cursor), Frames.Num()-2);
@@ -112,7 +122,19 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds) const
     FVector Joints[MarkerCount];
     for (int32 Marker = 0; Marker < MarkerCount; ++Marker)
         Joints[Marker] = FMath::Lerp(Read(A, Marker), Read(A+1, Marker), Cursor-A);
-    return PoseFromJoints(Joints, ShoePitch);
+    const HumanPose Body = PoseFromJoints(Joints, ShoePitch);
+    if (!Racket.IsEmpty())
+    {
+        auto Direction = [&](const int16* From, const int16* To)
+        {
+            return FMath::Lerp(FVector(From[0], From[1], From[2]), FVector(To[0], To[1], To[2]), Cursor-A).GetSafeNormal();
+        };
+        Grip.Hands[1] = Body.Wrist[1] + Body.HandDirection[1]*8.5;
+        Grip.Axis = Direction(Racket[A].Shaft, Racket[A+1].Shaft);
+        Grip.Face = Direction(Racket[A].Face, Racket[A+1].Face);
+        Grip.Racket = Grip.Hands[1] + Grip.Axis*Racquet::PalmToCenter;
+    }
+    return Body;
 }
 
 void ContinuousCapture::StartFilm(const FString& Folder, int32 Angle)
@@ -124,10 +146,13 @@ void ContinuousCapture::StartFilm(const FString& Folder, int32 Angle)
 
 void ContinuousCapture::Draw(ACameraActor& Camera, UProceduralMeshComponent& Athlete) const
 {
-    const HumanPose Body = Takes[Selected].Sample(Time);
+    const Take& Clip = Takes[Selected];
+    Pose Grip;
+    const HumanPose Body = Clip.Sample(Time, Grip);
     static thread_local Surface Skin;
     Skin.BeginFrame(!Athlete.GetNumSections());
     DrawSkin(Skin, Body, false);
+    if (!Clip.Racket.IsEmpty()) DrawRacket(Skin, Grip);
     Skin.Apply(Athlete);
 
     const CaptureView& Angle = Views[View];
