@@ -4,19 +4,21 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 ## Test a change
 
-Run `check` and `drills` after changing the ball, the hit or movement. Run `rallycheck` too after changing motion. All three run without a window.
+Run `check`, `recorded drills` and `recorded check` from `unreal-prototype` after changing the ball, the hit or movement. All three run without a window. Use `recorded film` to watch the same 33 seconds in `Saved/Recorded/Recorded.mp4`.
 
 | Command | What fails it |
 | --- | --- |
 | `./launch.command check` | Energy gained in flight or at a bounce, spin acting the wrong way, a release scored at the wrong time, a timed shot landing out, or movement outside its [figures](physics.md#movement) |
-| `./launch.command drills` | A drawn pose outside its limits on any of [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp): low skids, kickers, late changes of wing, rushed and missed swings, a ball at the body, a high loop, a short ball and one left to reach the fence |
-| `./launch.command rallycheck` | The same pose limits over a 33-second rally between two scripted players |
+| `./launch.command recorded drills` | A lost weight shift, sliding forefeet during the wait, a different backhand path on a last-tick release, or a grip or contact mismatch on the [20 fixed feeds](../unreal-prototype/Source/Baseline/Drills.cpp) |
+| `./launch.command recorded check` | Missing hits from either side, a wrong support grip, a misplaced far racket or a string centre more than one ball radius from contact |
+| `./launch.command drills` | A classic animation pose outside its limits on any of the same 20 feeds |
+| `./launch.command rallycheck` | The classic pose limits over a 33-second rally between two scripted players |
 
 `check` also prints any number that differs from [check_baseline.txt](../unreal-prototype/Scripts/check_baseline.txt). A difference doesn't fail the run. Read it to see what a tuning change did elsewhere, then run `check accept` and commit the file with the change. Some limits describe today's rules, such as the 160 ms cutoff and every green release landing in. Change those tests when the rule changes.
 
 The last four drills record problems to fix, so they don't look right yet. Watch them with `./launch.command drills film`. Append new drills to the end of the list.
 
-For body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`:
+For classic body and racket overlaps, run Blender on the exported motion after `drills` and `rallycheck`.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python Scripts/check_overlap.py -- Saved/Rally/motion.bin Saved/Drills/motion.bin
@@ -31,6 +33,12 @@ Run `python3 Scripts/playtest.py` for the latest rally, with `--point 3` for one
 ## Unreal rally history
 
 These notes describe the builds they name. Commands and flags in them may no longer exist.
+
+### Active recovery at `0ec5d2f`
+
+James liked the move from the last running step into a small weight shift. In the 14 December session at 16:46, nine points produced 15 human hits and 10 CPU hits. The longest rally reached nine shots. The game attributed six endings to release timing and three to positioning. This session preceded the switch to recorded animation for the CPU.
+
+For the next [gameplay playtest](roadmap.md#next-make-the-baseline-rally-fun), mark a miss that felt hittable. Check the release time, ball height and setup gap together. If the game scored a hit but the strings missed visually, save the point and timestamp for animation review.
 
 ### Ball and hit feedback after `58ec610`
 

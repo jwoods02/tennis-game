@@ -26,7 +26,8 @@ struct MenuRow
 const MenuRow Rows[] = {
     {TEXT("Court"),3,{TEXT("Hard"),TEXT("Fast hard"),TEXT("Grippy hard")}},
     {TEXT("Air"),4,{TEXT("Still"),TEXT("Crosswind"),TEXT("Headwind"),TEXT("Altitude")}},
-    {TEXT("Your shot"),4,{TEXT("Topspin"),TEXT("Flat"),TEXT("Slice"),TEXT("High loop")}}
+    {TEXT("Your shot"),4,{TEXT("Topspin"),TEXT("Flat"),TEXT("Slice"),TEXT("High loop")}},
+    {TEXT("Movement"),2,{TEXT("Sharp"),TEXT("Human")}}
 };
 static_assert(UE_ARRAY_COUNT(Rows)==int(Setting::Count));
 }
@@ -38,6 +39,15 @@ void MatchSettings::Change(Setting Key,int Delta)
 }
 const TCHAR* MatchSettings::Label(Setting Key) const { return Rows[int(Key)].Title; }
 const TCHAR* MatchSettings::Value(Setting Key) const { return Rows[int(Key)].Options[Get(Key)]; }
+
+const Athletics& Athletics::For(const MatchSettings& Config)
+{
+    static const Athletics Sharp;
+    // Starting and stopping follow professional match tracking. The ball slows to give the time back.
+    static const Athletics Human{.Top=590, .Push=1250, .Fade=1150, .Brake=900, .Gather=760, .CarryEase=.3,
+        .Glide=80, .ReachSpeed=520, .ReachDelay=.3, .FeedLead=.8, .FeedPace=400, .BallPace=.92, .Width=.9};
+    return Config.Get(Setting::Movement) ? Human : Sharp;
+}
 
 Conditions Conditions::From(const MatchSettings& Config)
 {

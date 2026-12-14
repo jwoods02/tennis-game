@@ -49,6 +49,72 @@ constexpr Drill Drills[]={
     {TEXT("Left to reach the fence"),From(850,125,2800, 188, 250),Stroke::Topspin,DrillFrames,0,0}
 };
 constexpr int Count=UE_ARRAY_COUNT(Drills);
+
+bool CheckRecovery(Tennis::RecordedRally Motion)
+{
+    using namespace Tennis;
+    Practice Player;
+    Player.Settings.Values[int(Setting::Movement)] = 1;
+    const HumanPose& Body = Motion.CurrentBody();
+    for (double T=0; T<.4; T+=Step) Motion.Advance(Player,Player.FeedNumber);
+    const FVector Waiting = Body.Hip;
+    ++Player.FeedNumber;
+    Motion.Advance(Player,Player.FeedNumber);
+    if (!Body.Hip.Equals(Waiting, .5)) return false;
+
+    for (double Side : {-1., 1.})
+    {
+        for (double T=0; T<.75; T+=Step)
+        {
+            Player.Move(T<.25 ? FVector(0,Side,0) : FVector::ZeroVector);
+            Motion.Advance(Player,Player.FeedNumber);
+        }
+        if (!Player.Velocity.IsNearlyZero()) return false;
+        const FVector Pivot(16,0,-13.4657);
+        auto Toe = [&](int I) { return Body.Ankle[I]+Body.Foot[I].RotateVector(Pivot); };
+        const FVector Left = Toe(0), Right = Toe(1);
+        FBox Travel(ForceInit);
+        for (double T=0; T<.8; T+=Step)
+        {
+            Motion.Advance(Player,Player.FeedNumber);
+            Travel += Body.Hip;
+            if (!Toe(0).Equals(Left,.1) || !Toe(1).Equals(Right,.1)) return false;
+        }
+        if (Travel.GetSize().Y<2. || Travel.GetSize().Z<1.) return false;
+    }
+    return true;
+}
+
+bool CheckLateBackhand(const Tennis::RecordedRally& Motion)
+{
+    using namespace Tennis;
+    Practice OnTime;
+    OnTime.Assist = true;
+    OnTime.Settings.Values[int(Setting::Movement)] = 1;
+    OnTime.Receive({.Width=-81.*1880/2320});
+    if (!OnTime.HitFrame || OnTime.Side!=-1) return false;
+    while (OnTime.ContactIn()>.29)
+        if (OnTime.Tick({})==Event::Miss || OnTime.State!=Phase::Incoming) return false;
+    OnTime.Press();
+    Practice Late = OnTime;
+    RecordedRally NormalMotion = Motion, LateMotion = Motion;
+    while (Late.Frame<Late.HitFrame)
+    {
+        if (OnTime.Holding && OnTime.ReleaseIn<=0) OnTime.Release();
+        if (Late.Frame+1==Late.HitFrame) Late.Release();
+        OnTime.Tick({});
+        Late.Tick({});
+        NormalMotion.Advance(OnTime,OnTime.FeedNumber);
+        LateMotion.Advance(Late,Late.FeedNumber);
+        if (!NormalMotion.Grip.Racket.Equals(LateMotion.Grip.Racket,.001))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Backhand paths diverge %.1f ms before impact by %.3f cm"),
+                Late.ContactIn()*1000, FVector::Dist(NormalMotion.Grip.Racket,LateMotion.Grip.Racket));
+            return false;
+        }
+    }
+    return Late.State==Phase::Outgoing && LateMotion.Grip.Racket.Equals(Late.Contact,.001);
+}
 }
 
 const TCHAR* ABaselineGameMode::DrillName() const { return Drills[FMath::Min(DrillFrame/DrillFrames,Count-1)].Name; }
@@ -58,6 +124,11 @@ FVector ABaselineGameMode::DrillInput()
     using namespace Tennis;
     const int Take=DrillFrame/DrillFrames, Frame=DrillFrame%DrillFrames;
     const Drill& D=Drills[Take];
+    if (bRecorded && DrillFrame==0)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Active recovery: %s"), CheckRecovery(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
+        UE_LOG(LogTemp,Display,TEXT("Last-tick backhand: %s"), CheckLateBackhand(Recorded[0]) ? TEXT("passed") : TEXT("failed"));
+    }
     if (!Frame)
     {
         Match=Rally{};

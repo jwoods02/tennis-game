@@ -6,6 +6,8 @@
 #include "DriveMotion.h"
 #include "CourtLibrary.h"
 #include "OpticalMotion.h"
+#include "ContinuousCapture.h"
+#include "RecordedRally.h"
 #include "BaselineGameMode.generated.h"
 
 namespace Tennis { struct Pose; }
@@ -29,6 +31,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     Tennis::Practice Game;
     Tennis::Rally Match;
+    TOptional<Tennis::ContinuousCapture> Capture;
+    bool bRecorded=false;
     bool bDrills=false;
     const TCHAR* DrillName() const;
     double MarkUntil=-1;
@@ -44,6 +48,9 @@ private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> FarMesh;
     bool bDemo=false;
     bool bContinuous=false;
+    Tennis::RecordedRally::Library Recordings;
+    Tennis::RecordedRally Recorded[2]{Tennis::RecordedRally(Recordings),Tennis::RecordedRally(Recordings)};
+    void AdvanceRecordings();
     Tennis::DriveMotion Motion[2];
     Tennis::CourtLibrary Footage;
     Tennis::StrokeLibrary Strokes;
@@ -57,6 +64,7 @@ private:
     void AdvanceDrill();
     bool bCourtLevel=false;
     bool PreparePlayers();
+    void StartRally(const TCHAR* Flags);
     void AdvanceSimulation(FVector Stick);
     void FollowPlayer(double Elapsed);
     void ReviewRally(int Steps,double DeltaSeconds);

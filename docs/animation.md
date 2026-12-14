@@ -1,5 +1,7 @@
 # Animation and original assets
 
+Start with the [Animation North Star](animation-north-star.md) for the direction of the new engine and [shot preparation and controls](shot-preparation.md) for the proposed gameplay loop. The [animation plan](animation-plan.md) tracks the playable rally. This page records the movement references and the original animation for comparison.
+
 The player needs to see a stroke coming. A short block and a full wind-up should look different before the opponent hits. Foot plants, racket contact and the sound of impact should agree with the simulation.
 
 ## Video references
@@ -38,6 +40,12 @@ The forehand slice uses a shorter finish across the body. Treat it as a design c
 
 [Practice.cpp](../unreal-prototype/Source/Baseline/Practice.cpp) and [Movement.cpp](../unreal-prototype/Source/Baseline/Movement.cpp) own the shot, the player's position, timing and contact. The pose reads both players after each 240 Hz step. It cannot move the simulated player or ball.
 
+Play Rally uses [recorded motion for both players](animation-plan.md#recorded-rally). The game loads `Rally.opt` and `Athlete.skin` once. Each player has independent step selection, swing timing, recovery and grip. The far mesh turns 180° to place the opponent on the other side of the net.
+
+### Classic animation
+
+Run `./launch.command classic` to compare against the original animation.
+
 1. [DriveMotion.cpp](../unreal-prototype/Source/Baseline/DriveMotion.cpp) coordinates preparation, body turn, pressure and recovery. Swing curves use 60 Hz frame units with zero at contact.
 2. [CourtSteps.cpp](../unreal-prototype/Source/Baseline/CourtSteps.cpp) plans each foot and shapes the step with [728 captured foot trajectories](court-capture.md).
 3. [OpticalMotion.cpp](../unreal-prototype/Source/Baseline/OpticalMotion.cpp) fits one of [20 captured groundstrokes](optical-capture.md) to the planned contact. Slice has its own authored path in [SliceMotion.cpp](../unreal-prototype/Source/Baseline/SliceMotion.cpp).
@@ -45,7 +53,7 @@ The forehand slice uses a shorter finish across the body. Treat it as a design c
 
 For a short manual preparation, the player can start coiling before the button press. The remaining swing catches up gradually so the racket arrives on the scheduled tick. This leaves charge and release scoring under player control. A crowded two-handed backhand gives the elbows more room before the racket locks onto the contact path.
 
-The game stops with a message if the mannequin, `Groundstrokes.opt`, `CourtSteps.opt` or `Athlete.skin` is missing. The mannequin comes from an editor-only engine plugin, so a packaged build can't start yet.
+Classic mode stops with a message if the mannequin, `Groundstrokes.opt`, `CourtSteps.opt` or `Athlete.skin` is missing. The mannequin comes from an editor-only engine plugin, so this comparison mode needs the editor.
 
 `./launch.command drills` and `rallycheck` fail if a planted toe slides, a foot sinks, a grip opens, the strings miss the ball or a joint jumps too far between frames. See [testing](playtesting.md#test-a-change).
 

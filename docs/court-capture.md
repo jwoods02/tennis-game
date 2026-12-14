@@ -4,6 +4,40 @@
 
 [CourtSteps.opt](../unreal-prototype/Content/Player/CourtSteps.opt) contains 728 derived single-foot swing intervals. We selected, filtered, mirrored, rescaled and resampled trajectories for the game. The source consists of reconstructed 3D joints from eight cameras at 200 Hz, with one serve, eight alternating groundstrokes and a sprint per drill. We used the first available full-resolution trial for each of 15 players (02 for P02 and 01 for the others) and extracted the rally portion between 5.5 and 23.7 seconds. These measurements can inform direction changes, stride timing and body carriage. There are no pressure sensors, measured ball contacts or racket tracks in this pack. Both feet can contribute an interval during one split. The [optical strokes](optical-capture.md) come from a separate dataset.
 
+## Continuous playback
+
+Run `./launch.command capture` in `unreal-prototype` or use [Watch Capture.command](../unreal-prototype/Watch%20Capture.command). This experiment uses the same California court, player skin and material as the rally. It bypasses the gameplay simulation, stance planning, step search, stroke blending, grip and contact solvers. The cameras stay fixed. The cut at the end of a loop is intentional.
+
+[Continuous.opt](../unreal-prototype/Content/Player/Continuous.opt) contains three continuous intervals from the credited 200 Hz eight-camera recordings above. All three use drill 01. We selected stretches with relatively few large jumps in the tracked joints.
+
+| Player | Zero-based sample range, end excluded | Duration |
+| --- | --- | --- |
+| P07 | 1460–4040 | 12.90 s |
+| P05 | 1190–4560 | 16.85 s |
+| P14 | 1690–4640 | 14.75 s |
+
+[The converter](../unreal-prototype/Scripts/continuous_capture.py) changes axes, centres each take, scales to the athlete's leg length, estimates floor height and flat shoe pitch once per recording, and stores millimetre coordinates. The 21 points are nose, ears, shoulders, elbows, wrists, hips, knees, ankles, forefeet, heels and hand centres, left then right for each pair. Each hand centre averages five recorded points. No source frames are spliced or skipped.
+
+[Playback](../unreal-prototype/Source/Baseline/ContinuousCapture.cpp) interpolates between samples at display time. The hip midpoint carries the body across the court. The torso and arms follow measured directions at the character's proportions. Shoes follow the recorded heel-to-forefoot direction without toe correction. Individual fingers stay in their rest pose. Markerless tracking noise and differences in proportions can show up as jitter or slight shoe drift. There is no ball or racket in this test.
+
+To verify the shipped asset, use Python with NumPy and run `python3 -B Scripts/continuous_capture.py --check`. Add `--download` if the three original TRC files are missing. Omit `--check` to regenerate it. `python3 -B Scripts/court_test.py -v` checks continuity and rebuilds both assets when their source files are cached.
+
+### Stitched takes
+
+The [stitched replay](animation-plan.md#stitched-replay) uses the same viewer. Each CTN1 take stores all its joint frames as signed 16-bit XYZ triples in millimetres relative to the baseline. CTN2 appends the ball positions in the same units, one per frame. CTN3 adds a final block with two unit directions per frame, shaft then string face normal, each stored as three signed 16-bit values scaled by 30,000. The viewer interpolates both directions and places the grip 8.5 cm along the hand from the right wrist.
+
+For takes with a racket, the viewer anchors the handle first, fits the arms to it and uses the [rally's finger poses](../unreal-prototype/Source/Baseline/Grasp.h). The right hand stays closed. The left hand releases as it moves away from the handle. This grip is inferred from the hand and arm tracks.
+
+The racket follows the [optical groundstrokes](optical-capture.md). The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. Run `python3 -B Scripts/racket_test.py -v` to check swing alignment, recovery, overlapping cuts and all three layouts.
+
+## Live rally
+
+[Rally.opt](../unreal-prototype/Content/Player/Rally.opt) uses the first available drill from each of the 15 players credited above. We mirrored P03 and P06, scaled the athletes to a common leg length, centred the joints on the horizontal hip path and kept the first eight detected groundstrokes at most. The [converter](../unreal-prototype/Scripts/rally_pack.py) transfers the optical racket motion and prepares a ready position between swings. The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
+
+RLY2 stores 200 Hz samples of 21 joints in millimetres, the two racket directions in CTN3 units and horizontal velocity in cm/s. Each take includes the sample and wing of each shaft crossing. The [live player](animation-plan.md#recorded-rally) searches these samples as the match unfolds. The game ships the pack. Only rebuilding it requires the source files.
+
+Run `python3 -B Scripts/rally_pack.py --check` with NumPy and the same cached trials as CourtSteps. Omit `--check` to rebuild it.
+
 ## Reproduce the pack
 
 From `unreal-prototype`, use Python 3 with NumPy and curl. Blender 5.3's bundled Python works on this Mac. With cached sources omit `--download`. Without `--check` the converter writes the pack to `--output`, which defaults to the game file.

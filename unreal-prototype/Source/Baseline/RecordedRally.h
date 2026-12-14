@@ -1,0 +1,67 @@
+#pragma once
+
+#include "Athlete.h"
+#include "Skin.h"
+
+class UProceduralMeshComponent;
+
+namespace Tennis
+{
+class RecordedRally
+{
+    static constexpr int32 Points = 21, Rate = 200;
+    struct Frame
+    {
+        int16 Markers[Points][3], Shaft[3], Face[3], Pace[2];
+        FVector Joint(int Index) const;
+        FVector Velocity() const { return FVector(Pace[0], Pace[1], 0); }
+        FQuat Racket() const;
+    };
+    struct Swing
+    {
+        int32 Center, Side;
+        FVector Palm;
+        bool TwoHands;
+    };
+    struct StepClip { int32 Start, End; };
+    struct Passage
+    {
+        double Cursor = 0, Speed = 0, Age = 0, Blend = .18, LoadSide = 1;
+        int32 End = 0, Shot = INDEX_NONE;
+        FQuat Turn = FQuat::Identity, Fit = FQuat::Identity;
+        FVector Shift{};
+        bool FlipFace = false, LateMiss = false;
+        bool Ready() const { return End==0; }
+    };
+
+public:
+    struct Library
+    {
+        bool Load();
+        TArray<Frame> Frames;
+        TArray<Swing> Swings;
+        TArray<StepClip> Steps;
+        float ShoePitch = 0;
+    };
+
+    explicit RecordedRally(const Library& Source) : Clips(Source) {}
+    void Advance(const Practice& Game, int32 Point);
+    void Draw(UProceduralMeshComponent& Athlete, bool Far) const;
+    const HumanPose& CurrentBody() const { return Body; }
+    Pose Grip;
+
+private:
+    double Distance(const Frame& Sample, const FQuat& Turn) const;
+    Passage Run(FVector Velocity, bool Braking) const;
+    Passage Prepare(const Practice& Game, double PhaseTime) const;
+    FQuat Stance(const Passage& Clip, FVector* Out) const;
+    void Sample(const Practice& Game);
+
+    const Library& Clips;
+    TArray<Passage> Active;
+    double SearchIn = 0, TurnIn = 0;
+    int32 Feed = -1;
+    FVector Joints[Points]{};
+    HumanPose Body;
+};
+}

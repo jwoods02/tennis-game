@@ -4,7 +4,11 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 ## Rally against the CPU on Mac
 
-Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and press **X**. It needs Unreal Engine 5.9, Xcode and the Metal toolchain, and runs the game at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
+Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **X**. You control the blue player. Move into position, hold the shot button to aim and release in the green. Move yourself back towards the middle after the shot.
+
+Both players choose [recorded runs and swings](docs/animation-plan.md#recorded-rally) as you play. The rally starts on Human movement against a Competitive CPU. [Play Recorded.command](unreal-prototype/Play%20Recorded.command) opens the same game. For comparison, run `./launch.command classic` from `unreal-prototype` for the original animation and Sharp movement.
+
+Both launchers need Unreal Engine 5.9, Xcode and the Metal toolchain. The game runs at 1080p in the installed editor. Set `UE_ROOT` if the engine isn't in `/Users/Shared/Epic Games/UE_5.9`.
 
 | Xbox | Keyboard | Action |
 | --- | --- | --- |
@@ -14,13 +18,29 @@ Double-click [Play Rally.command](unreal-prototype/Play%20Rally.command) and pre
 | B | B | Cycle topspin, flat, slice and high loop |
 | Y | Y | Show the predicted path, bounce, contact and setup position |
 | D-pad down | M | Mark this moment in the playtest log |
-| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air and shot |
+| Menu, then D-pad | P, then arrows | Pause and change CPU level, court, air, shot and movement |
+
+Change **Movement** in the pause menu to compare [starting, stopping and ball pace](docs/physics.md#movement) with the same animation.
 
 Each point starts with a feed to you. Games use deuce and advantage. There are no serves or sets yet. For an easier opponent, pause and change **CPU level** to Club.
 
 The bar shows when to **release**. Green is centred 155 ms before planned contact, with 78 ms on either side. The marker freezes when you let go. A green release can still miss if you're too close to the ball or too far away.
 
-Hold A while running to keep your momentum. With time in hand, your player eases off and sets their feet at least a quarter of a second before contact. The game can adjust your position by up to 56 cm in the last 380 ms. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. There's no automatic return to the middle.
+Hold A while running to keep your momentum. Human lets you keep moving through contact. Sharp tries to set your feet a quarter of a second earlier. The game can adjust your position by up to 56 cm in the last 380 ms. After hitting, your player carries their momentum through the plant for 240 ms, then follows the stick. There's no automatic return to the middle.
+
+## Watch continuous tennis motion on Mac
+
+Double-click [Watch Capture.command](unreal-prototype/Watch%20Capture.command) to watch the same athlete play three [recorded court drills](docs/court-capture.md#continuous-playback). Each take loops at the original speed. Watch the approach, turn and first step back. The recordings have no racket or ball tracks.
+
+| Keyboard | Xbox | Action |
+| --- | --- | --- |
+| Left / Right | D-pad left / right | Previous / next take |
+| Space | A | Pause or resume |
+| S | B | Toggle half speed |
+| C | Y | Cycle through baseline, three-quarter right, front, gameplay and three-quarter left views |
+| R | X | Restart the take |
+| Up / Down | D-pad up / down | Pause and step forward / back by 1/60 s |
+| H | Menu | Hide or show the controls |
 
 ## Test a change
 
@@ -30,9 +50,15 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | --- | --- |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |
-| `./launch.command drills` | Replays 20 scripted feeds and checks every pose. |
-| `./launch.command rallycheck` | Replays a 33-second automatic rally and checks every pose. |
+| `./launch.command drills` | Checks the classic animation on 20 scripted feeds. |
+| `./launch.command rallycheck` | Checks the classic animation over a 33-second automatic rally. |
 | `./launch.command drills film` | Also saves `Saved/Drills/Drills.mp4`. Needs FFmpeg. `rallycheck film` works the same way. |
+| `./launch.command recorded check` | Checks both players’ contacts, grip and racket placement over a 33-second automatic rally. |
+| `./launch.command recorded drills` | Checks 20 feeds, recovery in both directions and an on-time backhand against a last-tick release. |
+| `./launch.command recorded film` | Films the same rally as `Saved/Recorded/Recorded.mp4`. Needs FFmpeg. |
+| `./launch.command capture film` | Saves each capture take as `Saved/Capture/Take01.mp4` and so on. Add a `.opt` file to film other takes. Needs FFmpeg. |
+| `python3 -B Scripts/coverage.py` | After `check`, estimates how many balls the [court recordings](docs/animation-review.md) could play in each movement setting. Needs NumPy. |
+| `python3 -B Scripts/stitch.py LOG FOLDER` | Plays a `rallycheck` log with [court recordings and optical racket motion](docs/animation-plan.md#stitched-replay) and writes a take for `capture film`. Needs NumPy and the source trials. |
 | `python3 Scripts/playtest.py` | Summarises your latest rally. Add `--point 3` for one point. |
 | `./launch.command editor` | Opens the project with Unreal MCP on local port 18759. |
 
@@ -59,6 +85,9 @@ The smoke test needs the dev server on port 5173 and Google Chrome. The other ch
 
 ## Project notes
 
+- Start with the [Animation North Star](docs/animation-north-star.md) for the full design and experiment sequence. [Shot preparation and controls](docs/shot-preparation.md) follows a topspin input from the first press through recovery.
+- The [animation plan](docs/animation-plan.md) covers the current replay and the next live playtest.
+- The [animation review](docs/animation-review.md) measures how much of a logged rally the recordings can play, and why the rest fails.
 - [Vision](docs/vision.md) and [gameplay](docs/gameplay.md): what we're making and what the player controls.
 - [Physics](docs/physics.md) and [animation](docs/animation.md): how a shot works and how to make it look convincing.
 - [Playtesting](docs/playtesting.md): how to test a change, what each playtest taught us and how to read the local logs.

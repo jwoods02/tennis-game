@@ -23,6 +23,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("actor"),Far ? TEXT("cpu") : TEXT("human"));
     Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : TEXT("rally"));
     Json->WriteValue(TEXT("automated"),bDemo);
+    if (bRecorded) Json->WriteValue(TEXT("recorded"),true);
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("loop")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
@@ -61,6 +62,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("score"),Match.Score());
     Json->WriteValue(TEXT("court"),Game.Settings.Value(Tennis::Setting::Surface));
     Json->WriteValue(TEXT("air"),Game.Settings.Value(Tennis::Setting::Air));
+    Json->WriteValue(TEXT("movement"),Game.Settings.Value(Tennis::Setting::Movement));
     Vector(TEXT("ball"),Game.B.P);
     Vector(TEXT("velocity"),Game.B.V);
     Vector(TEXT("spin"),Game.B.Spin);

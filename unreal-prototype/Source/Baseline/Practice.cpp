@@ -27,6 +27,7 @@ void Practice::Predict()
 void Practice::Plan()
 {
     double Best=1.e9;
+    const Athletics& Body=Athletics::For(Settings);
     const int Previous=HitFrame;
     const int PreviousWing=Side;
     for (int i=FMath::Max(FirstBounce+1,Frame+2);i<Path.Num()-1;i+=2)
@@ -39,7 +40,7 @@ void Practice::Plan()
         {
             const FVector Goal(P.X-50,P.Y-(Wing>0 ? 99 : -81),0);
             const double Travel=FVector::Dist2D(Goal,Projected);
-            const double Rush=FMath::Max(0.,Travel-575*FMath::Max(0.,Left-.14));
+            const double Rush=FMath::Max(0.,Travel-Body.ReachSpeed*FMath::Max(0.,Left-Body.ReachDelay));
             const double Height=FMath::Abs(P.Z-102);
             const double Score=.36*Travel+3*Rush+.62*Height+1.6*FMath::Max(0.,Height-32)
                 +2*FMath::Max(0.,FMath::Abs(Goal.Y)-490)
@@ -185,6 +186,7 @@ Event Practice::Strike()
         const double RangeSpeed=FMath::Sqrt(981.*Distance);
         Speed=FMath::Lerp(RangeSpeed,Rebound,Rebound<RangeSpeed ? .2 : .5);
     }
+    Speed*=Athletics::For(Settings).BallPace;
     const FVector Tangent=FVector::UpVector^Normal;
     const FVector IncomingSlip=FVector::VectorPlaneProject(B.V+(B.Spin^(-Normal*BallRadius)),Normal);
     const FVector IncomingSpin=B.Spin;

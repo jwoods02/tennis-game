@@ -23,14 +23,15 @@ double ApproachSpeed(const Practice& P,double Left)
     const FVector Gap=P.Setup-P.Player;
     const double Distance=Gap.Size2D();
     const double Speed=P.Velocity|Gap.GetSafeNormal2D();
+    const Athletics& Body=Athletics::For(P.Settings);
     const double Window=FMath::Max(.06,Left-.135);
-    const double Push=1350+340*P.Balance;
+    const double Push=(1350+340*P.Balance)*Body.Push/2180;
     double Pace=FMath::Min(P.RunCap,Distance/Window);
     // A constant cruise speed loses distance during the push-off and the final brake.
     for (int i=0;i<3;++i)
     {
         const double Launch=FMath::Square(FMath::Max(0.,Pace-Speed))/(2*Push);
-        const double Brake=Pace*Pace/4500.;
+        const double Brake=Pace*Pace/(2*Body.Brake);
         Pace=FMath::Min(P.RunCap,(Distance+Launch+Brake)/Window);
     }
     return FMath::Max(140.,Pace);
@@ -49,6 +50,7 @@ Ball Opposite(Ball B)
 
 void Rally::VaryOpening(Practice& Near)
 {
+    const Athletics& Body=Athletics::For(Near.Settings);
     for (int Try=0;Try<6;++Try)
     {
         Practice Feed=Near;
@@ -67,7 +69,7 @@ void Rally::VaryOpening(Practice& Near)
         if (Bounce.X>=0 || Bounce.X < -Baseline || FMath::Abs(Bounce.Y)>Sideline) continue;
         Feed.Plan();
         const double Travel=FVector::Dist2D(Feed.Player,Feed.Setup);
-        if (!Feed.HitFrame || Feed.HitFrame*Step<.58+Travel/465. ||
+        if (!Feed.HitFrame || Feed.HitFrame*Step<Body.FeedLead+Travel/Body.FeedPace ||
             Feed.Contact.Z<42 || Feed.Contact.Z>150 || FMath::Abs(Feed.Setup.Y)>400) continue;
         Near=MoveTemp(Feed);
         break;
@@ -104,6 +106,7 @@ void Rally::Start(Practice& Near)
     VaryOpening(Near);
     ReadBall(Near);
     Opponent=Practice{};
+    Opponent.Settings.Values[int(Setting::Movement)]=Settings.Get(Setting::Movement);
     Opponent.B=Opposite(Near.B);
     Opponent.State=Phase::Outgoing;
     Decision=TEXT("feed");
@@ -135,7 +138,7 @@ void Rally::ChooseReturn(Practice& Receiver,const Practice& Sender)
         Attack ? TEXT("attack open court") : Low ? TEXT("lift low ball") : TEXT("move opponent");
     const bool Club=Level==0 && &Receiver==&Opponent;
     const bool ClubDemo=Level==0 && &Receiver!=&Opponent;
-    const double Coverage=Club ? .89 : ClubDemo ? .95 : 1.;
+    const double Coverage=(Club ? .89 : ClubDemo ? .95 : 1.)*Athletics::For(Receiver.Settings).Width;
     const double Width=(Lift ? .72 : Choice==Stroke::Slice ? .45 : Attack ? 1. : .92)*Coverage;
     const float Inside=Attack ? .69f : .55f;
     Placement=FVector(Lift || Choice==Stroke::Slice ? .5 : Random.FRandRange(-.85f,.52f),
@@ -182,8 +185,10 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     const double Left=Receiver.HitFrame ? (Receiver.HitFrame-Receiver.Frame)*Step : 1.;
     Near.Destination=FVector::ZeroVector;
     Near.Assist=!Demo;
-    if (Demo) Near.RunCap=Level==0 ? 510 : 560;
-    Opponent.RunCap=Level==0 ? 510 : 640;
+    Opponent.Settings.Values[int(Setting::Movement)]=Near.Settings.Get(Setting::Movement);
+    const double Top=Athletics::For(Near.Settings).Top;
+    Near.RunCap=Demo ? (Level==0 ? 510 : 560)*Top/640 : FMath::Min(Near.RunCap,Top);
+    Opponent.RunCap=(Level==0 ? 510 : 640)*Top/640;
     const double TopSpeed=Receiver.RunCap;
     Sender.Tick(FarReceiving && !Demo ? Stick : Recovery(Sender,Left));
     if (FarReceiving || Demo)
