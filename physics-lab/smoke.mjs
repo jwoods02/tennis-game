@@ -1,0 +1,71 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error))
+  page.setDefaultTimeout(12000)
+  await page.goto('http://localhost:5184/')
+  await page.waitForSelector('#court canvas')
+  const row = page.locator('#rows tr:first-child')
+  const cells = () => row.locator('td').allTextContents()
+  const waitFor = async (n) => {
+    await page.waitForFunction((n) => document.querySelectorAll('#rows tr').length === n, n)
+    return cells()
+  }
+  await page.click('[data-mode=set]')
+  assert.ok(
+    await page.locator('#feed').evaluate((b) => b.getBoundingClientRect().bottom < innerHeight),
+  )
+  await page.click('#feed')
+  const reference = await waitFor(1)
+  assert.equal(reference[1], 'In')
+  await row.getByText('Pin').click()
+  await page.keyboard.press('Enter')
+  const copy = await waitFor(2)
+  assert.deepEqual(copy.slice(1, -1), reference.slice(1, -1))
+  assert.equal(await page.locator('#ghost').textContent(), 'Show #1')
+  await page.click('#camera')
+  await page.locator('#duration').fill('100')
+  await page.click('#feed')
+  const quick = await waitFor(3)
+  assert.ok(parseInt(quick[7]) < parseInt(reference[7]))
+  for (let i = 0; i < 4; i++) await page.click('[data-x="-1"]')
+  await page.locator('#error').fill('90')
+  await page.click('#feed')
+  const stretched = await waitFor(4)
+  assert.equal(stretched[3], '+40 cm')
+  assert.equal(stretched[6], '+90 ms')
+  await page.click('#align')
+  await page.click('#camera')
+  await page.click('[data-mode=play]')
+  await page.click('#rate')
+  await page.keyboard.press('KeyR')
+  await page.keyboard.down('Space')
+  await page.waitForFunction(() => parseFloat(document.querySelector('#marker').style.left) > 61)
+  await page.keyboard.up('Space')
+  const live = await waitFor(5)
+  assert.equal(live[1], 'In')
+  await page.selectOption('#preset', 'Wide forehand')
+  assert.equal(await page.locator('#rows tr').count(), 0)
+  await page.click('#align')
+  await page.click('[data-mode=set]')
+  await page.click('#repeat')
+  await page.click('#feed')
+  const first = await waitFor(1)
+  const second = await waitFor(2)
+  assert.deepEqual(second.slice(1), first.slice(1))
+  await page.keyboard.press('Escape')
+  await page.click('#clear')
+  assert.equal(await page.locator('#rows tr').count(), 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log(
+    'Identical feeds, pinned shot, position, preparation, release, keyboard swing, repeat, and mobile width passed.',
+  )
+} finally {
+  await browser.close()
+}
