@@ -65,10 +65,22 @@ void ABaselineGameMode::BeginPlay()
     bCourt = GetWorld()->GetMapName().EndsWith(TEXT("California"));
     if (!bCourt) return;
     const TCHAR* Flags=FCommandLine::Get();
-    bLab=FParse::Param(Flags,TEXT("MovementLab"));
+    Recordings.AthleteGraph=FParse::Param(Flags,TEXT("AthleteEngine"));
+    bLab=Recordings.AthleteGraph || FParse::Param(Flags,TEXT("MovementLab"));
     if (bLab)
     {
-        Recordings.NativeGraph=FParse::Param(Flags,TEXT("TennisGraph"));
+        Recordings.NativeGraph=Recordings.AthleteGraph || FParse::Param(Flags,TEXT("TennisGraph"));
+        if (Recordings.AthleteGraph)
+        {
+            if (!Athletes.Load())
+            {
+                UE_LOG(LogTemp,Error,TEXT("Cannot load Content/Player/Athlete.opt"));
+                bCourt=false;
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            Game.Settings.Athletes=Match.Opponent.Settings.Athletes=&Athletes;
+        }
         Game.Settings.PlantTurns=true;
         StartRally(Flags);
         if (!bCourt) return;
@@ -146,7 +158,8 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     bDrills=FParse::Param(Flags,TEXT("Drills"));
     bDemo=bDrills || FParse::Param(Flags,TEXT("RallyCheck"));
     bPracticeCheck=FParse::Param(Flags,TEXT("PracticeCheck"));
-    if (!bDemo && (bPracticeCheck || !Game.Settings.Help.Load(0))) Game.Settings.Help=Tennis::ShotAssists::Profile(0);
+    const int Options=Game.Settings.Athletes ? Tennis::AthleteDefaults : 0;
+    if (!bDemo && (bPracticeCheck || !Game.Settings.Help.Load(Options))) Game.Settings.Help=Tennis::ShotAssists::Profile(0);
     bContinuous=FParse::Param(Flags,TEXT("Continuous"));
     bFilm=FParse::Param(Flags,TEXT("Film"));
     bCourtLevel=FParse::Param(Flags,TEXT("CourtLevel"));
@@ -165,7 +178,8 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
     ReviewSeconds=FMath::Clamp(ReviewSeconds,3.,600.);
 
-    FilmFolder=FPaths::ProjectSavedDir()/(Recordings.NativeGraph ? TEXT("MotionMatching/Frames") : bLab ? TEXT("Movement/Frames") : TEXT("Recorded/Frames"));
+    FilmFolder=FPaths::ProjectSavedDir()/(Recordings.AthleteGraph ? TEXT("Athlete/Frames") :
+        Recordings.NativeGraph ? TEXT("MotionMatching/Frames") : bLab ? TEXT("Movement/Frames") : TEXT("Recorded/Frames"));
     const FString Logs=FPaths::ProjectSavedDir()/TEXT("Playtests");
     for (const FString& Folder : {FilmFolder,Logs}) IFileManager::Get().MakeDirectory(*Folder,true);
     PlaytestFile=Logs/FString::Printf(TEXT("%s-%s-%s.jsonl"),bDemo || bPracticeCheck ? TEXT("auto") : TEXT("rally"),
@@ -326,7 +340,8 @@ void ABaselineGameMode::PlayerStep(FVector Stick)
 {
     if (bLab && !Match.Started)
     {
-        Game.RunCap=Tennis::Athletics::For(Game.Settings).Top;
+        Game.RunCap=Game.Settings.Athletes ? Tennis::AthleteLimits::For(Game.Settings.Get(Tennis::Setting::Movement)).Speed :
+            Tennis::Athletics::For(Game.Settings).Top;
         Game.PreviousStick=Stick;
         Game.Move(Stick);
         AdvanceRecordings();

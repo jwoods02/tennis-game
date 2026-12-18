@@ -10,6 +10,7 @@
 #include "AnimGraphNode_Inertialization.h"
 #include "AnimGraphNode_TwoWayBlend.h"
 #include "AnimGraphNode_SequenceEvaluator.h"
+#include "AnimGraphNode_PoseSnapshot.h"
 #include "AnimGraphNode_Root.h"
 #include "BoolColumn.h"
 #include "Chooser.h"
@@ -50,7 +51,7 @@ template<class T> T* AddNode(UEdGraph& Graph,int X,int Y,TFunctionRef<void(T&)> 
 template<class T> T& Settings(UEdGraphNode& Node)
 {
     auto* Property=FindFProperty<FStructProperty>(Node.GetClass(),TEXT("Node"));
-    check(Property->Struct==T::StaticStruct());
+    check(Property && Property->Struct==T::StaticStruct());
     return *Property->ContainerPtrToValuePtr<T>(&Node);
 }
 
@@ -69,13 +70,13 @@ void Link(UEdGraphNode& Source,UEdGraphNode& Sink,FName Input=NAME_None)
     UE_LOG(LogTemp,Error,TEXT("Cannot connect %s to %s %s"),*Source.GetName(),*Sink.GetName(),*Input.ToString());
 }
 
-bool BuildGraph(USkeleton& Skeleton,UAnimSequence& Actions,TFunctionRef<bool(UObject*)> Save)
+bool BuildGraph(USkeleton& Skeleton,UAnimSequence* Actions,TFunctionRef<bool(UObject*)> Save)
 {
     auto* Factory=NewObject<UAnimBlueprintFactory>();
     Factory->ParentClass=UTennisAnimInstance::StaticClass();
     Factory->TargetSkeleton=&Skeleton;
     Factory->BlueprintType=BPTYPE_Normal;
-    const TCHAR* Name=TEXT("ABP_Tennis");
+    const TCHAR* Name=Actions ? TEXT("ABP_Tennis") : TEXT("ABP_Athlete");
     auto* BP=Cast<UAnimBlueprint>(static_cast<UFactory*>(Factory)->FactoryCreateNew(
         UAnimBlueprint::StaticClass(),Folder(Name),Name,RF_Public|RF_Standalone,nullptr,GWarn));
     if (!BP) return false;
@@ -104,13 +105,26 @@ bool BuildGraph(USkeleton& Skeleton,UAnimSequence& Actions,TFunctionRef<bool(UOb
         Set(TEXT("PlayRate"),FFloatInterval(.82f,1.24f));
     });
     auto* Inertia=AddNode<UAnimGraphNode_Inertialization>(Graph,-1060,-230);
-    auto* Action=AddNode<UAnimGraphNode_SequenceEvaluator>(Graph,-1060,100,[&](auto& Node)
+    UEdGraphNode* Action;
+    if (Actions)
+        Action=AddNode<UAnimGraphNode_SequenceEvaluator>(Graph,-1060,100,[&](auto& Node)
+        {
+            auto& Eval=Settings<FAnimNode_SequenceEvaluator>(Node);
+            auto* Sequence=FindFProperty<FObjectProperty>(Eval.StaticStruct(),TEXT("Sequence"));
+            Sequence->SetObjectPropertyValue_InContainer(&Eval,Actions);
+        });
+    else
+        Action=AddNode<UAnimGraphNode_PoseSnapshot>(Graph,-1060,100,[](auto& Node)
+        {
+            Settings<FAnimNode_PoseSnapshot>(Node).Mode=ESnapshotSourceMode::SnapshotPin;
+        });
+    auto* Blend=AddNode<UAnimGraphNode_TwoWayBlend>(Graph,-690,-80,[&](auto& Node)
     {
-        auto& Eval=Settings<FAnimNode_SequenceEvaluator>(Node);
-        auto* Sequence=FindFProperty<FObjectProperty>(Eval.StaticStruct(),TEXT("Sequence"));
-        Sequence->SetObjectPropertyValue_InContainer(&Eval,&Actions);
+        auto& Mixer=Node.BlendNode;
+        auto* Always=FindFProperty<FBoolProperty>(Mixer.StaticStruct(),TEXT("bAlwaysUpdateChildren"));
+        check(Always);
+        Always->SetPropertyValue_InContainer(&Mixer,!Actions);
     });
-    auto* Blend=AddNode<UAnimGraphNode_TwoWayBlend>(Graph,-690,-80);
     auto* History=AddNode<UAnimGraphNode_PoseSearchHistoryCollector>(Graph,-390,-80,[](auto& Node)
     {
         auto& Collector=Settings<FAnimNode_PoseSearchHistoryCollector>(Node);
@@ -122,7 +136,7 @@ bool BuildGraph(USkeleton& Skeleton,UAnimSequence& Actions,TFunctionRef<bool(UOb
         auto* Get=AddNode<UK2Node_VariableGet>(Graph,X,Y,[&](auto& Node){ Node.VariableReference.SetSelfMember(Property); });
         Link(*Get,Sink,Pin);
     };
-    ConnectValue(TEXT("ActionTime"),*Action,TEXT("ExplicitTime"),-1380,145);
+    if (Actions) ConnectValue(TEXT("ActionTime"),*Action,TEXT("ExplicitTime"),-1380,145);
     ConnectValue(TEXT("ActionWeight"),*Blend,TEXT("Alpha"),-965,305);
     Link(*Match,*Inertia);
     Link(*Inertia,*Blend,TEXT("A"));
@@ -252,6 +266,6 @@ bool BakeTennisGraph(USkeleton& Skeleton,UAnimSequence& Steps,UAnimSequence& Rea
     }
     if (!Save(Schema) || !Save(Idle) || !Save(Run) || !Save(Recover)) return false;
     auto* Table=BuildChooser(Idle,Run,Recover);
-    return Save(Table) && BuildGraph(Skeleton,Actions,Save);
+    return Save(Table) && BuildGraph(Skeleton,&Actions,Save) && BuildGraph(Skeleton,nullptr,Save);
 }
 #endif

@@ -124,7 +124,8 @@ Tennis::Stroke ABaselineGameMode::PageStroke() const
 
 void ABaselineGameMode::Resume()
 {
-    if (bFrozen && !bDemo && !bPracticeCheck) Game.Settings.Help.Save(0);
+    if (bFrozen && !bDemo && !bPracticeCheck)
+        Game.Settings.Help.Save(Game.Settings.Athletes ? Tennis::AthleteDefaults : 0);
     bFrozen=false;
     MenuNotice.Reset();
 }

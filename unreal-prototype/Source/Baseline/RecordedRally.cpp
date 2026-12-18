@@ -336,6 +336,7 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
 
 void RecordedRally::Advance(const Practice& Game, int32 Point, double OpponentIn)
 {
+    if (Game.Settings.Athletes) return AdvanceAthlete(Game,Point);
     if (Feed!=Point)
     {
         if (Active.Num()!=1 || !Active[0].Ready())
@@ -659,6 +660,7 @@ void RecordedRally::Support(const Practice& Game)
 
 RecordedRally::TimedAction RecordedRally::GraphAction() const
 {
+    if (AthleteAction) return AthleteAction.GetValue();
     TimedAction Result;
     Result.Brace=Brace;
     Result.Carry=Gather;

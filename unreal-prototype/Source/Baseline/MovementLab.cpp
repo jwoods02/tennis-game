@@ -103,7 +103,9 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
     Native=Library.NativeGraph;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,Far ? TEXT("/Game/MovementStudy/MatchOpponent.MatchOpponent") :
         TEXT("/Game/MovementStudy/MovementPlayer.MovementPlayer"));
-    auto* Class=Native ? LoadClass<UTennisAnimInstance>(nullptr,TEXT("/Game/MovementStudy/ABP_Tennis.ABP_Tennis_C")) :
+    const TCHAR* Graph=Library.AthleteGraph ? TEXT("/Game/MovementStudy/ABP_Athlete.ABP_Athlete_C") :
+        TEXT("/Game/MovementStudy/ABP_Tennis.ABP_Tennis_C");
+    auto* Class=Native ? LoadClass<UTennisAnimInstance>(nullptr,Graph) :
         UCourtAnimInstance::StaticClass();
     if (!Class || !Mesh || (!Far && !Library.LoadRuns())) return false;
     Player=NewObject<USkeletalMeshComponent>(&Owner);
@@ -272,6 +274,31 @@ void FMovementLab::CheckGraph(const Tennis::RecordedRally& Animation,const Tenni
         const auto Goal=Far ? FRotator(0,180,0).RotateVector(Animation.Grip.Racket) : Animation.Grip.Racket;
         GripError=FMath::Max(GripError,FVector::Dist(Goal,Centre));
         ++Contacts;
+    }
+    if (Game.Settings.Athletes && FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
+    {
+        FString Sample;
+        auto Record=[&](FVector V)
+        {
+            Sample+=FString::Printf(TEXT(" %.2f %.2f %.2f"),V.X,V.Y,V.Z);
+        };
+        Record(Hip);
+        Record(Player->GetSocketLocation(TEXT("head")));
+        for (const TCHAR* Bone : {TEXT("foot_l"),TEXT("foot_r")})
+        {
+            const FTransform Boot=Player->GetSocketTransform(Bone);
+            Record(Boot.TransformPosition(FVector(15,0,-13.4657)));
+            Record(Boot.TransformPosition(FVector(-6,0,-13.4657)));
+        }
+        for (const TCHAR* Bone : {TEXT("upperarm_l"),TEXT("upperarm_r"),TEXT("hand_l"),TEXT("hand_r")})
+            Record(Player->GetSocketLocation(Bone));
+        Record(Handle.GetLocation());
+        Record(Handle.TransformPosition(FVector(Tennis::Racquet::PalmToCenter,0,0)));
+        Record(Handle.GetRotation().GetAxisY());
+        const auto& M=Game.Motion;
+        UE_LOG(LogTemp,Log,TEXT("AthletePose %d %d %d %d %.4f %.3f %.1f %d %d%s"),int(Far),Frames,
+            Animation.PointNumber(),int(M.Action),M.PhaseTime(Game),Instance->ActionWeight,Game.Velocity.Size2D(),
+            M.Plan.Shot,M.Plan.Stride,*Sample);
     }
     if (Frames%30==0)
         UE_LOG(LogTemp,Log,TEXT("GraphPose %d %d %s %.3f %.3f %.3f %.3f %.3f"),int(Far),Frames,*Database,Time,

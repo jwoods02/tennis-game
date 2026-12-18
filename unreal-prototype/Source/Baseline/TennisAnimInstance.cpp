@@ -1,5 +1,8 @@
 #include "TennisAnimInstance.h"
 #include "Animation/AnimClassInterface.h"
+#include "AnimNodes/AnimNode_PoseSnapshot.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "ChooserFunctionLibrary.h"
 #include "CourtRig.h"
@@ -149,9 +152,16 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
     auto Future=Game;
     for (int I=1;I<=96;++I)
     {
-        Future.Move(Game.PreviousStick);
+        Future.Move(Future.PreviousStick);
         ++Future.Frame;
         Future.Swing+=Tennis::Step;
+        if (Future.Settings.Athletes && (Future.Holding || Future.Committed) && Future.Frame>=Future.HitFrame)
+        {
+            Future.State=Tennis::Phase::Outgoing;
+            Future.Holding=Future.Committed=false;
+            Future.Swing=Future.Duration;
+            Future.PreviousStick=FVector::ZeroVector;
+        }
         if (I%8==0)
         {
             auto& Point=Path.AddDefaulted_GetRef();
@@ -171,14 +181,23 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
     const auto Action=Animation.GraphAction();
     ActionTime=Action.Time;
     ActionWeight=Action.Weight;
-    Proxy.Contact=Action.Contact;
+    auto* Snapshot=Game.Settings.Athletes ? GraphNode<FAnimNode_PoseSnapshot>(*this) : nullptr;
+    Proxy.Contact=Snapshot ? 0. : Action.Contact;
     Proxy.Carry=Action.Carry;
-    if (Proxy.Contact>0 || Proxy.Carry>0)
+    if (Proxy.Contact>0 || Proxy.Carry>0 || (Snapshot && ActionWeight>0))
     {
         const auto& Grip=Animation.Grip;
         const FTransform Handle(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
         Proxy.Rig.LocalPose(Animation.CurrentBody(),Handle,Proxy.Targets);
         Proxy.Targets[1].AddToTranslation(Proxy.Targets[0].GetLocation()-Game.Player);
+        Proxy.Targets[0]=FTransform::Identity;
+        if (Snapshot)
+        {
+            auto& Pose=Snapshot->Snapshot;
+            Pose.LocalTransforms=Proxy.Targets;
+            Pose.SkeletalMeshName=GetOwningComponent()->GetSkeletalMeshAsset()->GetFName();
+            Pose.bIsValid=true;
+        }
     }
     Proxy.Outside=Game.TurnPlant.Side();
     Proxy.Anchor=Action.Brace;

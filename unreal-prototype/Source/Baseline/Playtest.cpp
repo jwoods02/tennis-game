@@ -33,6 +33,30 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : bTrial ? TEXT("practice") : TEXT("rally"));
     Json->WriteValue(TEXT("automated"),bDemo || bPracticeCheck || bWatching);
     Json->WriteValue(TEXT("recorded"),true);
+    if (Actor.Settings.Athletes)
+    {
+        const auto& M=Actor.Motion;
+        const auto& Plan=M.Plan;
+        const auto& Bank=*Actor.Settings.Athletes;
+        Json->WriteValue(TEXT("engine"),TEXT("athlete"));
+        Json->WriteValue(TEXT("footwork"),Tennis::Name(M.Action));
+        Json->WriteValue(TEXT("support"),M.Support);
+        Json->WriteValue(TEXT("hipYaw"),FMath::RadiansToDegrees(M.Hips));
+        Json->WriteValue(TEXT("shoulderYaw"),FMath::RadiansToDegrees(M.Shoulders));
+        Json->WriteValue(TEXT("load"),M.Load);
+        Json->WriteValue(TEXT("speedMps"),Actor.Velocity.Size2D()*.01);
+        if (Plan.Valid())
+        {
+            Json->WriteValue(TEXT("form"),Tennis::Name(Plan.Form));
+            Json->WriteValue(TEXT("source"),Bank.Clips[Plan.Shot].Source());
+            if (Plan.Stride!=INDEX_NONE) Json->WriteValue(TEXT("stride"),Bank.Clips[Plan.Stride].Source());
+            Json->WriteValue(TEXT("strideWeight"),Plan.TravelWeight);
+            Json->WriteValue(TEXT("demand"),Plan.Demand);
+            Json->WriteValue(TEXT("releaseLeadMs"),M.ShotLead*1000.);
+            Json->WriteValue(TEXT("exitMs"),Plan.Exit*1000.);
+            Vector(TEXT("plannedVelocity"),Plan.Carry,Far);
+        }
+    }
     if (Lab.Native)
     {
         auto LogPose=[&](const TCHAR* Name,const FMovementLab& Player)

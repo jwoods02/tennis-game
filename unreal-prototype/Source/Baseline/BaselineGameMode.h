@@ -36,6 +36,7 @@ public:
     virtual void BeginPlay() override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void Tick(float DeltaSeconds) override;
+    Tennis::AthleteBank Athletes;
     Tennis::Practice Game;
     Tennis::Rally Match;
     TOptional<Tennis::ContinuousCapture> Capture;
