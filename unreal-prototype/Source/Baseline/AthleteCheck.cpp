@@ -188,8 +188,9 @@ bool OpeningChecks(const AthleteBank& Bank)
     Practice P=Player(Bank);
     P.Settings.Help=ShotAssists::Profile(0);
     Match.Start(P);
-    ShotBuffer Buffer;
-    ShotInput Input;
+    ShotBuffer Buffer, EarlyHold;
+    ShotInput Input, Held;
+    Held.Held=1<<int(Stroke::Flat);
     Input.Pressed=int(Stroke::Slice);
     Buffer.Advance(Input,P.State);
     int Open=0;
@@ -197,11 +198,18 @@ bool OpeningChecks(const AthleteBank& Bank)
     for (int I=1;I<=120;++I)
     {
         Input.Pressed=I==80 ? int(Stroke::Topspin) : -1;
+        Held.Pressed=I==1 ? int(Stroke::Flat) : -1;
+        EarlyHold.Advance(Held,P.State);
         Buffer.Advance(Input,P.State);
         if (I==64 && Buffer.Button>=0) return false;
         if (P.State==Phase::Incoming)
         {
-            Input.Apply(P);
+            Practice Drive=P;
+            if (!Held.Apply(Drive) || !Drive.Holding || Drive.Return!=Stroke::Flat || EarlyHold.Button>=0) return false;
+            Held.Pressed=INDEX_NONE;
+            EarlyHold.Advance(Held,Phase::Outgoing);
+            EarlyHold.Advance(Held,Phase::Incoming);
+            if (Held.Pressed>=0 || !Input.Apply(P)) return false;
             break;
         }
         const auto E=Match.Tick(P,{},false);

@@ -2,14 +2,15 @@
 
 namespace Tennis
 {
-void ShotInput::Apply(Practice& Player) const
+bool ShotInput::Apply(Practice& Player) const
 {
-    if (Pressed>=0) Player.Press(Stroke(Pressed),Stick);
+    const bool Accepted=Pressed>=0 && Player.Press(Stroke(Pressed),Stick);
     if (Player.Holding && !(Held & (1<<int(Player.Return))))
     {
         if (Player.Charge==0) Player.Aim=Stick;
         Player.Release();
     }
+    return Accepted;
 }
 
 void ShotBuffer::Advance(ShotInput& Input,Phase State)
@@ -22,7 +23,7 @@ void ShotBuffer::Advance(ShotInput& Input,Phase State)
             Left=.19;
         }
         Left-=Step;
-        if (Left<=0.) Button=INDEX_NONE;
+        if (Button>=0 && Left<=0. && !(Input.Held & (1<<Button))) Button=INDEX_NONE;
         return;
     }
     if (State==Phase::Incoming && Input.Pressed<0 && Button>=0) Input.Pressed=Button;

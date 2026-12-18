@@ -323,7 +323,7 @@ bool ABaselineGameMode::PracticeCheck()
         if (CheckFrame==37) Screen(TEXT("Load.png"));
         if (CheckFrame==84) Screen(TEXT("Release.png"));
         if (CheckFrame==109) Screen(TEXT("Swing.png"));
-        if (CheckFrame==128) Screen(TEXT("Finish.png"));
+        if (CheckFrame==128) Screen(TEXT("Replay.png"));
     }
     if (CheckStage==0)
     {

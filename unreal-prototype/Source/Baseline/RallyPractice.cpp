@@ -23,6 +23,7 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     Game.Settings=Options;
     Match.Level=Level;
     BallTurn=State.BallTurn;
+    BallTrail.Reset();
     CameraY=State.CameraY;
     CameraSpeed=State.CameraSpeed;
     CameraBack=State.CameraBack;
@@ -31,6 +32,11 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     if (auto* Instance=OpponentLab.GraphInstance()) Instance->InitializeAnimation();
     Accumulator=SoundUntil=0;
     ImpactSound->Stop();
+    for (int I=0;I<Shoes.Num();++I)
+    {
+        Shoes[I]->Stop();
+        Feet[I]={};
+    }
     MarkUntil=-1;
     NextSample=Game.Time;
     LoggedFeed=Game.FeedNumber;

@@ -67,7 +67,9 @@ film_capture() {
 }
 
 [[ $mode == (athlete|recorded|capture|compare|match|movement|rally|practicecheck|check|editor) ]] || usage
-"$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+build=("$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload)
+if [[ $mode == athlete ]]; then build+=(-MaxParallelActions=4); fi
+"${build[@]}"
 mkdir -p Saved
 case $mode in
   athlete)
@@ -110,7 +112,9 @@ case $mode in
       python3 -B Scripts/check_athlete.py Saved/Athlete/rally.log
       if [[ $output == film ]]; then
         ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Athlete/Frames/Frame%d.png \
-          -frames:v 1980 -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart Saved/Athlete/Baseline-Rally.mp4
+          -f s16le -ar 24000 -ac 2 -i Saved/Athlete/Frames/Court.pcm -shortest \
+          -frames:v 1980 -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -b:a 144k \
+          -movflags +faststart Saved/Athlete/Baseline-Rally.mp4
         print "Film: $PWD/Saved/Athlete/Baseline-Rally.mp4"
       fi
     else

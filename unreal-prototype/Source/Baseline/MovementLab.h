@@ -12,6 +12,7 @@ struct FMovementLab
 
     bool Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedRally::Library& Library,bool Opponent=false);
     bool Warmup(FVector& Stick) const;
+    double SoleHeight(int Side) const;
     void Draw(Tennis::RecordedRally& Animation,const Tennis::Practice& Game,double Delta);
     void Report(const Tennis::RecordedRally& Animation) const;
     bool Close=false, Native=false;

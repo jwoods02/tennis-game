@@ -9,7 +9,7 @@ struct ShotInput
     FVector Stick{};
     int Pressed=-1;
     int Held=0;
-    void Apply(Practice& Player) const;
+    bool Apply(Practice& Player) const;
 };
 
 struct ShotBuffer

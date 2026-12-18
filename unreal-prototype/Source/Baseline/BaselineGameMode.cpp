@@ -31,6 +31,12 @@ ABaselineGameMode::ABaselineGameMode()
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("CourtOrigin"));
     ImpactSound = CreateDefaultSubobject<UAudioComponent>(TEXT("CourtSound"));
     ImpactSound->bAutoActivate = false;
+    for (const TCHAR* Name : {TEXT("PlayerFootwork"),TEXT("OpponentFootwork")})
+    {
+        auto* Channel=CreateDefaultSubobject<UAudioComponent>(Name);
+        Channel->bAutoActivate=false;
+        Shoes.Add(Channel);
+    }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Kit(TEXT("/Game/Player/M_Player"));
     auto CreateMesh=[&](const TCHAR* Name)
     {
@@ -175,7 +181,8 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
         return;
     }
     if (FParse::Param(Flags,TEXT("Competitive"))) Match.Level=1;
-    if (FParse::Param(Flags,TEXT("HumanMovement"))) Game.Settings.Values[int(Tennis::Setting::Movement)]=1;
+    if (Game.Settings.Athletes && FParse::Param(Flags,TEXT("SharpMovement"))) Game.Settings.Values[int(Tennis::Setting::Movement)]=0;
+    else if (FParse::Param(Flags,TEXT("HumanMovement"))) Game.Settings.Values[int(Tennis::Setting::Movement)]=1;
     else Game.Settings.Values[int(Tennis::Setting::Movement)]=2;
     int32 Seed;
     if (FParse::Value(Flags,TEXT("RallySeed="),Seed)) Match.Random.Initialize(Seed);
@@ -203,8 +210,9 @@ void ABaselineGameMode::PlayImpact(Tennis::Event Event)
     const auto& Hitter=Match.FarReceiving ? Game : Match.Opponent;
     const double Weight=Hit ? FMath::Clamp((Hitter.Pace-52.)/78.,0.,1.) :
         FMath::Clamp(Game.B.V.Size()/1200.,0.,1.);
-    if (Hit && Match.FarReceiving)
+    if (Hit && Match.FarReceiving && !bDemo && !bPracticeCheck && !bWatching)
         GetWorld()->GetFirstPlayerController()->PlayDynamicForceFeedback(.24f+.62f*Weight,.05f+.04f*Weight,true,true,true,true);
+    if (Game.Settings.Athletes) return PlayTennisSound(Event,Weight);
     const double PopHz=Fence ? 820. : Net ? 123. : Hit ? 430.+110.*Hitter.Quality : 195.;
     const double BodyHz=Fence ? 81. : Net ? 72. : Hit ? 151.+25.*Weight : 101.;
     const double Gain=Hit ? .61+.35*Weight : Net ? .29 : Fence ? .51 : .18+.34*Weight;
@@ -327,6 +335,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
         if (bLab && !Far) Lab.Draw(Recorded[0],Game,Elapsed);
         else if (OpponentLab.Native) OpponentLab.Draw(Recorded[1],Match.Opponent,Elapsed);
         else Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
+        if (Game.Settings.Athletes) Footstep(Far,Elapsed);
         ++Evaluations[int(Far)];
     }
     if (bDrills) AdvanceDrill();
@@ -366,9 +375,9 @@ void ABaselineGameMode::PlayerStep(FVector Stick)
         else (bTrial ? TrialInputs : CurrentTake.Inputs).Add(Input);
         Direction=Input.Stick;
         const bool WasHolding=Game.Holding;
-        const auto Earlier=Game.Return;
-        Input.Apply(Game);
-        if (Input.Pressed>=0) Record(Game.Holding && (!WasHolding || Earlier!=Game.Return) ? TEXT("load") : TEXT("ignoredPress"),false,Direction);
+        const bool Accepted=Input.Apply(Game);
+        if (Input.Pressed>=0)
+            Record(!Accepted ? TEXT("ignoredPress") : Game.Holding ? TEXT("load") : TEXT("tap"),false,Direction);
         if (WasHolding && !Game.Holding) Record(TEXT("release"),false,Direction);
     }
     Input.Pressed=-1;
@@ -384,8 +393,14 @@ void ABaselineGameMode::AdvanceRecordings()
 
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
 {
-    const bool Cue=!bDemo && Game.Holding && Game.ReleaseIn>Game.GreenTime();
+    const bool Cue=!bDemo && !bPracticeCheck && !bWatching && Game.Holding && Game.ReleaseIn>Game.GreenTime();
     const auto Event = PlayStep(Stick);
+    if (Game.Settings.Athletes)
+    {
+        if (Event!=Tennis::Event::None || Game.State==Tennis::Phase::Feeding) BallTrail.Reset();
+        if (BallTrail.Num()==6) BallTrail.Pop(EAllowShrinking::No);
+        BallTrail.Insert(Game.B.P,0);
+    }
     if (Cue && Game.ReleaseIn<=Game.GreenTime())
         GetWorld()->GetFirstPlayerController()->PlayDynamicForceFeedback(.19f,.035f,false,true,false,true);
     // Slow the visible rotation to keep the seam from aliasing backwards at match speed.
@@ -433,6 +448,7 @@ void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;
+    if (Game.Settings.Athletes && bFilm) WriteCourtAudio();
     if (Lab.Native)
     {
         const bool NearValid=Lab.GraphPassed(Recorded[0]);
@@ -518,7 +534,8 @@ void ABaselineHUD::DrawHUD()
         Shown.Z=FMath::Max(Shown.Z,Tennis::BallRadius);
         DrawShadow(Shown);
         const double Turn=G.B.Spin|(FVector::UpVector^G.B.V.GetSafeNormal2D());
-        if (G.B.V.Size2D()>630 && FMath::Abs(Turn)>70 && (!G.HitFrame || !Incoming || G.ContactIn()>.05))
+        if (G.Settings.Athletes) DrawTrail(Mode,Shown,Turn);
+        else if (G.B.V.Size2D()>630 && FMath::Abs(Turn)>70 && (!G.HitFrame || !Incoming || G.ContactIn()>.05))
         {
             FLinearColor Tint=Turn<0 ? FLinearColor(.16,.9,1) : FLinearColor(1,.72,.12);
             const float Weight=FMath::Clamp(float(FMath::Abs(Turn)/220.),.36f,1.f);

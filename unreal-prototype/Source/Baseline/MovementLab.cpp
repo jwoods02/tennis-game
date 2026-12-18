@@ -140,6 +140,12 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
     return Native ? SetupGraph(Library.AthleteGraph) : IndexBaseline(Library);
 }
 
+double FMovementLab::SoleHeight(int Side) const
+{
+    const auto Foot=Player->GetSocketTransform(Side ? TEXT("foot_r") : TEXT("foot_l"));
+    return FMath::Min(Foot.TransformPosition(FVector(15,0,-13.4657)).Z,Foot.TransformPosition(FVector(-6,0,-13.4657)).Z);
+}
+
 bool FMovementLab::Warmup(FVector& Stick) const
 {
     if (!Checking || Frames>=270) return false;

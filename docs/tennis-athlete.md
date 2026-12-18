@@ -15,6 +15,8 @@ Move towards the bounce with **WASD** or the **left stick**. Press **Enter** or 
 
 **Tap** and steer for placement. The aim stays live until the last 190 ms. A compact stroke can release you sooner if a foot can take your weight. **Hold** to build power and release as the marker enters the green band. The default Accessible assists also let you hold through contact for a safe swing. Simulation requires you to release. A late press can leave only a block or miss the window.
 
+A tap up to 190 ms before the other player hits carries into the next return. You can also press earlier and keep the button down. A held button from your last swing will not start a new one.
+
 Start back towards the middle as the racket comes through. A fresh direction on landing takes priority over automatic recovery. Try a second direction if the other player sends the next ball behind you. Watch for the outside foot taking the load before the hips reverse.
 
 ## Learn from a return
@@ -45,13 +47,15 @@ The [reference notes](topspin/FINDINGS.md) suggested treating racket contact and
 
 ## Motion coverage
 
-The [motion bank and credits](court-capture.md#athlete-passages) describe the 93 source trials. The first launch generates two skeletal players, a ready loop, footwork sequences, an Unreal Pose Search schema, three databases, a Chooser and `ABP_Athlete` locally under `Content/MovementStudy`. Both players use Motion Matching with 400 ms of predicted movement and recent pose history. [Recorded actions](../unreal-prototype/Source/Baseline/AthletePose.cpp) blend over locomotion at the split, brake and stroke. The [rig](../unreal-prototype/Source/Baseline/AthleteRig.cpp) controls foot placement, knee reach and racket continuity.
+The [motion bank and credits](court-capture.md#athlete-passages) describe the 93 source trials. The first launch generates two skeletal players, a ready loop, footwork sequences, an Unreal Pose Search schema, three databases, a Chooser and `ABP_Athlete` locally under `Content/MovementStudy`. Both players use Motion Matching with 400 ms of predicted movement and recent pose history. [Recorded actions](../unreal-prototype/Source/Baseline/AthletePose.cpp) blend over locomotion at the split, brake and stroke. The [rig](../unreal-prototype/Source/Baseline/AthleteRig.cpp) controls foot placement, knee reach and racket continuity. The racket stays aligned with the palm as the player brings it back in front.
+
+[Court audio](../unreal-prototype/Source/Baseline/AthleteSound.cpp) uses sole landings, contact quality, speed and spin. The short ball trail uses the last few flight positions and restarts at a bounce or hit.
 
 Running groundstrokes can combine the lower body from a sprint with the torso and arms from a different stroke. Some angled retreats use rotated steps. Lob height and emergency blocks adapt groundstrokes. The four cut recordings offer limited slice variety. The source does not label a measured ball impact for every stroke. Racket orientation, contact times and support are estimated. Difficult running backhands, low slices and extreme reaches deserve particular attention in playtests.
 
 ## Checks and recordings
 
-From `unreal-prototype` run `./launch.command athlete check`. It builds the editor target and generates assets as needed. It exercises controller input, scoring, unassisted timing, shot switching, replay, placement and 100 simulated points at each CPU level. It then runs a warm-up and 33 seconds on the actual court, including both Unreal animation graphs. The [trace checks](../unreal-prototype/Scripts/check_athlete.py) inspect joint positions, grip, foot travel and shot contacts. A scripted exchange can expose motion faults. It cannot judge how responsive the controls feel.
+From `unreal-prototype` run `./launch.command athlete check`. It builds the editor target and generates assets as needed. It exercises controller input, scoring, unassisted timing, shot switching, replay, placement and 100 simulated points at each CPU level. It also checks 576 feeds across the 36 combinations of surface, air and movement. It then runs a warm-up and 33 seconds on the actual court, including both Unreal animation graphs. The [trace checks](../unreal-prototype/Scripts/check_athlete.py) inspect joint positions, grip depth, clearance between racket and body, foot travel and shot contacts. A scripted exchange can expose motion faults. It cannot judge how responsive the controls feel.
 
 - `./launch.command athlete bake` regenerates the local animation assets.
 - `./launch.command athlete film` needs ffmpeg and captures a 60 fps rally in `Saved/Athlete/Baseline-Rally.mp4`. Add `-AthleteClose` to study the near player or `-CleanCourt` for a clear view.
