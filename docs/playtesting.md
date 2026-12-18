@@ -2,13 +2,19 @@
 
 Play full points at game speed. Start with what the player felt, then use the point logs and replay to investigate. These are observations from small sessions, not estimates of match difficulty.
 
+## Motion Matching · 18 December 2026
+
+Open [Motion Matching](../README.md#motion-matching-on-mac) for the new graph or [Movement Lab](../README.md#movement-lab-on-mac) for the baseline. Compare a whole return and the next ball. Take one early, then let one pull you wide and try to recover. Watch the other player too. Which movement would you keep? Where did you feel the character get in the way?
+
+Press M during a point to mark the moment. In the [new graph](tennis-graph.md), the playtest log includes both players’ latest displayed pose at each sample and mark. T replays the inputs, R lets you play the return again and Backspace leaves practice. Judge the live point first. A fresh animation search on retry can choose a different step.
+
 ## Interactive movement · 18 December 2026
 
 **James rejected both settings in `94fca79`.** Both slid, direction changes lacked weight and neither felt close to the existing rally. The settings felt almost identical. The earlier check confirmed a difference in braking distance and that the feet moved. It missed whether the shoe stayed still against the court.
 
 **James rejected the planned steps in `4b2ea95`.** The athlete plodded sideways, lacked a convincing push out of turns and handled the racket awkwardly. The previous test had caught a doubled root displacement and reduced measured shoe travel to 4.2 cm over 380 frames. It also rewarded keeping one shoe down at all speeds. The athlete lost the flight, hip rotation and weight shifts of the [filmed examples](footwork-reference.md).
 
-**Current experiment.** [Movement Lab](../README.md#movement-lab-on-mac) now includes the live rally. Play a few points normally. Watch the opponent hit, chase a wide ball, strike and recover for a ball behind you. Mark where the illusion breaks with M or D-pad down. R retries the incoming ball and T plays back the last inputs. Check whether the player turned into an actual run, which foot arrested the momentum and whether the free arm and racket belonged to that movement.
+**Baseline accepted for comparison.** James found the player much better after the return to whole-body captures, though still close to the original rally. [Movement Lab](../README.md#movement-lab-on-mac) now includes the live rally. Play a few points normally. Watch the opponent hit, chase a wide ball, strike and recover for a ball behind you. Mark where the illusion breaks with M or D-pad down. R retries the incoming ball and T plays back the last inputs. Check whether the player turned into an actual run, which foot arrested the momentum and whether the free arm and racket belonged to that movement.
 
 **Automated checks.** The warm-up drives two changes of direction and a release to neutral. Sample the actual outside forefoot on the rendered skeleton through the loaded interval around each reversal. Measure hip height and lateral support at the change of sign. Then run a seeded competitive exchange and check the selected movements, final skeletal joints, grip and shot contacts. No threshold can approve the feel.
 

@@ -16,7 +16,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | movement [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | match [bake | check] | movement [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
   exit 1
 }
 
@@ -66,11 +66,11 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|compare|movement|rally|practicecheck|check|editor) ]] || usage
+[[ $mode == (recorded|capture|compare|match|movement|rally|practicecheck|check|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
-  compare|movement)
+  compare|match|movement)
     assets=Content/MovementStudy
     rebuild=0
     for asset in CourtAthlete CourtSkeleton Recorded Grounded M_CourtKit; do
@@ -84,7 +84,7 @@ case $mode in
       mkdir -p "$assets"
       "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/bake.log"
     fi
-    if [[ $mode == movement ]]; then
+    if [[ $mode == (movement|match) ]]; then
       for asset in MovementSkeleton MovementPlayer CourtSteps StepSchema StepDatabase; do
         [[ -s $assets/$asset.uasset ]] || rebuild=1
       done
@@ -93,6 +93,29 @@ case $mode in
       done
       if (( rebuild )) || [[ ${1:-} == bake ]]; then
         "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/steps.log"
+      fi
+      if [[ $mode == match ]]; then
+        for asset in MatchOpponent ReadyLoop TennisActions TennisSchema ReadyDB ChaseDB RecoveryDB ChooseFootwork ABP_Tennis; do
+          [[ -s $assets/$asset.uasset ]] || rebuild=1
+        done
+        for input in Content/Player/Slices.opt Source/Baseline/{BakeTennisGraph.cpp,TennisAnimInstance.h} $assets/StepDatabase.uasset; do
+          [[ $input -nt $assets/ABP_Tennis.uasset ]] && rebuild=1
+        done
+        if (( rebuild )) || [[ ${1:-} == bake ]]; then
+          "$editor" "$project" -run=BakeMovement -MatchGraph -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/graph-bake.log"
+        fi
+        [[ ${1:-} != bake ]] || exit 0
+        court+=(-MovementLab -TennisGraph -ModelContextProtocolPort=18765)
+        if [[ ${1:-} == check ]]; then
+          shift
+          "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -LabCheck -unattended -RallyCheck -Competitive \
+            -RallySeed=380119 -Continuous -ReviewSeconds=33.005 "-abslog=$PWD/Saved/match-check.log" "$@"
+          grep 'Tennis graph passed' Saved/match-check.log
+          python3 -B Scripts/check_recorded.py Saved/match-check.log
+        else
+          open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/match.log" "$@"
+        fi
+        exit 0
       fi
       if [[ ${1:-} == check ]]; then
         shift

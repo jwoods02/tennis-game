@@ -47,6 +47,7 @@ public:
             bool Sprint;
         };
         TArray<Candidate> Candidates;
+        bool NativeGraph=false;
         int SprintStart=0;
         TArray<int> Turns[2], Splits;
         bool LoadRuns();
@@ -62,6 +63,15 @@ public:
     void Advance(const Practice& Game, int32 Point, double OpponentIn=1);
     void Draw(UProceduralMeshComponent& Athlete, bool Far) const;
     const HumanPose& CurrentBody() const { return Body; }
+    struct TimedAction
+    {
+        float Time=0, Weight=0, Contact=0, Carry=0;
+        FVector Brace{};
+    };
+    TimedAction GraphAction() const;
+    int PointNumber() const { return Feed; }
+    struct TransitionPose { FVector Shoulders[2], Ankles[2], Palms[2]; };
+    TOptional<TransitionPose> RenderedPose;
     Pose Grip;
     int Searches=0, Sprints=0, SplitSteps=0, Cuts=0;
 

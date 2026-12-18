@@ -4,6 +4,14 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
 
+## Motion Matching on Mac
+
+Open **[Motion Matching.command](unreal-prototype/Motion%20Matching.command)** or run `./unreal-prototype/launch.command match`. The first launch builds an Unreal Animation Blueprint, a Chooser and the animation databases locally. Check for **MOTION MATCHING** above the score. Both players use the graph in the playable rally.
+
+Move with WASD or the left stick. Press Enter or A to start. Hold B through contact and move back towards the middle. Watch the difference between a short adjustment and chasing a ball wide, how early the shoulders turn, and whether the player can load the next shot without a reset. C changes the camera. M marks a moment. R retries the incoming ball and T replays inputs with current settings. See [rally controls](#rally-against-the-cpu-on-mac).
+
+[Movement Lab](#movement-lab-on-mac) keeps the previous playtest available. The [animation roadmap](docs/roadmap.md) explains how we compare complete points and keep each major change reversible.
+
 ## Movement Lab on Mac
 
 Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds the local Unreal skeletal player and Pose Search database. Look for **MOVEMENT LAB** above the score. [Play Rally](#rally-against-the-cpu-on-mac) stays available as the original comparison.
@@ -111,6 +119,8 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | Command | What it does |
 | --- | --- |
 | `./launch.command compare bake` | Regenerates the local Unreal comparison assets. |
+| `./launch.command match bake` | Rebuilds local tennis clips, search assets, Chooser and Animation Blueprint. |
+| `./launch.command match check` | Checks both animation graphs during the warm-up and a seeded rally. Append `-Film -FramesTo=8.01` for frames in `Saved/MotionMatching/Frames`. |
 | `./launch.command movement check` | Drives two reversals, a stop and a 33-second rally. Checks the loaded outside foot, split selection, native pose and grip, and contact events. Append `-Film -FramesTo=8.01` to save turn and rally frames under `Saved/Movement/Frames`. |
 | `./launch.command compare check` | Checks native playback against the capture and saves two views in `Saved/Comparison60.png` and `Saved/Comparison120.png`. |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |

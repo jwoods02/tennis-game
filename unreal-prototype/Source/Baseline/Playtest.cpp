@@ -1,4 +1,6 @@
 #include "BaselineGameMode.h"
+#include "TennisAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonWriter.h"
 
@@ -31,6 +33,32 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("mode"),bDrills ? TEXT("drill") : bTrial ? TEXT("practice") : TEXT("rally"));
     Json->WriteValue(TEXT("automated"),bDemo || bPracticeCheck || bWatching);
     Json->WriteValue(TEXT("recorded"),true);
+    if (Lab.Native)
+    {
+        auto LogPose=[&](const TCHAR* Name,const FMovementLab& Player)
+        {
+            auto* Instance=Player.GraphInstance();
+            if (!Instance) return;
+            FString Database;
+            int Entries=0;
+            float Time=0;
+            Json->WriteObjectStart(Name);
+            if (Instance->Inspect(Database,Entries,Time))
+            {
+                Json->WriteValue(TEXT("database"),Database);
+                Json->WriteValue(TEXT("poseMs"),FMath::RoundToInt(Time*1000));
+            }
+            Json->WriteValue(TEXT("actionMs"),FMath::RoundToInt(Instance->ActionTime*1000));
+            Json->WriteValue(TEXT("actionWeight"),Instance->ActionWeight);
+            const auto* Mesh=Instance->GetOwningComponent();
+            Vector(TEXT("leftFoot"),Mesh->GetSocketLocation(TEXT("foot_l")));
+            Vector(TEXT("rightFoot"),Mesh->GetSocketLocation(TEXT("foot_r")));
+            Vector(TEXT("grip"),Mesh->GetSocketLocation(TEXT("racket")));
+            Json->WriteObjectEnd();
+        };
+        LogPose(TEXT("humanPose"),Lab);
+        LogPose(TEXT("cpuPose"),OpponentLab);
+    }
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("lob")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);

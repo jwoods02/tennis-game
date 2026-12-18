@@ -4,6 +4,8 @@
 #include "Animation/AnimSequence.h"
 #include "CourtRig.h"
 #include "CourtAnimInstance.h"
+#include "TennisAnimInstance.h"
+#include "Chooser.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "PoseSearch/PoseSearchDatabase.h"
@@ -19,12 +21,11 @@ const Tennis::PlayerSkin::Rig& CourtRig()
 }
 }
 
-bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedRally::Library& Library)
+bool FMovementLab::IndexBaseline(Tennis::RecordedRally::Library& Library)
 {
-    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/MovementStudy/MovementPlayer.MovementPlayer"));
     auto* Database=LoadObject<UPoseSearchDatabase>(nullptr,TEXT("/Game/MovementStudy/StepDatabase.StepDatabase"));
     auto* Sequence=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/MovementStudy/CourtSteps.CourtSteps"));
-    if (!Mesh || !Database || !Sequence || Mesh->GetSkeleton()!=Sequence->GetSkeleton()) return false;
+    if (!Database || !Sequence || Player->GetSkeletalMeshAsset()->GetSkeleton()!=Sequence->GetSkeleton()) return false;
 #if WITH_EDITOR
     using namespace UE::PoseSearch;
     const auto Built=FAsyncPoseSearchDatabasesManagement::RequestAsyncBuildIndex(Database,
@@ -33,31 +34,6 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
 #endif
     const auto& Index=Database->GetSearchIndex();
     if (!Index.GetNumPoses() || Index.GetPoseValues(0).Num()!=15) return false;
-    if (!Library.LoadRuns()) return false;
-    Player=NewObject<USkeletalMeshComponent>(&Owner);
-    Player->SetSkeletalMesh(Mesh);
-    Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Player->SetAnimInstanceClass(UCourtAnimInstance::StaticClass());
-    Player->RegisterComponent();
-    Player->SetComponentTickEnabled(false);
-    if (!Player->GetAnimInstance() || !Player->DoesSocketExist(TEXT("racket"))) return false;
-    Racket=NewObject<UProceduralMeshComponent>(&Owner);
-    Racket->SetupAttachment(Player,TEXT("racket"));
-    Racket->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Racket->SetMaterial(0,Kit);
-    Racket->RegisterComponent();
-    Tennis::Surface Surface;
-    Tennis::Pose Grip;
-    Grip.Axis=FVector::ForwardVector;
-    Grip.Face=FVector::RightVector;
-    Grip.Racket=Grip.Axis*Tennis::Racquet::PalmToCenter;
-    Tennis::DrawRacket(Surface,Grip);
-    Surface.Apply(*Racket);
-    const auto& Joints=CourtRig().Joints;
-    for (int I=0;I<Joints.Num();++I)
-        if (Player->GetBoneIndex(Joints[I].Name)!=I) return false;
-
-    Checking=FParse::Param(FCommandLine::Get(),TEXT("LabCheck"));
     using FClips=Tennis::RecordedRally::Library;
     TArray<FIntPoint> Sources;
     for (const auto& Range : Library.Recoveries)
@@ -89,6 +65,74 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
     return true;
 }
 
+UTennisAnimInstance* FMovementLab::GraphInstance() const
+{
+    return Native && Player ? Cast<UTennisAnimInstance>(Player->GetAnimInstance()) : nullptr;
+}
+
+bool FMovementLab::SetupGraph()
+{
+    auto* Instance=GraphInstance();
+    if (!Instance) return false;
+    Instance->Chooser=LoadObject<UChooserTable>(nullptr,TEXT("/Game/MovementStudy/ChooseFootwork.ChooseFootwork"));
+    if (!Instance->Chooser) return false;
+    if (!Far)
+    {
+        for (const TCHAR* Name : {TEXT("ReadyDB"),TEXT("RecoveryDB"),TEXT("ChaseDB")})
+        {
+            auto* DB=LoadObject<UPoseSearchDatabase>(nullptr,*FString::Printf(TEXT("/Game/MovementStudy/%s.%s"),Name,Name));
+            if (!DB) return false;
+#if WITH_EDITOR
+            using namespace UE::PoseSearch;
+            const auto Built=FAsyncPoseSearchDatabasesManagement::RequestAsyncBuildIndex(DB,
+                ERequestAsyncBuildFlag::NewRequest | ERequestAsyncBuildFlag::WaitForCompletion);
+            if (Built!=EAsyncBuildIndexResult::Success) return false;
+#endif
+            if (!DB->GetSearchIndex().GetNumPoses()) return false;
+            UE_LOG(LogTemp,Display,TEXT("Tennis graph %s: %d poses"),Name,DB->GetSearchIndex().GetNumPoses());
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Tennis graph ready for %s"),Far ? TEXT("opponent") : TEXT("player"));
+    return true;
+}
+
+bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedRally::Library& Library,bool Opponent)
+{
+    Checking=FParse::Param(FCommandLine::Get(),TEXT("LabCheck"));
+    Far=Opponent;
+    Native=Library.NativeGraph;
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,Far ? TEXT("/Game/MovementStudy/MatchOpponent.MatchOpponent") :
+        TEXT("/Game/MovementStudy/MovementPlayer.MovementPlayer"));
+    auto* Class=Native ? LoadClass<UTennisAnimInstance>(nullptr,TEXT("/Game/MovementStudy/ABP_Tennis.ABP_Tennis_C")) :
+        UCourtAnimInstance::StaticClass();
+    if (!Class || !Mesh || (!Far && !Library.LoadRuns())) return false;
+    Player=NewObject<USkeletalMeshComponent>(&Owner);
+    Player->SetSkeletalMesh(Mesh);
+    Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Player->SetAnimInstanceClass(Class);
+    if (Far) Player->SetWorldRotation(FRotator(0,180,0));
+    Player->RegisterComponent();
+    Player->SetComponentTickEnabled(false);
+    if (!Player->GetAnimInstance() || !Player->DoesSocketExist(TEXT("racket"))) return false;
+    Racket=NewObject<UProceduralMeshComponent>(&Owner);
+    Racket->SetupAttachment(Player,TEXT("racket"));
+    Racket->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Racket->SetMaterial(0,Kit);
+    Racket->RegisterComponent();
+    Tennis::Surface Surface;
+    Tennis::Pose Grip;
+    Grip.Axis=FVector::ForwardVector;
+    Grip.Face=FVector::RightVector;
+    Grip.Racket=Grip.Axis*Tennis::Racquet::PalmToCenter;
+    Tennis::DrawRacket(Surface,Grip);
+    Surface.Apply(*Racket);
+    const auto& Joints=CourtRig().Joints;
+    for (int I=0;I<Joints.Num();++I)
+        if (Player->GetBoneIndex(Joints[I].Name)!=I) return false;
+
+    return Native ? SetupGraph() : IndexBaseline(Library);
+}
+
 bool FMovementLab::Warmup(FVector& Stick) const
 {
     if (!Checking || Frames>=270) return false;
@@ -96,8 +140,32 @@ bool FMovementLab::Warmup(FVector& Stick) const
     return true;
 }
 
-void FMovementLab::Draw(const Tennis::RecordedRally& Animation,const Tennis::Practice& Game)
+void FMovementLab::Draw(Tennis::RecordedRally& Animation,const Tennis::Practice& Game,double Delta)
 {
+    if (Native)
+    {
+        Player->SetWorldLocation(Far ? -Game.Player : Game.Player);
+        auto* Instance=GraphInstance();
+        if (PreviousPoint!=INDEX_NONE && Animation.PointNumber()!=PreviousPoint) Instance->InitializeAnimation();
+        Instance->Drive(Game,Animation,Delta);
+        Player->TickAnimation(Delta,false);
+        Player->RefreshBoneTransforms();
+        auto& Pose=Animation.RenderedPose.Emplace();
+        auto Joint=[&](FName Bone){ return Player->GetSocketTransform(Bone,RTS_Component).GetLocation(); };
+        Pose.Shoulders[0]=Joint(TEXT("upperarm_l"));
+        Pose.Shoulders[1]=Joint(TEXT("upperarm_r"));
+        Pose.Ankles[0]=Joint(TEXT("foot_l"));
+        Pose.Ankles[1]=Joint(TEXT("foot_r"));
+        Pose.Palms[0]=Joint(TEXT("finger_2_0_l"));
+        Pose.Palms[1]=Joint(TEXT("finger_2_0_r"));
+        if (Checking)
+        {
+            ++Frames;
+            CheckGraph(Animation,Game);
+        }
+        PreviousPoint=Animation.PointNumber();
+        return;
+    }
     const auto& Body=Animation.CurrentBody();
     const auto& Grip=Animation.Grip;
     CourtRig().LocalPose(Body,FTransform(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand),Local);
@@ -163,4 +231,57 @@ void FMovementLab::Report(const Tennis::RecordedRally& Animation) const
     {
         UE_LOG(LogTemp,Error,TEXT("Movement Lab failed"));
     }
+}
+
+void FMovementLab::CheckGraph(const Tennis::RecordedRally& Animation,const Tennis::Practice& Game)
+{
+    auto* Instance=GraphInstance();
+    FString Database;
+    int Entries=0;
+    float Time=0;
+    const bool Valid=Instance->Inspect(Database,Entries,Time);
+    History=FMath::Max(History,Entries);
+    if (Instance->ActionWeight>.95) ++Actions;
+    else if (!Valid) ++Invalid;
+    else if (Database==TEXT("ReadyDB")) ++Ready;
+    else if (Database==TEXT("ChaseDB")) ++Chase;
+    else if (Database==TEXT("RecoveryDB")) ++Recovery;
+    else ++Invalid;
+
+    const auto Hip=Player->GetSocketLocation(TEXT("pelvis"));
+    const auto Hand=Player->GetSocketLocation(TEXT("hand_r"));
+    const auto& Handle=Racket->GetComponentTransform();
+    if (Hip.ContainsNaN() || Handle.ContainsNaN() || Hip.Z<42 || Hip.Z>130 || FVector::Dist(Hand,Handle.GetLocation())>17) ++Invalid;
+    const double Step=FVector::Dist(Hip,PreviousHip);
+    if (Frames>1 && Animation.PointNumber()==PreviousPoint) MaxStep=FMath::Max(MaxStep,Step);
+    else if (Frames>1) UE_LOG(LogTemp,Log,TEXT("Graph %d court reset %.2f cm"),int(Far),Step);
+    PreviousHip=Hip;
+    const auto& Plant=Game.TurnPlant;
+    if (!Far && Game.State==Tennis::Phase::Free && Plant.Time>=-.085 && Plant.Time<=.08)
+    {
+        const auto Outside=Player->GetSocketTransform(Plant.Side() ? TEXT("foot_r") : TEXT("foot_l"));
+        const auto Toe=Outside.TransformPosition(FVector(15,0,-13.4657));
+        if (!Loaded) { LastBrace=Toe; ++Turns; }
+        ++Loaded;
+        Drift=FMath::Max(Drift,FVector::Dist2D(LastBrace,Toe));
+    }
+    else Loaded=0;
+    if (Animation.GraphAction().Contact>.999 && FMath::Abs(Game.Swing-Game.Duration)<.018)
+    {
+        const auto Centre=Handle.TransformPosition(FVector(Tennis::Racquet::PalmToCenter,0,0));
+        const auto Goal=Far ? FRotator(0,180,0).RotateVector(Animation.Grip.Racket) : Animation.Grip.Racket;
+        GripError=FMath::Max(GripError,FVector::Dist(Goal,Centre));
+        ++Contacts;
+    }
+    if (Frames%30==0)
+        UE_LOG(LogTemp,Log,TEXT("GraphPose %d %d %s %.3f %.3f %.3f %.3f %.3f"),int(Far),Frames,*Database,Time,
+            Instance->ActionWeight,Hip.Z,Player->GetSocketLocation(TEXT("foot_l")).Z,Player->GetSocketLocation(TEXT("foot_r")).Z);
+}
+
+bool FMovementLab::GraphPassed(const Tennis::RecordedRally& Animation) const
+{
+    UE_LOG(LogTemp,Display,TEXT("Graph %d: %d frames, ready %d recovery %d chase %d action %d history %d, invalid %d, contacts %d, grip %.3f cm, plants %d drift %.3f cm, hip step %.2f"),
+        int(Far),Frames,Ready,Recovery,Chase,Actions,History,Invalid,Contacts,GripError,Turns,Drift,MaxStep);
+    return Ready && Recovery && Chase && Actions && History>=3 && MaxStep<25 && !Invalid && Contacts && GripError<.5 &&
+        !Animation.Searches && (Far || (Turns==3 && Drift<2 && Animation.SplitSteps));
 }

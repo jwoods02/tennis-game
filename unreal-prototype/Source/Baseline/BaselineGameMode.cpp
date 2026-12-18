@@ -68,12 +68,14 @@ void ABaselineGameMode::BeginPlay()
     bLab=FParse::Param(Flags,TEXT("MovementLab"));
     if (bLab)
     {
+        Recordings.NativeGraph=FParse::Param(Flags,TEXT("TennisGraph"));
         Game.Settings.PlantTurns=true;
         StartRally(Flags);
         if (!bCourt) return;
-        if (!Lab.Start(*this,AthleteMesh->GetMaterial(0),Recordings))
+        if (!Lab.Start(*this,AthleteMesh->GetMaterial(0),Recordings) ||
+            (Recordings.NativeGraph && !OpponentLab.Start(*this,FarMesh->GetMaterial(0),Recordings,true)))
         {
-            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command movement bake"));
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command %s bake"),Recordings.NativeGraph ? TEXT("match") : TEXT("movement"));
             bCourt=false;
             FPlatformMisc::RequestExit(false);
             return;
@@ -163,7 +165,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
     ReviewSeconds=FMath::Clamp(ReviewSeconds,3.,600.);
 
-    FilmFolder=FPaths::ProjectSavedDir()/(bLab ? TEXT("Movement/Frames") : TEXT("Recorded/Frames"));
+    FilmFolder=FPaths::ProjectSavedDir()/(Recordings.NativeGraph ? TEXT("MotionMatching/Frames") : bLab ? TEXT("Movement/Frames") : TEXT("Recorded/Frames"));
     const FString Logs=FPaths::ProjectSavedDir()/TEXT("Playtests");
     for (const FString& Folder : {FilmFolder,Logs}) IFileManager::Get().MakeDirectory(*Folder,true);
     PlaytestFile=Logs/FString::Printf(TEXT("%s-%s-%s.jsonl"),bDemo || bPracticeCheck ? TEXT("auto") : TEXT("rally"),
@@ -303,7 +305,8 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     for (bool Far : {false,true})
     {
-        if (bLab && !Far) Lab.Draw(Recorded[0],Game);
+        if (bLab && !Far) Lab.Draw(Recorded[0],Game,Elapsed);
+        else if (OpponentLab.Native) OpponentLab.Draw(Recorded[1],Match.Opponent,Elapsed);
         else Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
         ++Evaluations[int(Far)];
     }
@@ -408,7 +411,14 @@ void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;
-    if (bLab) Lab.Report(Recorded[0]);
+    if (Lab.Native)
+    {
+        const bool NearValid=Lab.GraphPassed(Recorded[0]);
+        const bool FarValid=OpponentLab.GraphPassed(Recorded[1]);
+        if (NearValid && FarValid) { UE_LOG(LogTemp,Display,TEXT("Tennis graph passed")); }
+        else { UE_LOG(LogTemp,Error,TEXT("Tennis graph failed")); }
+    }
+    else if (bLab) Lab.Report(Recorded[0]);
     FrameMs.Sort();
     FString Counts;
     for (int i=0;i<=8;++i)
@@ -546,7 +556,7 @@ void ABaselineHUD::DrawHUD()
             Paper,W*.5f,H-32*S,13,true);
         return;
     }
-    if (Mode.bLab) Caption(TEXT("MOVEMENT LAB    /    C   Camera"),Lime,42*S,8*S,10);
+    if (Mode.bLab) Caption(Mode.Lab.Native ? TEXT("MOTION MATCHING    /    C   Camera") : TEXT("MOVEMENT LAB    /    C   Camera"),Lime,42*S,8*S,10);
     if (G.Time<Mode.MarkUntil)
         Caption(TEXT("Playtest marked"),Lime,W*.5f,36*S,14,true);
     const FString Title = Mode.bDrills ? FString(Mode.DrillName()) : Mode.bTrial ?

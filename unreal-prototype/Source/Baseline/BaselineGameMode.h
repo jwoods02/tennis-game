@@ -41,6 +41,7 @@ public:
     TOptional<Tennis::ContinuousCapture> Capture;
     TOptional<Tennis::MovementStudy> Study;
     UPROPERTY() FMovementLab Lab;
+    UPROPERTY() FMovementLab OpponentLab;
     bool bLab=false;
     bool bDrills=false;
     const TCHAR* DrillName() const;

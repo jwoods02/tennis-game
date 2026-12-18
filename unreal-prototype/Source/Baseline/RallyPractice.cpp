@@ -1,4 +1,5 @@
 #include "BaselineGameMode.h"
+#include "TennisAnimInstance.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
 
@@ -26,6 +27,8 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     CameraSpeed=State.CameraSpeed;
     CameraBack=State.CameraBack;
     for (int I=0;I<2;++I) Recorded[I]=State.Clips[I].GetValue();
+    if (auto* Instance=Lab.GraphInstance()) Instance->InitializeAnimation();
+    if (auto* Instance=OpponentLab.GraphInstance()) Instance->InitializeAnimation();
     Accumulator=SoundUntil=0;
     ImpactSound->Stop();
     MarkUntil=-1;
