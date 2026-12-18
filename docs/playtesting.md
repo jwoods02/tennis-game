@@ -4,10 +4,18 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 ## Interactive movement · 18 December 2026
 
-Open [Movement Lab](../README.md#movement-lab-on-mac). Compare a short tap, a committed run and a sudden reversal in A and B. Try both before reading the numbers. Mark a good step or an awkward one with M or D-pad down and describe what you felt. Note the setting and whether it was the first step, the plant or the recovery. A mark records a snapshot. Full input replay is still on the roadmap.
+**James rejected both settings in `94fca79`.** Both slid, direction changes lacked weight and neither felt close to the existing rally. The settings felt almost identical. The earlier check confirmed a difference in braking distance and that the feet moved. It missed whether the shoe stayed still against the court.
+
+**Current experiment.** [Movement Lab](../README.md#movement-lab-on-mac) has one athlete with planned foot placement. Judge a single reversal against Play Rally. Watch for the hips settling over the outside shoe, then moving away before that shoe releases. Check for a repetitive cadence, a knee snapping straight or racket carriage at odds with the stride. M or D-pad down marks a snapshot. Full input replay is still on the roadmap.
+
+**How we caught the slide.** The database reported 149.56 cm of lateral travel over 320 ms at 89.44 s in CourtSteps. The recorded path moved 74.78 cm. Locking the root during indexing fixed the doubled distance. Replaying the same inputs still showed slipping through clip changes, so the lab now plans support separately.
+
+**What the automated check measures.** Sample each forefoot at 60 Hz. For each pair of frames, take the smaller horizontal travel among forefeet within 1.5 cm of the court in both frames. Count pairs with no qualifying foot separately. Over the 380-frame right-first route the rejected A accumulated 822 cm of travel, B accumulated 1,013 cm and the new lab accumulated 4.2 cm. The new lab uses different speed limits and travels a different distance. This is a diagnostic for skating, not a comparison of realism. It can miss the other foot sliding. Check the outside forefoot separately from frames 101–115 as the player brakes and pushes back. Check the mirrored run as well.
+
+The new lab carried 81 cm into the turn, close to A’s 79 cm. The change to judge is the visible transfer of weight. The solver currently keeps at least one foot down even at top speed. Compare cadence and the brief flight between running steps with [filmed footwork](footwork-reference.md) before treating this as sprint motion.
 
 <details>
-<summary>Settings and scripted results</summary>
+<summary>Retired settings and scripted results at 94fca79</summary>
 
 Both use the same skeletal player, corrected passages, racket and 4.3 m/s top speed. At 60 Hz the script holds right for one second, holds left until the player is running the other way and releases. Carry is the distance travelled from the change of input until lateral velocity first reaches zero or changes sign.
 

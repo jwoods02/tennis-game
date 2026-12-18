@@ -8,12 +8,11 @@ The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the cur
 
 Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds a local Unreal Pose Search database from the rally recordings. You control one player with a racket on an empty court. [Play Rally](#rally-against-the-cpu-on-mac) stays separate.
 
-Run right for a second, push straight back to the left, then release. Reset, switch settings and repeat. Try a single short tap too. Which one lets you stop where you meant to, and does the player put weight on a foot before pushing back? The two settings change acceleration and braking on the same athlete. Both reach 4.3 m/s. These labels are independent of the three playback views below.
+Run right for a second, push straight back to the left, then release. Watch the outside shoe against the painted line as the hips drop and the player pushes away. Try a short tap and a retreat. The lab has one movement model. We retired the [two earlier settings](docs/playtesting.md#interactive-movement--18-december-2026) after both slid on court.
 
 | Keyboard | Xbox | Action |
 |---|---|---|
 | WASD | Left stick | Move |
-| Space | A | Switch between A and B |
 | R | X | Return to the starting position |
 | C | Y | Switch between court and close views |
 | B | B | Hide or show the racket while keeping the same grip |
@@ -121,7 +120,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | Command | What it does |
 | --- | --- |
 | `./launch.command compare bake` | Regenerates the local Unreal comparison assets. |
-| `./launch.command movement check` | Drives both settings through the same start, reversal, stop, approach and retreat. Checks the animated feet and racket attachment and saves views in `Saved/Movement*.png`. |
+| `./launch.command movement check` | Drives a sprint and reversal in each direction, an approach and a retreat. Checks trajectory indexing, support, hip movement and racket attachment and saves views in `Saved/Movement*.png`. |
 | `./launch.command compare check` | Checks native playback against the capture and saves two views in `Saved/Comparison60.png` and `Saved/Comparison120.png`. |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |

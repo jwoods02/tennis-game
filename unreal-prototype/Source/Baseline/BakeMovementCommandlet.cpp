@@ -320,6 +320,7 @@ bool BakeSteps()
     Skeleton->SetPreviewMesh(Mesh);
     auto* Sequence=StudyAsset<UAnimSequence>(TEXT("CourtSteps"));
     Sequence->bEnableRootMotion=true;
+    Sequence->bForceRootLock=true;
     auto* Schema=StudyAsset<UPoseSearchSchema>(TEXT("StepSchema"));
     Schema->AddSkeleton(Skeleton);
     Schema->SampleRate=Hz;

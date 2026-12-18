@@ -495,7 +495,7 @@ void ABaselineHUD::DrawHUD()
         if (!Mode.Lab.ShowControls) return;
         DrawRect(Ink,0,H-48*S,W,48*S);
         Caption(Mode.Lab.Status(),Lime,24*S,H-32*S,13);
-        Caption(TEXT("WASD   Move       Space   A/B       B   Racket       C   Camera       R   Reset       M   Mark       H   Hide"),
+        Caption(TEXT("WASD   Move       B   Racket       C   Camera       R   Reset       M   Mark       H   Hide"),
             Paper,430*S,H-32*S,13);
         return;
     }

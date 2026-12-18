@@ -26,10 +26,11 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit)
 #endif
     const auto& Index=Database->GetSearchIndex();
     if (!Index.GetNumPoses() || Index.GetPoseValues(0).Num()!=15) return false;
+    Reset();
     Player=NewObject<USkeletalMeshComponent>(&Owner);
     Player->SetSkeletalMesh(Mesh);
     Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Player->SetWorldLocation(Position);
+    Player->SetWorldLocation(Body.Player);
     Player->SetAnimInstanceClass(UCourtAnimInstance::StaticClass());
     Player->RegisterComponent();
     Player->SetComponentTickEnabled(false);
@@ -47,14 +48,36 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit)
     Tennis::DrawRacket(Surface,Grip);
     Surface.Apply(*Racket);
     CheckFrame=FParse::Param(FCommandLine::Get(),TEXT("LabCheck")) ? 0 : -1;
+    TraceSteps=FParse::Param(FCommandLine::Get(),TEXT("TraceSteps"));
+    if (CheckFrame>=0)
+    {
+        double Error=0;
+        for (int I=0;I<Index.GetNumPoses();I+=11)
+        {
+            const double Time=Database->GetRealAssetTime(I);
+            const auto Values=Index.GetPoseValues(I);
+            const auto Root=Sequence->ExtractRootTrackTransform(FAnimExtractContext(Time),nullptr);
+            for (int J=0;J<2;++J)
+            {
+                const auto Later=Sequence->ExtractRootTrackTransform(FAnimExtractContext(Time+.16*(J+1)),nullptr);
+                const FVector Indexed(Values[J*3],Values[J*3+1],Values[J*3+2]);
+                Error=FMath::Max(Error,FVector::Dist(Indexed,Later.GetRelativeTransform(Root).GetLocation()));
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Lab maximum indexed displacement error %.3f cm"),Error);
+        CheckValid=Error<1.;
+    }
     UE_LOG(LogTemp,Display,TEXT("Movement Lab ready with %d indexed poses"),Index.GetNumPoses());
     return true;
 }
 
 void FMovementLab::Reset()
 {
-    Position=FVector(-1250,0,0);
-    Velocity=FVector::ZeroVector;
+    Body=Tennis::Practice{};
+    Body.Settings.Values[int(Tennis::Setting::Movement)]=2;
+    Body.RunCap=500;
+    Feet.Reset(Body);
+    Remainder=0;
     Current=Previous={};
     Blend=1;
     Moving=false;
@@ -63,15 +86,17 @@ void FMovementLab::Reset()
 
 void FMovementLab::Select()
 {
-    const double Speed=Velocity.Size2D();
+    const double Speed=Body.Velocity.Size2D();
     const bool Travel=Speed>30 || !Stick.IsNearlyZero();
     if (!Travel && !Moving) return;
     FCourtPassage Next;
     if (Travel)
     {
-        const FVector Desired=Stick*430;
-        const FVector Near=FMath::Lerp(Velocity,Desired,.35)*.16;
-        const FVector Far=FMath::Lerp(Velocity,Desired,.65)*.32;
+        auto Future=Body;
+        for (int I=0;I<38;++I) Future.Move(Stick);
+        const FVector Near=Future.Player-Body.Player;
+        for (int I=0;I<39;++I) Future.Move(Stick);
+        const FVector Far=Future.Player-Body.Player;
         const auto& Index=Database->GetSearchIndex();
         const auto Left=Player->GetSocketTransform(TEXT("foot_l"),RTS_Component).GetLocation();
         const auto Right=Player->GetSocketTransform(TEXT("foot_r"),RTS_Component).GetLocation();
@@ -82,7 +107,8 @@ void FMovementLab::Select()
             const auto Values=Index.GetPoseValues(I);
             auto Point=[&](int J){ return FVector(Values[J],Values[J+1],Values[J+2]); };
             const FVector Path=Point(3);
-            const double Angle=FMath::Clamp(FMath::Atan2((Path^Far).Z,Path|Far),-1.25,1.25);
+            const double Limit=Far.X<-FMath::Abs(Far.Y) ? .5 : 1.05;
+            const double Angle=FMath::Clamp(FMath::Atan2((Path^Far).Z,Path|Far),-Limit,Limit);
             const FQuat Turn(FVector::UpVector,Angle);
             const double Rate=FMath::Clamp(Far.Size2D()/FMath::Max(12.,Path.Size2D()),.65,1.26);
             const double Time=Database->GetRealAssetTime(I);
@@ -92,6 +118,7 @@ void FMovementLab::Select()
                 +.42*(FVector::DistSquared(Left,Turn.RotateVector(Point(6)))+FVector::DistSquared(Right,Turn.RotateVector(Point(9))))
                 +.12*FVector::DistSquared(Hand,Turn.RotateVector(Point(12)))
                 +450*Angle*Angle+1800*FMath::Square(1.-Rate)-(Continue ? 950 : 0);
+            if (Moving && Time<Current.Time-.045 && Time>Current.Time-.32) Score+=3500;
             if (Score>=Best) continue;
             Best=Score;
             Next={Time,Time+.32,Rate,Angle};
@@ -117,7 +144,6 @@ void FMovementLab::Update(APlayerController& Controller,ACameraActor& Camera,dou
         return Controller.WasInputKeyJustPressed(Key) || Controller.WasInputKeyJustPressed(Pad);
     };
     if (Press(EKeys::R,EKeys::Gamepad_FaceButton_Left)) Reset();
-    if (Press(EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom)) Quick=!Quick;
     if (Press(EKeys::C,EKeys::Gamepad_FaceButton_Top)) Close=!Close;
     if (Press(EKeys::B,EKeys::Gamepad_FaceButton_Right)) Racket->ToggleVisibility();
     if (Press(EKeys::H,EKeys::Gamepad_Special_Right)) ShowControls=!ShowControls;
@@ -130,28 +156,29 @@ void FMovementLab::Update(APlayerController& Controller,ACameraActor& Camera,dou
     {
         Delta=1./60;
         if (CheckFrame==380) Reset();
-        Quick=CheckFrame>=380;
-        Close=Quick;
+        Close=CheckFrame>=380;
         const int Frame=CheckFrame%380;
         Stick=FVector::ZeroVector;
         if (Frame>=30 && Frame<90) Stick.Y=1;
         if (Frame>=90 && Frame<190) Stick.Y=-1;
         if (Frame>=230 && Frame<285) Stick.X=.75;
         if (Frame>=285 && Frame<330) Stick.X=-1;
+        if (Close) Stick.Y*=-1;
     }
-    if ((Position.X<=-1600 && Stick.X<0) || (Position.X>=-710 && Stick.X>0)) Stick.X=0;
-    if (FMath::Abs(Position.Y)>=540 && Stick.Y*Position.Y>0) Stick.Y=0;
+    const auto& Position=Body.Player;
+    const auto& Velocity=Body.Velocity;
+    Stick.X*=Stick.X>0 ? .72 : .52;
+    if ((Position.X<=-Tennis::BackLimit && Stick.X<0) || (Position.X>=-655 && Stick.X>0)) Stick.X=0;
+    if (FMath::Abs(Position.Y)>=550 && Stick.Y*Position.Y>0) Stick.Y=0;
     Delta=FMath::Min(.05,Delta);
     Age+=Delta;
-    const FVector Desired=Stick*430;
-    const bool Braking=(Velocity|Desired)<Velocity.SizeSquared();
-    const double Force=Braking ? (Quick ? 1720 : 1120) : (Quick ? 1420 : 950);
-    Velocity+=(Desired-Velocity).GetClampedToMaxSize(Delta*Force);
-    Position+=Velocity*Delta;
-    if (Position.X<-1600 || Position.X>-710) Velocity.X=0;
-    if (FMath::Abs(Position.Y)>540) Velocity.Y=0;
-    Position.X=FMath::Clamp(Position.X,-1600.,-710.);
-    Position.Y=FMath::Clamp(Position.Y,-540.,540.);
+    Remainder+=Delta;
+    while (Remainder>=Tennis::Step)
+    {
+        Body.Move(Stick);
+        Feet.Advance(Body,Stick);
+        Remainder-=Tennis::Step;
+    }
     auto Advance=[Delta](FCourtPassage& Clip)
     {
         Clip.Time+=Clip.Rate*Delta;
@@ -166,8 +193,8 @@ void FMovementLab::Update(APlayerController& Controller,ACameraActor& Camera,dou
         Select();
         SearchIn=.14;
     }
-    Player->SetWorldLocation(Position);
-    CastChecked<UCourtAnimInstance>(Player->GetAnimInstance())->Sample(Sequence,Previous,Current,FMath::SmoothStep(0.,1.,Blend));
+    Player->SetWorldLocation(Body.Player);
+    CastChecked<UCourtAnimInstance>(Player->GetAnimInstance())->Sample(Sequence,Previous,Current,FMath::SmoothStep(0.,1.,Blend),Feet.Stance(Body));
     Player->TickAnimation(0,false);
     Player->RefreshBoneTransforms();
     const FVector Eye=Close ? Position+FVector(-445,135,180) : FVector(FMath::Min(-1840.,Position.X-420),Position.Y*.51,345);
@@ -177,22 +204,35 @@ void FMovementLab::Update(APlayerController& Controller,ACameraActor& Camera,dou
     if (Press(EKeys::M,EKeys::Gamepad_DPad_Down))
     {
         Mark=Age;
-        UE_LOG(LogTemp,Display,TEXT("Lab mark %.2f %s position %s stick %s speed %.1f clip %.3f"),Age,
-            Quick ? TEXT("B") : TEXT("A"),*Position.ToString(),*Stick.ToString(),Velocity.Size(),Current.Time);
+        UE_LOG(LogTemp,Display,TEXT("Lab mark %.2f position %s stick %s speed %.1f clip %.3f"),Age,
+            *Position.ToString(),*Stick.ToString(),Velocity.Size(),Current.Time);
     }
     if (CheckFrame>=0) Check();
 }
 
 FString FMovementLab::Status() const
 {
-    return FString::Printf(TEXT("MOVEMENT    /    %s    /    %.1f m/s%s"),Quick ? TEXT("B") : TEXT("A"),
-        Velocity.Size()*.01,Age-Mark<1.2 ? TEXT("    /    Marked") : TEXT(""));
+    return FString::Printf(TEXT("MOVEMENT    /    %.1f m/s%s"),
+        Body.Velocity.Size()*.01,Age-Mark<1.2 ? TEXT("    /    Marked") : TEXT(""));
 }
 
 void FMovementLab::Check()
 {
+    const auto& Position=Body.Player;
+    const auto& Velocity=Body.Velocity;
     const int Frame=CheckFrame%380;
-    if (Frame==24 || Frame==77 || Frame==115 || Frame==273 || Frame==320)
+    const double Side=CheckFrame<380 ? 1. : -1.;
+    const auto Hip=Player->GetSocketTransform(TEXT("pelvis"));
+    const auto L=Player->GetSocketTransform(TEXT("foot_l")).TransformPosition(FVector(15,0,-13.4657));
+    const auto R=Player->GetSocketTransform(TEXT("foot_r")).TransformPosition(FVector(15,0,-13.4657));
+    if (TraceSteps)
+    {
+        const auto KL=Player->GetSocketLocation(TEXT("calf_l"));
+        const auto KR=Player->GetSocketLocation(TEXT("calf_r"));
+        UE_LOG(LogTemp,Display,TEXT("LegTrace %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),CheckFrame,Hip.GetLocation().Z,Hip.Rotator().Yaw,KL.X,KL.Y,KL.Z,KR.X,KR.Y,KR.Z);
+        UE_LOG(LogTemp,Display,TEXT("FootTrace %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),CheckFrame,Position.X,Position.Y,Velocity.Y,Current.Time,Blend,L.X,L.Y,L.Z,R.X,R.Y,R.Z);
+    }
+    if (Frame==24 || Frame==77 || Frame==101 || Frame==108 || Frame==115 || Frame==273 || Frame==320)
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Movement%d.png"),CheckFrame)),true,false);
     const auto Hand=Player->GetSocketLocation(TEXT("hand_r"));
@@ -200,36 +240,61 @@ void FMovementLab::Check()
     GripError=FMath::Max(GripError,FVector::Dist(Grip,Racket->GetComponentLocation()));
     const double Reach=FVector::Dist(Hand,Grip);
     CheckValid&=Reach>7 && Reach<14 && !Position.ContainsNaN();
-    const auto Left=Player->GetSocketLocation(TEXT("foot_l"));
-    const auto Right=Player->GetSocketLocation(TEXT("foot_r"));
-    MaxLift=FMath::Max(MaxLift,FMath::Abs(Left.Z-Right.Z));
-    if (Frame==59)
+    if (Frame>0)
     {
-        if (Quick) CheckValid&=Position.Y>StartDistance+20;
-        StartDistance=Position.Y;
+        const FVector Toe[]={L,R};
+        double Travel=BIG_NUMBER;
+        for (int I=0;I<2;++I)
+        {
+            if (FMath::Max(Toe[I].Z,LastToe[I].Z)<1.5)
+                Travel=FMath::Min(Travel,FVector::Dist2D(Toe[I],LastToe[I]));
+            Lift[I]=FMath::Max(Lift[I],Toe[I].Z);
+            CheckValid&=Toe[I].Z>-.5;
+        }
+        if (Travel==BIG_NUMBER) ++Unsupported;
+        else Slip+=Travel;
+        HipStep=FMath::Max(HipStep,FMath::Abs(Hip.GetLocation().Z-LastHip.Z));
+        YawStep=FMath::Max(YawStep,FMath::Abs(FRotator::NormalizeAxis(Hip.Rotator().Yaw-LastYaw)));
     }
+    LastToe[0]=L;
+    LastToe[1]=R;
+    LastHip=Hip.GetLocation();
+    LastYaw=Hip.Rotator().Yaw;
     if (Frame==89)
     {
-        TurnStart=Position.Y;
-        CheckValid&=FMath::IsNearlyEqual(Velocity.Y,430.);
+        CheckValid&=Velocity.Y*Side>490;
+        TurnStart=Position.Y*Side;
     }
-    if (Frame>=90 && Velocity.Y<=0 && TurnStart>0)
+    const auto Outside=Side>0 ? R : L;
+    if (Frame==101) Brace=Outside;
+    if (Frame>=101 && Frame<=115)
+        PlantSlip=FMath::Max(PlantSlip,FVector::Dist(Outside,Brace));
+    if (Frame>=90 && Velocity.Y*Side<=0 && TurnStart>0)
     {
-        if (Quick) CheckValid&=Position.Y<TurnStart+Carry-20;
-        Carry=Position.Y-TurnStart;
+        const double Carry=Position.Y*Side-TurnStart;
+        CheckValid&=Carry>65 && Carry<100 && (Outside.Y-Position.Y)*Side>15 && Outside.Z<1.5 && LastHip.Z<77;
         TurnStart=0;
-        UE_LOG(LogTemp,Display,TEXT("Lab %s first half-second %.1f cm, reversal %.1f cm in %d frames"),
-            Quick ? TEXT("B") : TEXT("A"),StartDistance,Carry,Frame-89);
+        UE_LOG(LogTemp,Display,TEXT("Lab reversal %.1f cm in %d frames, hip %.1f cm"),Carry,Frame-89,LastHip.Z);
     }
-    if (Frame==180) CheckValid&=Velocity.Y<-420;
-    if (Frame==273) CheckValid&=Velocity.X>300;
-    if (Frame==379) CheckValid&=!Moving && Velocity.IsNearlyZero() && MaxLift>6 && GripError<1;
+    if (Frame==165) CheckValid&=Velocity.Y*Side<-490;
+    if (Frame==379)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Lab support drift %.2f cm, outside foot %.2f cm, unsupported frames %d, peak hip change %.2f cm / %.1f deg, grip error %.3f cm"),
+            Slip,PlantSlip,Unsupported,HipStep,YawStep,GripError);
+        CheckValid&=!Moving && Velocity.IsNearlyZero() && GripError<1 && Lift[0]>8 && Lift[1]>8;
+        CheckValid&=Slip<20 && PlantSlip<2 && Unsupported<12 && HipStep<5 && YawStep<15;
+        Slip=PlantSlip=HipStep=YawStep=Lift[0]=Lift[1]=0;
+        Unsupported=0;
+    }
     if (++CheckFrame==760)
     {
-        UE_LOG(LogTemp,Display,TEXT("Lab foot height difference %.2f cm, attachment error %.3f cm"),MaxLift,GripError);
         if (CheckValid && Changes>16)
         {
             UE_LOG(LogTemp,Display,TEXT("Movement Lab passed: %d transitions"),Changes);
+        }
+        else
+        {
+            UE_LOG(LogTemp,Error,TEXT("Movement Lab failed"));
         }
         FPlatformMisc::RequestExit(false);
     }
