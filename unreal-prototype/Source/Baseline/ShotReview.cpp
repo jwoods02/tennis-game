@@ -2,6 +2,15 @@
 
 namespace Tennis
 {
+FVector ShotInput::ReadStick(double Forward,double Right)
+{
+    const FVector Raw(Forward,Right,0.);
+    const double Reach=Raw.Size2D();
+    constexpr double DeadZone=.14, Edge=.96;
+    if (Reach<=DeadZone) return {};
+    return Raw*(FMath::Min(1.,(Reach-DeadZone)/(Edge-DeadZone))/Reach);
+}
+
 bool ShotInput::Apply(Practice& Player) const
 {
     const bool Accepted=Pressed>=0 && Player.Press(Stroke(Pressed),Stick);

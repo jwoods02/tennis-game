@@ -4,7 +4,7 @@
 
 ## Play a point
 
-Move towards the bounce with **WASD** or the **left stick**. Press **Enter** or gamepad **A** to start. Press a shot button once per incoming ball. From the press, the movement input aims the return. Forward adds depth, back shortens it, and left or right chooses a lane.
+Move towards the bounce with **WASD** or the **left stick**. The stick has a single circular dead zone. Nudge it for a small adjustment or push it to the edge to run, including on a diagonal. Press **Enter** or gamepad **A** to start. Press a shot button once per incoming ball. From the press, the movement input aims the return. Forward adds depth, back shortens it, and left or right chooses a lane.
 
 | Stroke | Keyboard | Xbox | Try it when |
 | --- | --- | --- | --- |

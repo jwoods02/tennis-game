@@ -119,6 +119,11 @@ bool ControlChecks(const AthleteBank& Bank)
             UE_LOG(LogTemp,Error,TEXT("Athlete input failed: %s"),Label);
         }
     };
+    const auto Soft=ShotInput::ReadStick(.12,.16);
+    const auto CutAcross=ShotInput::ReadStick(.8,-.6);
+    Expect(ShotInput::ReadStick(.08,-.10).IsZero() && Soft.Size()>.05 && Soft.Size()<.1 &&
+        Soft.GetSafeNormal().Equals(FVector(.6,.8,0)) && CutAcross.Equals(FVector(.8,-.6,0)) &&
+        ShotInput::ReadStick(.69,.69).IsUnit(),TEXT("radial analog movement"));
     const FVector Left(0,-1,0),Right(0,1,0);
     Practice Power=Feed, Placement=Feed, Slice=Feed, Lob=Feed, Flat=Feed, Automatic=Feed;
     const auto Drive=ReturnBall(Power,{.Aim=Left});
@@ -148,7 +153,8 @@ bool ControlChecks(const AthleteBank& Bank)
     Expect(Tap.Landing.Y< -225 && Tap.Landing.X+65<Drive.Landing.X && Fast.Landing.Y>225,TEXT("direction and angle"));
     Expect(Cut.Hit && Cut.Spin<0 && Fast.Hit && Drive.Spin>Fast.Spin+330,TEXT("spin and cut"));
     Expect(High.Hit && High.Net>Drive.Net+95 && High.Pace<Drive.Pace,TEXT("lob trajectory"));
-    Expect(Safe.Hit && Automatic.Controlled && Safe.Pace<Drive.Pace,TEXT("hold to rally"));
+    Expect(Safe.Hit && Automatic.Controlled && Safe.Pace<Drive.Pace &&
+        Automatic.Motion.Plan.Form==StrokeForm::Rally && !Automatic.Rescued,TEXT("prepared hold to rally"));
     Practice Early=Feed, Late=Feed, OnTime=Feed, Never=Feed, Reflex=Feed;
     for (auto* G : {&Early,&Late,&OnTime,&Never,&Reflex}) G->Settings.Help=ShotAssists::Profile(2);
     const auto Clean=ReturnBall(OnTime,{});

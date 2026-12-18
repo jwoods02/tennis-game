@@ -71,7 +71,7 @@ void TennisAthlete::Commit(Practice& G)
         }
         if (Plan.Form==StrokeForm::Drive) Plan.Form=StrokeForm::Rally;
     }
-    if (G.Duration<.16 && Plan.Form!=StrokeForm::Stretch && Plan.Form!=StrokeForm::Crowded)
+    if (!G.Controlled && G.Duration<.16 && Plan.Form!=StrokeForm::Stretch && Plan.Form!=StrokeForm::Crowded)
         Plan.Form=StrokeForm::Block;
     if (G.Duration<=.22 || !G.Controlled) G.ForecastRacket();
 }

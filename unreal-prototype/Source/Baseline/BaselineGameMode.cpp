@@ -5,6 +5,7 @@
 #include "CanvasItem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 #include "Modules/ModuleManager.h"
 #include "Athlete.h"
@@ -281,11 +282,15 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     if (bFrozen) { MenuInput(*PC); return; }
     if (bReview) return;
-    FVector Stick(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY),
-                  PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0);
+    FVector Stick;
+    if (Game.Settings.Athletes && PC->PlayerInput)
+        Stick=Tennis::ShotInput::ReadStick(PC->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftY),
+            PC->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftX));
+    else Stick=FVector(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY),
+        PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0);
     Stick.X += int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
     Stick.Y += int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
-    Stick = Stick.Size()<.14 ? FVector::ZeroVector : Stick.GetClampedToMaxSize(1.);
+    Stick=!Game.Settings.Athletes && Stick.Size()<.14 ? FVector::ZeroVector : Stick.GetClampedToMaxSize(1.);
     if (bLab && bDemo && !Match.Started && !Lab.Warmup(Stick)) Match.Start(Game);
     if (bDrills) Stick=DrillInput();
     else
