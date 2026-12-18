@@ -50,6 +50,211 @@ bool CourtMovement(const AthleteBank& Bank)
     return Passed;
 }
 
+struct ReturnTrial
+{
+    Stroke Type=Stroke::Topspin;
+    FVector Aim{};
+    double Load=1., Release=0;
+    bool Tap=false, Hold=false;
+};
+
+ShotReview ReturnBall(Practice& G,const ReturnTrial& Trial)
+{
+    bool Pressed=false;
+    ShotReview Review;
+    for (int I=0;I<1150;++I)
+    {
+        ShotInput Input;
+        if (!Pressed && G.ContactIn()<=Trial.Load)
+        {
+            Input.Pressed=int(Trial.Type);
+            Pressed=true;
+        }
+        if (Pressed)
+        {
+            Input.Stick=Trial.Aim;
+            if (!Trial.Tap && (Trial.Hold || G.ReleaseIn>Trial.Release)) Input.Held=1<<int(Trial.Type);
+        }
+        Input.Apply(G);
+        const auto E=G.Tick(Input.Stick);
+        if (E==Event::Hit || E==Event::Miss || E==Event::Fence || E==Event::Net) break;
+    }
+    Review.Measure(G);
+    return Review;
+}
+
+bool ControlChecks(const AthleteBank& Bank)
+{
+    Practice Feed=Player(Bank);
+    Feed.Settings.Help=ShotAssists::Profile(0);
+    Feed.Receive({.Width=92,.From=92});
+    bool Passed=true;
+    auto Expect=[&](bool Value,const TCHAR* Label)
+    {
+        if (!Value)
+        {
+            Passed=false;
+            UE_LOG(LogTemp,Error,TEXT("Athlete input failed: %s"),Label);
+        }
+    };
+    const FVector Left(0,-1,0),Right(0,1,0);
+    Practice Power=Feed, Placement=Feed, Slice=Feed, Lob=Feed, Flat=Feed, Automatic=Feed;
+    const auto Drive=ReturnBall(Power,{.Aim=Left});
+    const auto Tap=ReturnBall(Placement,{.Aim=Left,.Tap=true});
+    const auto Cut=ReturnBall(Slice,{.Type=Stroke::Slice,.Aim=Right});
+    const auto High=ReturnBall(Lob,{.Type=Stroke::Lob});
+    const auto Fast=ReturnBall(Flat,{.Type=Stroke::Flat,.Aim=Right});
+    const auto Safe=ReturnBall(Automatic,{.Hold=true});
+    UE_LOG(LogTemp,Display,TEXT("Athlete choices: %.1f km/h control lands %.0f x %.0f, %.1f drive %.0f x %.0f, %.1f flat, spin %.0f/%.0f/%.0f rpm, lob %.0f cm over net"),
+        Tap.Pace,Tap.Landing.X,Tap.Landing.Y,Drive.Pace,Drive.Landing.X,Drive.Landing.Y,Fast.Pace,Drive.Spin,Fast.Spin,Cut.Spin,High.Net);
+    Expect(Drive.Hit && Tap.Hit && Placement.Controlled && !Power.Controlled && Drive.Pace>Tap.Pace+7,TEXT("power and touch"));
+    Expect(Tap.Landing.Y< -225 && Tap.Landing.X+65<Drive.Landing.X && Fast.Landing.Y>225,TEXT("direction and angle"));
+    Expect(Cut.Hit && Cut.Spin<0 && Fast.Hit && Drive.Spin>Fast.Spin+330,TEXT("spin and cut"));
+    Expect(High.Hit && High.Net>Drive.Net+95 && High.Pace<Drive.Pace,TEXT("lob trajectory"));
+    Expect(Safe.Hit && Automatic.Controlled && Safe.Pace<Drive.Pace,TEXT("hold to rally"));
+    Practice Early=Feed, Late=Feed, OnTime=Feed, Never=Feed, Reflex=Feed;
+    for (auto* G : {&Early,&Late,&OnTime,&Never,&Reflex}) G->Settings.Help=ShotAssists::Profile(2);
+    const auto Clean=ReturnBall(OnTime,{});
+    const auto Before=ReturnBall(Early,{.Release=.145});
+    const auto After=ReturnBall(Late,{.Release=-.145});
+    const auto Wait=ReturnBall(Never,{.Hold=true});
+    const auto Block=ReturnBall(Reflex,{.Load=.14,.Tap=true});
+    UE_LOG(LogTemp,Display,TEXT("Athlete timing: early %.1f %.2f, centre %.1f %.2f, late %.1f %.2f, reflex %.1f %s, hold %s"),
+        Before.Raw,Early.Quality,Clean.Raw,OnTime.Quality,After.Raw,Late.Quality,Block.Pace,Name(Reflex.Motion.Plan.Form),*Wait.Feedback);
+    Expect(Clean.Hit && FMath::Abs(Clean.Raw)<5 && Before.Raw< -120 && After.Raw>120 &&
+        Early.Quality+.08<OnTime.Quality && Late.Quality+.08<OnTime.Quality,TEXT("manual timing"));
+    Expect(!Wait.Hit && !Wait.Feedback.IsEmpty(),TEXT("manual release required"));
+    Expect(Block.Hit && Reflex.Motion.Plan.Form==StrokeForm::Block && Block.Pace<Clean.Pace,TEXT("reflex block"));
+    Practice Change=Feed;
+    Expect(Change.Press(Stroke::Flat) && Change.Press(Stroke::Slice),TEXT("change the grip"));
+    while (Change.ContactIn()>.17 && Change.Holding) Change.Tick({});
+    Expect(!Change.Press(Stroke::Topspin) && Change.Holding && Change.Return==Stroke::Slice,TEXT("commitment"));
+    Expect(Power.Motion.Recover(Power,1.,Left,false).Y>-.5,TEXT("old aim"));
+    Power.Motion.Recover(Power,1.,Right,false);
+    Expect(Power.Motion.Recover(Power,.96,{},false).Y>.9,TEXT("first recovery step"));
+    return Passed;
+}
+
+bool RouteChecks(const AthleteBank& Bank)
+{
+    bool Passed=true;
+    for (int Side : {-1,1})
+    {
+        Practice Read=Player(Bank);
+        Read.Player.Y=-135*Side;
+        const FVector Run(0,Side,0);
+        Read.Receive({.Depth=880,.Width=283.*Side,.Height=143,.Pace=2910,.Spin=192});
+        Practice Wrong=Read, Stand=Read;
+        Read.Velocity=440*Run;
+        Wrong.Velocity=-Read.Velocity;
+        for (auto* G : {&Read,&Wrong})
+        {
+            for (int I=0;I<37;++I) G->Tick(Run);
+        }
+        Passed&=Wrong.TurnPlant.Active() && Wrong.Motion.Reversing && !Read.TurnPlant.Active();
+        const auto Good=ReturnBall(Read,{.Aim=Run,.Load=2});
+        const auto Bad=ReturnBall(Wrong,{.Aim=Run,.Load=2});
+        const auto Static=ReturnBall(Stand,{.Load=2});
+        UE_LOG(LogTemp,Display,TEXT("Athlete routes: %d read %s %.0f cm/s %.2f, wrong %s %.0f cm/s %.2f, stationary %s %.1f cm"),
+            Side,*Good.Outcome,Read.SpeedAtHit,Read.Motion.Plan.Demand,*Bad.Outcome,Wrong.SpeedAtHit,
+            Wrong.Motion.Plan.Demand,*Static.Outcome,FVector::Dist2D(Stand.Player,Stand.LoadPosition));
+        Passed&=Good.Hit && Read.Side==Side && Read.Motion.Plan.Stride!=INDEX_NONE && Read.SpeedAtHit>120;
+        Passed&=Wrong.Motion.Plan.Demand>Read.Motion.Plan.Demand+.18 && (!Bad.Hit || Wrong.Quality+.12<Read.Quality);
+        Passed&=!Static.Hit && FVector::Dist2D(Stand.Player,Stand.LoadPosition)<=Stand.Help().Steps+3;
+    }
+    if (!Passed) UE_LOG(LogTemp,Error,TEXT("Athlete routes failed"));
+    return Passed;
+}
+
+bool OpeningChecks(const AthleteBank& Bank)
+{
+    Rally Match;
+    Practice P=Player(Bank);
+    P.Settings.Help=ShotAssists::Profile(0);
+    Match.Start(P);
+    ShotBuffer Buffer;
+    ShotInput Input;
+    Input.Pressed=int(Stroke::Slice);
+    Buffer.Advance(Input,P.State);
+    int Open=0;
+    bool Split=false;
+    for (int I=1;I<=120;++I)
+    {
+        Input.Pressed=I==80 ? int(Stroke::Topspin) : -1;
+        Buffer.Advance(Input,P.State);
+        if (I==64 && Buffer.Button>=0) return false;
+        if (P.State==Phase::Incoming)
+        {
+            Input.Apply(P);
+            break;
+        }
+        const auto E=Match.Tick(P,{},false);
+        if (E==Event::Feed) ++Open;
+        if (P.Motion.Action==Footwork::Split) Split=true;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Athlete opening: %d feed, %d hits, split %d, buffered %d, contact %.3f cm"),Open,Match.Hits,int(Split),
+        int(P.Committed),FVector::Dist(Match.Opponent.Contact,Match.Opponent.B.P));
+    return Open==1 && Split && !Match.Hits && P.Committed && P.Controlled && P.Return==Stroke::Topspin &&
+        Buffer.Button<0 && FVector::Dist(Match.Opponent.Contact,Match.Opponent.B.P)<.1 && P.FirstBounce>0;
+}
+
+bool PlayerRallies(const AthleteBank& Bank)
+{
+    Rally Game;
+    Game.Random.Initialize(4096);
+    Practice P=Player(Bank);
+    P.Settings.Help=ShotAssists::Profile(0);
+    Game.Start(P);
+    int Balls=0, Shots=0, Runs=0, Transfers=0;
+    int Kind=0;
+    bool Loading=false;
+    FVector Aim{};
+    ShotBuffer Buffered;
+    for (int Frame=0;Game.Played<30 && Frame<30*60*100;++Frame)
+    {
+        ShotInput Input;
+        if (P.State==Phase::Incoming && P.HitFrame)
+        {
+            const FVector Gap=P.Setup-P.Player;
+            if (!Loading && P.Frame>=56)
+            {
+                Input.Stick=Gap.GetSafeNormal2D();
+                if (Gap.Size2D()<95 || P.ContactIn()<.74)
+                {
+                    constexpr Stroke Choices[]={Stroke::Topspin,Stroke::Flat,Stroke::Topspin,Stroke::Slice,Stroke::Topspin,Stroke::Lob};
+                    Kind=int(Choices[Balls%UE_ARRAY_COUNT(Choices)]);
+                    Aim=FVector(.22,(Balls%3==1 ? .86 : -.75),0);
+                    Input.Pressed=Kind;
+                    Loading=true;
+                    ++Balls;
+                }
+            }
+            if (Loading)
+            {
+                const bool Tap=Balls%4==0;
+                const bool Hold=Balls%3==0;
+                if (Input.Pressed<0 && (P.Holding || P.ContactIn()>.18)) Input.Stick=Aim;
+                if (!Tap && (Hold || P.ReleaseIn>.02)) Input.Held=1<<Kind;
+            }
+        }
+        else Loading=false;
+        for (int Tick=0;Tick<4;++Tick)
+        {
+            Buffered.Advance(Input,P.State);
+            if (P.State==Phase::Incoming) Input.Apply(P);
+            Input.Pressed=INDEX_NONE;
+            const Event E=Game.Tick(P,Input.Stick,false);
+            if (E!=Event::Hit || !Game.FarReceiving) continue;
+            ++Shots;
+            Runs+=P.SpeedAtHit>170.;
+            Transfers+=!P.Controlled && P.Charge>.5;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Athlete player: %d points, %d of %d inputs returned, %d moving, %d charged, longest %d"),
+        Game.Played,Shots,Balls,Runs,Transfers,Game.Longest);
+    return Game.Played==30 && 4*Shots>=3*Balls && Shots>=45 && Runs>4 && Transfers>4 && Game.Longest>=6;
+}
+
 bool Points(const AthleteBank& Bank,int Count,int Level,FString& Rows)
 {
     Practice Near=Player(Bank);
@@ -111,6 +316,10 @@ bool CheckAthletes()
     FParse::Value(FCommandLine::Get(),TEXT("AthletePoints="),Count);
     Count=FMath::Clamp(Count,1,1000);
     bool Good=CourtMovement(Bank);
+    Good&=OpeningChecks(Bank);
+    Good&=ControlChecks(Bank);
+    Good&=RouteChecks(Bank);
+    Good&=PlayerRallies(Bank);
     FString Rows;
     if (FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
         Rows=TEXT("level,point,hit,far,type,side,form,decision,demand,stride,x,y,vx,vy,rx,ry,z,pace,quality,depth,width,net,spin,ms,charge,carry,gap,offset,outcome,feedback\n");

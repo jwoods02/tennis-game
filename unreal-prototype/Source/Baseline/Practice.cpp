@@ -258,6 +258,11 @@ void Practice::Release()
 
 void Practice::Finish(const TCHAR* Message)
 {
+    if (Settings.Athletes && (Holding || Committed))
+    {
+        Motion.Plan={};
+        Racket={};
+    }
     Feedback=Message;
     State=Phase::Result;
     ResultTime=0;
@@ -310,7 +315,11 @@ Event Practice::Strike()
     SpeedAtHit=Velocity.Size2D();
     RunOut=FMath::SmoothStep(85.,210.,FMath::Abs(Velocity.Y))*FMath::Sign(Velocity.Y);
     ContactHeight=Reach.Z;
-    if (Racket.Normal.IsNearlyZero()) PlanRacket();
+    if (Racket.Normal.IsNearlyZero())
+    {
+        if (Settings.Athletes) Motion.ContactRoot=Player;
+        PlanRacket();
+    }
     if (!Racket.Apply(B))
     {
         MissReason=TEXT("Missed the strings");

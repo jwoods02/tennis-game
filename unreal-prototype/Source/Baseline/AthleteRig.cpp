@@ -53,6 +53,8 @@ void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Sid
     auto& Boot=Bones[Foot];
     auto& State=Feet[Side];
     const double Weight=Side==Outside ? Load : 0.;
+    const bool Landing=Weight>State.Load;
+    State.Load=Weight;
     if (Weight>0.)
     {
         auto Flat=Boot.Rotator();
@@ -92,20 +94,23 @@ void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Sid
     State.Air=FMath::Lerp(State.Air,Clearance,1.-FMath::Exp(-Delta*(State.Planted ? 55. : 28.)));
     FVector Goal=Boot.GetLocation()+State.Offset;
     Goal.Z=Floor+FMath::Max(State.Air,Height*FMath::SmoothStep(1.,5.5,Height));
+    Goal=FMath::Lerp(Goal,Anchor-Position-Toe,Weight);
+    Goal.Z=FMath::Max(Floor,Goal.Z);
     if (!State.ToePosition.IsNearlyZero())
     {
         const FVector Wanted=Goal+Toe+Position;
         const FVector Advance=Wanted-State.ToePosition;
-        const double Lift=FMath::Max(Goal.Z-Floor,State.ToePosition.Z);
+        const double ToPlant=Landing ? FMath::SmoothStep(3.,19.,Advance.Size2D()) : 0.;
+        const double Lift=FMath::Max3(Goal.Z-Floor,State.ToePosition.Z,ToPlant*6.);
         const double Swing=FMath::SmoothStep(1.55,5.8,Lift);
         const double MaxSpeed=FMath::Lerp(46.,942.+Speed*.82,Swing);
         const FVector Move=Advance.GetClampedToMaxSize2D(MaxSpeed*Delta);
         Goal=State.ToePosition+Move-Position-Toe;
         const double Behind=FVector::Dist2D(Advance,Move);
+        const double Airborne=FMath::SmoothStep(3.,16.,Move.Size2D());
         if (Behind>4. && State.Release>0.) Goal.Z=FMath::Max(Goal.Z,Floor+4.2);
+        Goal.Z=FMath::Max(Goal.Z,Floor+6.8*Airborne);
     }
-    Goal=FMath::Lerp(Goal,Anchor-Position-Toe,Weight);
-    Goal.Z=FMath::Max(Floor,Goal.Z);
     const auto Pole=Bones[Shin].GetLocation();
     const auto Leg=BendPoint(Top,Goal,Pole,UpperLeg,LowerLeg);
     auto Align=[&](int Index,FVector From,FVector To)

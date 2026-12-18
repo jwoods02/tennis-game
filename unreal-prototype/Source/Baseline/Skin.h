@@ -14,6 +14,13 @@ struct HumanPose
 struct Surface;
 struct Pose;
 
+struct GrippingHand
+{
+    FQuat Rotation;
+    FVector Wrist;
+    GrippingHand(FVector Shoulder,FVector WristGuide,FVector Handle,FVector Axis,FVector Face,int Index);
+};
+
 bool LoadSkin();
 void HoldRecordedRacket(HumanPose& Body, Pose& Racket);
 void DrawSkin(Surface& Target, const HumanPose& Pose, bool Far);

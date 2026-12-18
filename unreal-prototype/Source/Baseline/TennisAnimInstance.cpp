@@ -100,7 +100,16 @@ struct FTennisProxy final : FAnimInstanceProxy
             const int LimbBone=(J.Source-SpineCount)%LimbCount;
             const bool Upper=J.Source<SpineCount ? J.Source!=Pelvis : LimbBone<Socket || LimbBone>=Fingers;
             const double Weight=Upper ? FMath::Max(Contact,Carry) : Contact;
-            if (I && Weight>0) Local.BlendWith(Targets[I],Weight);
+            if (Athlete.Active && Carry>0 && J.Source==Waist)
+            {
+                const auto& Hip=Component[J.Parent];
+                const double Angle=Targets[J.Parent].Rotator().Yaw-Hip.Rotator().Yaw;
+                const auto Turn=FQuat(FVector::UpVector,FMath::DegreesToRadians(FMath::Clamp(Angle,-68.,68.)));
+                auto Coil=Targets[I];
+                Coil.SetRotation(Hip.GetRotation().Inverse()*Turn*Hip.GetRotation()*Coil.GetRotation());
+                Local.BlendWith(Coil,Carry);
+            }
+            else if (I && Weight>0) Local.BlendWith(Targets[I],Weight);
             Component[I]=I ? Local*Component[J.Parent] : Local;
         }
         if (Athlete.Active) Athlete.Fit(Rig,Component);
@@ -196,7 +205,8 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
         const auto& Grip=Animation.Grip;
         const FTransform Handle(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
         Proxy.Rig.LocalPose(Animation.CurrentBody(),Handle,Proxy.Targets);
-        Proxy.Targets[1].AddToTranslation(Proxy.Targets[0].GetLocation()-Game.Player);
+        const FVector Origin=Snapshot ? Action.Origin : Game.Player;
+        Proxy.Targets[1].AddToTranslation(Proxy.Targets[0].GetLocation()-Origin);
         Proxy.Targets[0]=FTransform::Identity;
         if (Snapshot)
         {
@@ -218,9 +228,12 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
         Athlete.Speed=Speed;
         Athlete.Outside=Proxy.Outside;
         Athlete.Anchor=Proxy.Anchor;
-        Athlete.Load=Proxy.Load;
+        const double Start=-FMath::Min(Game.TurnPlant.Duration,.27);
+        Athlete.Load=Game.TurnPlant.Active() ? FMath::SmoothStep(Start,-.095,Game.TurnPlant.Time)*
+            (1.-FMath::SmoothStep(.085,.21,Game.TurnPlant.Time)) : 0.;
         const double T=Game.Motion.PhaseTime(Game);
-        Athlete.Shot=Game.Motion.Plan.Valid() ? FMath::SmoothStep(-.28,-.105,T)*(1.-FMath::SmoothStep(.104,.25,T)) : 0.;
+        Athlete.Shot=Game.Motion.Plan.Valid() ? ActionWeight*FMath::SmoothStep(-.19,-.066,T)*
+            (1.-FMath::SmoothStep(.086,.23,T)) : 0.;
     }
 }
 

@@ -294,8 +294,10 @@ bool ABaselineGameMode::PracticeCheck()
     };
     auto Screen=[&](const TCHAR* Name)
     {
-        if (bFilm) FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-            FPaths::ProjectSavedDir()/TEXT("Practice")/Name),false,false);
+        if (!bFilm) return;
+        const auto Folder=FPaths::ProjectSavedDir()/(Game.Settings.Athletes ? TEXT("Athlete/Inputs") : TEXT("Practice"));
+        IFileManager::Get().MakeDirectory(*Folder,true);
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(Folder/Name),false,false);
     };
     if (++CheckFrame>1200) return Exit(false);
     if (CheckFrame==1)
@@ -316,6 +318,13 @@ bool ABaselineGameMode::PracticeCheck()
         return false;
     }
     if (CheckFrame==28) Resume();
+    if (Game.Settings.Athletes && bFilm)
+    {
+        if (CheckFrame==37) Screen(TEXT("Load.png"));
+        if (CheckFrame==84) Screen(TEXT("Release.png"));
+        if (CheckFrame==109) Screen(TEXT("Swing.png"));
+        if (CheckFrame==128) Screen(TEXT("Finish.png"));
+    }
     if (CheckStage==0)
     {
         const bool Load=Game.Frame>=15 && !Game.Holding && !Game.Committed;

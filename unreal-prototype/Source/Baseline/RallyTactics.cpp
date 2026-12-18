@@ -50,6 +50,7 @@ void Rally::SetFeed()
     }
     Plan.Target=G.Contact-Plan.PredictedReach;
     Plan.Target.Z=0;
+    G.Motion.ContactRoot=Plan.Target;
     G.Player=Plan.Target+Plan.Path(Bank,-G.Duration);
     G.Velocity=Plan.Pace(Bank,-G.Duration);
     const auto& C=Bank.Clips[Plan.Shot];

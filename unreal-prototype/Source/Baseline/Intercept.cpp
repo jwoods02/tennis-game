@@ -182,12 +182,18 @@ void TennisAthlete::FindWindow(Practice& G)
         }
     }
     G.HitFrame=Selected;
-    if (!Selected) { G.ReleaseIn=4.; return; }
+    if (!Selected) { G.ReleaseIn=4.; Preview=INDEX_NONE; return; }
     G.Side=Wing;
     G.Contact=G.Path[Selected];
     G.Setup=G.Contact-Spacing(Wing,G.Contact.Z,G.Return);
     ShotLead=.282;
     G.ReleaseIn=G.ContactIn()-ShotLead;
+    if (Preview!=INDEX_NONE && G.Settings.Athletes->Clips[Preview].Side!=Wing) Preview=INDEX_NONE;
+    if (Preview==INDEX_NONE && G.Frame>=30 && G.ContactIn()<=.78 && G.ContactIn()>.18)
+    {
+        const Route R(G,G.Setup,G.ContactIn());
+        Preview=FitStroke(G,G.Contact,Wing,G.ContactIn(),R).Shot;
+    }
 }
 
 FVector TennisAthlete::ApproachVelocity(const Practice& G,double Remaining) const
@@ -228,6 +234,8 @@ void TennisAthlete::Intercept(Practice& G,FVector Stick)
             const FVector Ball=G.Path[I];
             if (!InCourt(Ball)) continue;
             const double Left=(I-G.Frame)*Step;
+            const bool Read=Preview!=INDEX_NONE && G.Settings.Athletes->Clips[Preview].Side==Wing;
+            if (Left<(Read ? .092 : .118)) continue;
             const FVector Goal=Ball-Spacing(Wing,Ball.Z,G.Return);
             const Route R(G,Goal,Left);
             const double Base=BallCost(G,Ball,Wing,I,Goal,R)+.21*FMath::Abs(Offset);

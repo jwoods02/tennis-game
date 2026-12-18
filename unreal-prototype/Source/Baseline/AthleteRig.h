@@ -19,7 +19,7 @@ private:
     struct Shoe
     {
         FVector Previous{}, Fixed{}, Offset{}, ToePosition{};
-        double Air=0, Release=0;
+        double Air=0, Release=0, Load=0;
         bool Planted=false;
     };
     Shoe Feet[2];

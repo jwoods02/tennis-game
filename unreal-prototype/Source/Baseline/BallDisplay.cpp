@@ -55,7 +55,8 @@ void ABaselineGameMode::DisplayBall(FVector Position)
     if (!CourtCamera) return;
     if (!BallMesh->GetNumSections()) BuildBall(*BallMesh);
     const double Distance=FVector::Dist(Position,CourtCamera->GetActorLocation());
-    const double Scale=1.+.54*FMath::SmoothStep(1650.,3650.,Distance);
+    const double Scale=Game.Settings.Athletes ? FMath::Clamp(.00059*Distance,1.13,2.18) :
+        1.+.54*FMath::SmoothStep(1650.,3650.,Distance);
     Position.Z=FMath::Max(Position.Z,Tennis::BallRadius*Scale);
     BallMesh->SetWorldTransform(FTransform(BallTurn,Position,FVector(Scale)));
     BallMesh->SetVisibility(true);

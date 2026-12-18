@@ -66,7 +66,7 @@ public:
     struct TimedAction
     {
         float Time=0, Weight=0, Contact=0, Carry=0;
-        FVector Brace{};
+        FVector Brace{}, Origin{};
     };
     TimedAction GraphAction() const;
     int PointNumber() const { return Feed; }

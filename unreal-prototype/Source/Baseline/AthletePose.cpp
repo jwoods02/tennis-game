@@ -98,35 +98,76 @@ void ShapeSwing(const Practice& G,const MotionClip& C,double T,HumanPose& Body,F
     Body.Wrist[1]=FMath::Lerp(Fit,Sweep,Impact)-Body.HandDirection[1]*8.5;
 }
 
-void TransferWeight(HumanPose& Body,const Pose& Grip)
+struct WeightShift
+{
+    FVector Hips{}, Spine{};
+
+    void Apply(HumanPose& Body,const Pose& Grip,double Amount) const
+    {
+        const auto Tilt=FRotationMatrix::MakeFromZY(Body.Chest-Body.Hip+Spine*Amount,Body.Torso.GetAxisY()).ToQuat();
+        const FVector Move=Hips*Amount;
+        const FVector Upper=Move+Tilt.GetAxisZ()*48.-(Body.Chest-Body.Hip);
+        for (int I : {0,1})
+        {
+            const FVector Delta=Upper+(Tilt.GetAxisY()-Body.Torso.GetAxisY())*(I ? 20. : -20.);
+            const double Free=I ? 0. : 1.-Grip.SupportGrip;
+            Body.Shoulder[I]+=Delta;
+            Body.Elbow[I]+=Delta*(.5+.5*Free);
+            Body.Wrist[I]+=Delta*Free;
+            Body.Thigh[I]+=Move;
+            Body.Knee[I]=BendPoint(Body.Thigh[I],Body.Ankle[I],Body.Knee[I],42.572,40.197).Key;
+        }
+        Body.Hip+=Move;
+        Body.Chest+=Upper;
+        Body.Head+=Upper;
+        Body.Torso=Tilt;
+    }
+};
+
+FVector Extension(const HumanPose& Body,const Pose& Grip,int I,FVector Shoulder)
 {
     const FVector Palm=Body.Wrist[1]+Body.HandDirection[1]*8.5;
+    const FVector Handle=Palm+Grip.Axis*(I ? 0. : 9.5);
+    const GrippingHand Hand(Shoulder,Body.Wrist[I],Handle,Grip.Axis,Grip.Face,I);
+    const FVector Reach=Hand.Wrist-Shoulder;
+    return Reach.GetSafeNormal()*FMath::Max(0.,Reach.Size()-55.5)*(I ? 1. : Grip.SupportGrip);
+}
+
+WeightShift AtContact(const Practice& G,const MotionClip& C)
+{
+    auto Centre=TakePose(C,0);
+    Centre.RunThrough(G,0);
+    auto Body=PoseFromJoints(Centre.P,-9.);
+    if (G.Motion.Plan.Form==StrokeForm::Stretch) ShiftBody(Body,FVector(0,G.Side*7.,0));
+    Pose Grip;
+    Grip.Axis=G.Racket.Axis;
+    Grip.Face=G.Racket.Normal;
+    Grip.SupportGrip=G.Side<0 && G.Return!=Stroke::Slice ? 1. : 0.;
+    Body.Wrist[1]=G.Racket.Centre-G.Motion.ContactRoot-Grip.Axis*Racquet::PalmToCenter-Body.HandDirection[1]*8.5;
     const FVector Spine=Body.Chest-Body.Hip;
-    FVector Shift{};
+    const FVector Across=Body.Torso.GetAxisY();
+    WeightShift Fit;
+    for (int Pass=0;Pass<5;++Pass)
+    {
+        const auto Right=FVector::VectorPlaneProject(Across,(Spine+Fit.Spine).GetSafeNormal()).GetSafeNormal();
+        const FVector CentreLine=Body.Chest+Fit.Hips+Fit.Spine;
+        const FVector Need=Extension(Body,Grip,0,CentreLine-Right*20.)+Extension(Body,Grip,1,CentreLine+Right*20.);
+        if (Need.IsNearlyZero(.05)) break;
+        const FVector Tilt=(Spine+Fit.Spine+Need).GetSafeNormal()*48.-Spine;
+        const FVector Next=Tilt.GetClampedToMaxSize(22.);
+        Fit.Hips=(Fit.Hips+(Fit.Spine+Need-Next)*.78).GetClampedToMaxSize(10.);
+        Fit.Spine=Next;
+    }
+    return Fit;
+}
+
+void FitReach(HumanPose& Body,const Pose& Grip,double Freedom)
+{
     for (int Pass=0;Pass<3;++Pass)
     {
-        FVector Need{};
-        for (int I=Grip.SupportGrip>.75 ? 0 : 1;I<2;++I)
-        {
-            const FVector Guide=Body.Wrist[I]-Body.Shoulder[I]-Shift-FVector::UpVector*26.975;
-            const FVector Reach=FVector::VectorPlaneProject(Guide,Grip.Axis).GetSafeNormal(UE_SMALL_NUMBER,Grip.Face);
-            const FVector Fingers=Grip.Axis*.5+Reach*.8660254;
-            const auto Closed=FRotationMatrix::MakeFromYX(Fingers*(I ? 1. : -1.),Grip.Axis).ToQuat();
-            const FVector Aim=Palm+Grip.Axis*(I ? .65 : 10.15)-Fingers*10.35+Closed.GetAxisZ()*2.8;
-            const FVector Extension=Aim-Body.Shoulder[I]-Shift;
-            Need+=Extension.GetSafeNormal()*FMath::Max(0.,Extension.Size()-55.);
-        }
-        if (Need.IsNearlyZero(.05)) break;
-        Shift=(Spine+Shift+Need).GetSafeNormal()*48.-Spine;
-    }
-    Shift=Shift.GetClampedToMaxSize(22.);
-    Body.Chest+=Shift;
-    Body.Head+=Shift;
-    Body.Torso=FRotationMatrix::MakeFromZY(Body.Chest-Body.Hip,Body.Torso.GetAxisY()).ToQuat();
-    for (int I : {0,1})
-    {
-        Body.Shoulder[I]+=Shift;
-        Body.Elbow[I]+=.5*Shift;
+        const auto Need=Extension(Body,Grip,0,Body.Shoulder[0])+Extension(Body,Grip,1,Body.Shoulder[1]);
+        if (Need.IsNearlyZero(.05)) return;
+        Body.Wrist[1]-=Need*(.68*Freedom);
     }
 }
 
@@ -189,6 +230,7 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
     auto& A=AthleteAction.GetValue();
     int Next=INDEX_NONE;
     double Sample=0., Weight=0., Carry=0.;
+    bool Reading=false;
     if (Plant.Active() && Plant.Time<LastPlant)
     {
         const double Side=Plant.Side() ? 1. : -1.;
@@ -203,8 +245,9 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
     {
         Next=Plan.Shot;
         Weight=ShotWeight;
-        Sample=FMath::Max(-.635,Phase*Plan.Rate);
-        Carry=.62*(1.-Weight)*FMath::SmoothStep(-1.10,-.56,Phase)*(1.-FMath::SmoothStep(-.37,-.18,Phase));
+        Sample=FMath::Max(-.706,Phase*Plan.Rate);
+        const double Coil=G.Controlled ? .62 : .84;
+        Carry=Coil*(1.-Weight)*FMath::SmoothStep(-1.08,-.63,Phase)*(1.-FMath::SmoothStep(-.37,-.18,Phase));
     }
     else if (Plant.Active())
     {
@@ -220,6 +263,16 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
         Sample=M.SplitTime;
         Weight=FMath::SmoothStep(-.18,-.044,Sample)*(1.-FMath::SmoothStep(.096,.23,Sample));
     }
+    else if (G.State==Phase::Incoming && !G.Holding && !G.Committed && M.Preview!=INDEX_NONE &&
+        G.ContactIn()>.02 && G.ContactIn()<.72)
+    {
+        Reading=true;
+        Next=M.Preview;
+        const double Help=G.Assist ? .001*G.Settings.Help.Preparation : 0.;
+        const double T=1.-FMath::SmoothStep(.16,.58+Help,G.ContactIn());
+        Carry=.66*T*FMath::SmoothStep(.02,.114,G.ContactIn());
+        Sample=-.57+.33*T;
+    }
     if (Next==INDEX_NONE)
     {
         Playing=INDEX_NONE;
@@ -228,7 +281,7 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
         return;
     }
     const auto& Clip=Bank.Clips[Next];
-    const bool Stroke=Clip.Kind<=MotionKind::Cut;
+    const bool Stroke=Clip.Kind<=MotionKind::Cut && !Reading;
     if (Next!=Playing)
     {
         if (Clip.Kind==MotionKind::Split) ++SplitSteps;
@@ -245,13 +298,15 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
     auto Pose=TakePose(Clip,Sample);
     if (Stroke) Pose.RunThrough(G,Phase);
     const double Fade=FMath::SmoothStep(0.,.136,BlendAge);
-    const double Contact=Stroke ? 1.-FMath::SmoothStep(.037,.14,FMath::Abs(Phase)) : 0.;
+    const double Closing=FMath::SmoothStep(0.,.068,BlendAge);
+    const double Contact=Stroke ? Closing*(1.-FMath::SmoothStep(.037,.14,FMath::Abs(Phase))) : 0.;
     const double Blend=FMath::Max(Fade,Contact);
     A.Weight=FMath::Max(Contact,FMath::Lerp(StartAlpha,Weight,Blend));
     A.Carry=Carry*Fade;
     A.Time=Sample+.72;
     A.Contact=Contact;
     A.Brace=Brace;
+    A.Origin=G.Player;
     const double Mix=StartAlpha>0. ? Blend : 1.;
     FVector World[Points];
     for (int I=0;I<Points;++I)
@@ -263,12 +318,19 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
     FQuat Frame=FQuat::Slerp(PreviousRacket,Pose.Racket,Mix);
     if (Stroke) ShapeSwing(G,Clip,Phase,Body,Frame);
     LookAtBall(G,Body);
-    const bool Back=Stroke && Clip.Side<0 && Clip.Kind!=MotionKind::Cut;
-    const double TwoHands=Back ? 1.-FMath::SmoothStep(.17,.41,Phase) : 0.;
+    const bool Back=(Stroke || Reading) && Clip.Side<0 && Clip.Kind!=MotionKind::Cut;
+    const double TwoHands=Back ? 1.-FMath::SmoothStep(.17,.41,Reading ? Sample : Phase) : 0.;
     Grip.SupportGrip=FMath::Lerp(FromSupport,TwoHands,Mix);
     Grip.Axis=Frame.GetAxisX();
     Grip.Face=Frame.GetAxisY();
-    if (Stroke) TransferWeight(Body,Grip);
+    const bool Reaching=Stroke && !G.Racket.Normal.IsNearlyZero() && FMath::Abs(Phase)<.225;
+    if (Reaching)
+    {
+        const double Lead=FMath::Clamp(G.Duration,.09,.19);
+        const double Push=FMath::SmoothStep(-Lead,-.028,Phase)*(1.-FMath::SmoothStep(.023,.225,Phase));
+        AtContact(G,Clip).Apply(Body,Grip,Push);
+    }
+    if (Stroke || Reading) FitReach(Body,Grip,Reaching ? FMath::SmoothStep(.002,.023,FMath::Abs(Phase)) : 1.);
     else CarryRacket(Body,Grip,G.Velocity.Size2D());
     HoldRecordedRacket(Body,Grip);
 }

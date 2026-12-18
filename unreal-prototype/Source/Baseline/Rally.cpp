@@ -323,7 +323,12 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         Sender.MissReason.Reset();
         Sender.Error=0;
         Sender.Feedback.Reset();
-        if (Sender.Settings.Athletes) Sender.Return=Stroke::Topspin;
+        if (Sender.Settings.Athletes)
+        {
+            Sender.Return=Stroke::Topspin;
+            Sender.Motion.Preview=INDEX_NONE;
+            if (Sender.Motion.PhaseTime(Sender)>Sender.Motion.Plan.Exit+.19) Sender.Motion.Plan={};
+        }
         Sender.Predict();
         if (Sender.FirstBounce) Sender.Plan();
         else Sender.ReleaseIn=4;

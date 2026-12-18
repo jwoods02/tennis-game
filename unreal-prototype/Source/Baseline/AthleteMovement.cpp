@@ -235,6 +235,15 @@ void TennisAthlete::Move(Practice& G,FVector Stick)
         const double Exit=FMath::SmoothStep(Plan.Exit-.085,Plan.Exit+.11,T);
         Desired=FMath::Lerp(Plan.Pace(*G.Settings.Athletes,T),Desired,Exit);
     }
+    if (Tracking && G.Assist && !G.Running)
+    {
+        const FVector Offset=G.Player-G.LoadPosition;
+        const FVector Out=Offset.GetSafeNormal2D();
+        const double Left=FMath::Max(0.,G.Help().Steps-Offset.Size2D());
+        const double Brake=Profile.Brake*Grip*(.80+.002*G.Settings.Help.Brake);
+        const double Limit=FMath::Min(Left*18.,FMath::Sqrt(1.55*Brake*Left));
+        Desired-=Out*FMath::Max(0.,(Desired|Out)-Limit);
+    }
     const FVector Heading=Desired.GetSafeNormal2D();
     const double Cap=G.RunCap*(1.-.34*FMath::Square(FMath::Min(0.,Heading.X)));
     Desired=Desired.GetClampedToMaxSize(Cap);

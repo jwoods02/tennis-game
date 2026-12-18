@@ -87,23 +87,32 @@ case $mode in
         -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/athlete-bake.log"
     fi
     [[ ${1:-} != bake ]] || exit 0
-    court+=(-AthleteEngine -ModelContextProtocolPort=18769)
+    court+=(-AthleteEngine -ModelContextProtocolPort=18769 -DisablePlugins=AndroidFileServer -NoSaveConfig -nop4)
     mkdir -p Saved/Athlete
     if [[ ${1:-} == (check|film) ]]; then
       view=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0')
-      if [[ $1 == film ]]; then
+      output=$1
+      if [[ $output == film ]]; then
+        command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
         view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
       else
         "$editor" "$project" -run=BakeMovement -CheckAthletes -AthletePoints=100 -AthleteTrace \
           -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 \
           "-abslog=$PWD/Saved/Athlete/simulation.log" > Saved/Athlete/simulation-console.log 2>&1
         grep 'Athlete simulation passed' Saved/Athlete/simulation.log
+        "$editor" $court $view -PracticeCheck -RallySeed=380119 "-abslog=$PWD/Saved/Athlete/inputs.log" \
+          > Saved/Athlete/inputs-console.log 2>&1
+        grep 'Practice playback: passed' Saved/Athlete/inputs.log
       fi
       shift
       "$editor" $court $view -LabCheck -AthleteTrace -RallyCheck -Competitive -RallySeed=380119 -Continuous \
         -ReviewSeconds=33.005 "-abslog=$PWD/Saved/Athlete/rally.log" "$@" > Saved/Athlete/rally-console.log 2>&1
-      grep 'Tennis graph passed' Saved/Athlete/rally.log
-      python3 -B Scripts/check_recorded.py Saved/Athlete/rally.log
+      python3 -B Scripts/check_athlete.py Saved/Athlete/rally.log
+      if [[ $output == film ]]; then
+        ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Athlete/Frames/Frame%d.png \
+          -frames:v 1980 -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart Saved/Athlete/Baseline-Rally.mp4
+        print "Film: $PWD/Saved/Athlete/Baseline-Rally.mp4"
+      fi
     else
       open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/Athlete/play.log" "$@"
     fi ;;

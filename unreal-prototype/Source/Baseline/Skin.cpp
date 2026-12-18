@@ -123,6 +123,17 @@ PlayerSkin::Asset Model;
 
 bool LoadSkin() { return Model.Load(); }
 
+GrippingHand::GrippingHand(FVector Shoulder,FVector WristGuide,FVector Handle,FVector Axis,FVector Face,int Index)
+{
+    const double Side=Index ? 1. : -1.;
+    // The forearm can line up with the shaft at contact and flip the palm over.
+    const FVector Guide=WristGuide-Shoulder-FVector::UpVector*26.975;
+    const FVector Reach=FVector::VectorPlaneProject(Guide,Axis).GetSafeNormal(UE_SMALL_NUMBER,Face);
+    const FVector Fingers=Axis*.5+Reach*.8660254;
+    Rotation=FRotationMatrix::MakeFromYX(Fingers*Side,Axis).ToQuat();
+    Wrist=Handle-Rotation.GetAxisY()*(Side*10.35)+Rotation.GetAxisZ()*2.8+Axis*.65;
+}
+
 void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
 {
     using namespace PlayerSkin;
@@ -136,16 +147,11 @@ void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
         const V Palm=Body.Wrist[I]+Body.HandDirection[I]*8.5;
         const V Handle=Racket.Hand+Axis*(I ? 0. : 9.5);
         const double Grip=I ? 1. : FMath::Max(Racket.SupportGrip,1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle)));
-        // The forearm can line up with the shaft at contact and flip the palm over.
-        const V Guide=Body.Wrist[I]-Body.Shoulder[I]-V::UpVector*26.975;
-        const V Reach=V::VectorPlaneProject(Guide,Axis).GetSafeNormal(UE_SMALL_NUMBER,Racket.Face);
-        const V Fingers=Axis*.5+Reach*.8660254;
-        const Q Closed=FRotationMatrix::MakeFromYX(Fingers*Side,Axis).ToQuat();
+        const GrippingHand Closed(Body.Shoulder[I],Body.Wrist[I],Handle,Axis,Racket.Face,I);
         const Q Free=FRotationMatrix::MakeFromYZ(Body.HandDirection[I]*Side,Body.Torso.GetAxisZ()).ToQuat();
-        const Q Hand=Q::Slerp(Free,Closed,Grip);
+        const Q Hand=Q::Slerp(Free,Closed.Rotation,Grip);
         const V Ahead=Hand.GetAxisY()*Side;
-        const V Held=Handle-Closed.GetAxisY()*(Side*10.35)+Closed.GetAxisZ()*2.8+Axis*.65;
-        const V Wrist=FMath::Lerp(Body.Wrist[I],Held,Grip);
+        const V Wrist=FMath::Lerp(Body.Wrist[I],Closed.Wrist,Grip);
         if (Grip>0)
         {
             const V Extension=Wrist-Body.Shoulder[I];

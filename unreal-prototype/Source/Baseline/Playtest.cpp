@@ -45,7 +45,7 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
         Json->WriteValue(TEXT("shoulderYaw"),FMath::RadiansToDegrees(M.Shoulders));
         Json->WriteValue(TEXT("load"),M.Load);
         Json->WriteValue(TEXT("speedMps"),Actor.Velocity.Size2D()*.01);
-        if (Plan.Valid())
+        if (Plan.Valid() && (Actor.Holding || Actor.Committed || Actor.Released || M.StrokeWeight(Actor)>.01))
         {
             Json->WriteValue(TEXT("form"),Tennis::Name(Plan.Form));
             Json->WriteValue(TEXT("source"),Bank.Clips[Plan.Shot].Source());
@@ -86,7 +86,8 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
     Json->WriteValue(TEXT("wing"),Actor.Side>0 ? TEXT("forehand") : TEXT("backhand"));
     const TCHAR* Shots[]={TEXT("topspin"),TEXT("flat"),TEXT("slice"),TEXT("lob")};
     Json->WriteValue(TEXT("stroke"),Shots[int(Actor.Return)]);
-    Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : Actor.Controlled ? TEXT("held") : TEXT("manual"));
+    const bool Tap=Actor.Settings.Athletes && Actor.Controlled && Actor.Motion.Held<.153;
+    Json->WriteValue(TEXT("intent"),Far || bDemo ? Match.Decision : Tap ? TEXT("tap") : Actor.Controlled ? TEXT("held") : TEXT("manual"));
     Json->WriteValue(TEXT("assists"),Actor.Assist ? Actor.Settings.Help.Name() : TEXT("CPU"));
     if (Actor.Assist && (FCString::Strcmp(Kind,TEXT("load"))==0 || FCString::Strcmp(Kind,TEXT("shot"))==0))
         Json->WriteValue(TEXT("assistSettings"),Actor.Settings.Help.Encode());

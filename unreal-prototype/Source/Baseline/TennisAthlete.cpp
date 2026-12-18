@@ -18,13 +18,27 @@ bool TennisAthlete::Prepare(Practice& G,Stroke Type,FVector Stick)
         G.AssistDistance=G.CarryDistance=0;
         G.MissReason.Reset();
         Held=0;
+        Forecast=false;
+        LastAim=Stick;
         AimHeld=false;
         RecoveryTime=0;
         LastIntent=Stick;
     }
+    const auto Previous=G.Return;
+    const auto Before=Plan;
     G.Return=Type;
     Intercept(G,LastIntent);
-    if (!Plan.Valid()) { G.Holding=false; return false; }
+    if (!Plan.Valid())
+    {
+        G.Return=Previous;
+        if (Held>0) Plan=Before;
+        else
+        {
+            G.Holding=false;
+            G.MissReason=TEXT("Too late to swing");
+        }
+        return false;
+    }
     return true;
 }
 
@@ -96,7 +110,7 @@ Event TennisAthlete::Advance(Practice& G,FVector Stick)
         FirstStep=Stick;
         RecoveryTime=Plan.Exit+.075;
     }
-    if (G.Committed && G.ContactIn()<=.19 && G.Racket.Normal.IsNearlyZero()) G.ForecastRacket();
+    if (G.Committed && G.ContactIn()<=.19 && !Forecast) G.ForecastRacket();
     G.PreviousStick=Stick;
     Move(G,Stick);
     G.Swing+=Step;
@@ -117,6 +131,7 @@ Event TennisAthlete::Advance(Practice& G,FVector Stick)
     if (G.Holding && G.Frame>=G.HitFrame)
     {
         G.Holding=false;
+        G.Duration=G.Swing;
         G.MissReason=TEXT("Release to swing");
         return Event::Miss;
     }

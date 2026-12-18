@@ -76,12 +76,12 @@ struct TennisAthlete
 {
     Footwork Action=Footwork::Ready;
     StrokePlan Plan;
-    int Support=3, Pivot=INDEX_NONE, Split=INDEX_NONE;
+    int Support=3, Pivot=INDEX_NONE, Split=INDEX_NONE, Preview=INDEX_NONE;
     double FeetPhase=0, Moving=0, StepTime=0, SplitTime=1, TurnRate=1;
     double Hips=0, Shoulders=0, Load=0, Momentum=0;
     double SplitCooldown=0, TurnScale=1, ShotLead=.275, Held=0, RecoveryTime=0;
-    FVector Recovery{}, LastIntent{}, FirstStep{};
-    bool Reversing=false;
+    FVector Recovery{}, LastIntent{}, FirstStep{}, ContactRoot{};
+    bool Reversing=false, Forecast=false;
     FVector LastAim{}, Direction{};
     bool AimHeld=false;
 

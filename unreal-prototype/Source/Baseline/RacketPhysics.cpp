@@ -173,6 +173,7 @@ void Practice::PlanRacket()
 
 void Practice::ForecastRacket()
 {
+    if (Settings.Athletes) Motion.Forecast=true;
     if (!Path.IsValidIndex(HitFrame)) return;
     Practice Future=*this;
     while (Future.Frame<HitFrame)
@@ -184,6 +185,7 @@ void Practice::ForecastRacket()
     }
     if (Future.B.Bounces!=1 || OutsideStrikeZone(Future.B.P-Future.Player)) return;
     Future.PlanRacket();
+    if (Settings.Athletes) Motion.ContactRoot=Future.Player;
     Racket=Future.Racket;
     Delivery=Future.Delivery;
     Feedback=Future.Feedback;
