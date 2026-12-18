@@ -68,7 +68,8 @@ void MotionClip::Index()
     Palm=Body.Wrist[1]+Body.HandDirection[1]*8.5;
     Shaft=Hit.Racket().GetAxisX();
     const double HandSpeed=(At(.04).Joint(8)-At(-.04).Joint(8)).Size()/.08;
-    Effort=FMath::SmoothStep(560.,1280.,HandSpeed);
+    // The 5th to 95th percentile of wrist speeds differs by wing in the court trials.
+    Effort=Side>0 ? FMath::SmoothStep(500.,800.,HandSpeed) : FMath::SmoothStep(345.,605.,HandSpeed);
     Plant=-.32;
     for (int I=Center-1;I>=Center-32;--I)
     {

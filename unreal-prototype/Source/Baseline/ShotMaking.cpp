@@ -88,7 +88,10 @@ void TennisAthlete::StrikePath(Practice& G) const
     const double Early=FMath::SmoothStep(.04,.34,-G.FromApex());
     const double Take=FMath::Clamp((G.B.V.Size2D()-1190.)*.14,-115.,105.);
     const double Adjustment=Lob ? 0. : Take+124.*Early+118.*Attack-162.*Redirect*Unsteady-247.*Lift;
-    const double Speed=FMath::Lerp(Shape.ControlSpeed,Shape.DriveSpeed,Drive)+Adjustment;
+    const double Edge=FMath::SmoothStep(.56,.99,FMath::Abs(G.Aim.Y));
+    const double Wide=Edge*(.05+.073*Redirect+.08*Unsteady);
+    const double Cost=Flat ? Wide+.14*Lift : Lob || Slice ? 0. : Wide*.55;
+    const double Speed=FMath::Lerp(Shape.ControlSpeed,Shape.DriveSpeed,Drive)*(1.-Drive*Cost)+Adjustment;
     const double Clearance=Shape.Net+(G.Controlled ? 23. : 0.)+24.*Running+17.*Stretch-13.*Drive;
     const double SideSpin=Slice ? G.Side*(41.+51.*Drive) : 0.;
     const FVector Goal=Target(G);
@@ -124,7 +127,8 @@ void TennisAthlete::StrikePath(Practice& G) const
     G.Feedback=Stretch>.53 ? (Gap<0 ? TEXT("Jammed") : TEXT("Stretched")) :
         Rush>.52 ? (Residual<0 ? TEXT("Early") : TEXT("Late")) :
         Short>.56 ? TEXT("Blocked") : Running>.43 ? TEXT("On the run") :
-        G.Controlled ? TEXT("Control") : Drive>.71 && Control>.78 ? TEXT("Clean drive") :
+        G.Controlled ? TEXT("Control") : Slice ? TEXT("Slice") : Lob ? TEXT("Lob") :
+        Drive>.71 && Control>.78 ? TEXT("Clean drive") :
         Early>.67 ? TEXT("On the rise") : TEXT("Clean");
 }
 }

@@ -290,6 +290,13 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     const bool Short=FirstBounce && Receiver.B.Bounce.X>=0;
     const bool Wide=FMath::Abs(Receiver.B.Bounce.Y)>Sideline+BallRadius;
     const bool Out=FirstBounce && (Short || Wide || Receiver.B.Bounce.X < -Baseline-BallRadius);
+    if (Near.Settings.Athletes && FirstBounce && !Out && Hits)
+    {
+        auto& Read=WideDrives[int(FarReceiving)];
+        const double Width=FMath::SmoothStep(214.,323.,FMath::Abs(Receiver.B.Bounce.Y));
+        const double Pace=FMath::SmoothStep(94.,128.,Sender.Pace);
+        Read=FMath::Lerp(Read,Width*Pace,.43);
+    }
     if (Out || E==Event::Net || E==Event::Fence || E==Event::Miss)
     {
         const bool Fault=Out || E==Event::Net || (E==Event::Fence && !Receiver.B.Bounces);
@@ -308,6 +315,8 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     }
     else if (E==Event::Hit)
     {
+        if (Near.Settings.Athletes && (FarReceiving || Demo))
+            Receiver.Motion.Recovery.X-=WideDrives[int(FarReceiving)]*120.;
         Longest=FMath::Max(Longest,++Hits);
         FarReceiving=!FarReceiving;
         Sender.State=Phase::Incoming;

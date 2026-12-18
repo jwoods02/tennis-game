@@ -287,7 +287,7 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
         if (Clip.Kind==MotionKind::Split) ++SplitSteps;
         if (Clip.Kind==MotionKind::Cut) ++Cuts;
         if (Stroke && Plan.Stride!=INDEX_NONE) ++Sprints;
-        StartAlpha=Playing==INDEX_NONE ? 0. : A.Weight;
+        StartAlpha=A.Weight;
         BlendAge=0.;
         Playing=Next;
         for (int I=0;I<Points;++I) FromJoints[I]=Joints[I];

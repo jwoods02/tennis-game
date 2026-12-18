@@ -166,6 +166,7 @@ struct Rally
     int Points[2]{}, Games[2]{}, Hits=0, Played=0, Longest=0;
     bool FarReceiving=false, Started=false;
     double Restart=0, ReleaseAt=0;
+    double WideDrives[2]{};
     FString Decision;
     void ChooseReturn(Practice& Receiver,const Practice& Sender);
     void OpenRally(Practice& Near);

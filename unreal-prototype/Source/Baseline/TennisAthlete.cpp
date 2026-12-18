@@ -56,6 +56,19 @@ void TennisAthlete::Commit(Practice& G)
     if (G.Controlled)
     {
         G.Charge=FMath::Min(.34,G.Charge);
+        if (G.Duration>.44 && Plan.TravelWeight<.46 && Plan.Form!=StrokeForm::Stretch)
+        {
+            const auto Full=Plan;
+            Intercept(G,LastIntent);
+            if (!Plan.Valid()) Plan=Full;
+        }
+        const auto& Clip=G.Settings.Athletes->Clips[Plan.Shot];
+        for (double T=FMath::Max(.155,Plan.Exit-.115);T<Plan.Exit;T+=.01)
+        {
+            if (Plan.TravelWeight>.38 || !Clip.At(T*Plan.Rate).Support()) continue;
+            Plan.Exit=T;
+            break;
+        }
         if (Plan.Form==StrokeForm::Drive) Plan.Form=StrokeForm::Rally;
     }
     if (G.Duration<.16 && Plan.Form!=StrokeForm::Stretch && Plan.Form!=StrokeForm::Crowded)

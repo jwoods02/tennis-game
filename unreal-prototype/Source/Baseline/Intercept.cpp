@@ -113,8 +113,9 @@ StrokePlan FitStroke(const Practice& G,FVector Ball,int Wing,double Left,const R
     StrokePlan Best;
     const auto& Bank=*G.Settings.Athletes;
     const bool Cut=G.Return==Stroke::Slice;
-    const double Load=FMath::SmoothStep(.22,.89,Left)*G.Balance;
-    const double Effort=Cut ? .34 : G.Return==Stroke::Flat ? .58+.40*Load : .33+.44*Load;
+    const double Load=FMath::SmoothStep(.22,.89,Left)*G.Balance*(G.Controlled ? .37 : 1.);
+    const double Effort=Cut ? .34 : G.Controlled ? .12 : G.Return==Stroke::Flat ? .58+.40*Load :
+        G.Return==Stroke::Lob ? .28+.26*Load : .30+.54*Load;
     const double Carry=FMath::Clamp(.4*R.Speed+.74*R.Distance/FMath::Max(.16,R.Time),0.,G.RunCap);
     const FVector Wanted=Spacing(Wing,Ball.Z,G.Return);
     const double Pace=FMath::Clamp(Carry,30.,255.);
@@ -137,7 +138,8 @@ StrokePlan FitStroke(const Practice& G,FVector Ball,int Wing,double Left,const R
         const double Start=(Entry-R.Direction*Pace).Size2D();
         const double End=FMath::Max(0.,Exit.Y*Wing+10.);
         const double Cost=.78*Height+.42*Warp+.128*Start+.056*End+
-            FMath::Abs(C.Effort-Effort)*15.+Angle*(Left>.6 ? 3. : 9.)+Plant+(C.Foot ? 0. : 5.);
+            FMath::Abs(C.Effort-Effort)*(14.+18.*FMath::SmoothStep(.32,.78,Left))+
+            Angle*(Left>.6 ? 3. : 9.)+Plant+(C.Foot ? 0. : 5.);
         if (Best.Valid() && Best.Cost<=Cost) continue;
         Best.Shot=Index;
         Best.Cost=Cost;
@@ -229,6 +231,7 @@ void TennisAthlete::Intercept(Practice& G,FVector Stick)
     {
         for (int Offset : {0,-5,5,-13,13,-23,23,-36,36,50})
         {
+            if (G.Controlled && (Offset!=0 || Wing!=G.Side)) continue;
             const int I=Initial+Offset;
             if (I<First || I>Last) continue;
             const FVector Ball=G.Path[I];
@@ -242,7 +245,8 @@ void TennisAthlete::Intercept(Practice& G,FVector Stick)
             if (Base>Best) continue;
             auto Take=FitStroke(G,Ball,Wing,Left,R);
             if (!Take.Valid()) continue;
-            const bool Towards=(Stick|R.Direction)>.31 || (G.PreviousStick|R.Direction)>.31 || R.Speed>76;
+            const bool Towards=G.Controlled ? G.Running :
+                (Stick|R.Direction)>.31 || (G.PreviousStick|R.Direction)>.31 || R.Speed>76;
             const double Budget=G.Assist && !Towards ? G.Help().Steps : BIG_NUMBER;
             const FVector Stance=Ball-Take.PredictedReach;
             Take.Target=G.LoadPosition+(Stance-G.LoadPosition).GetClampedToMaxSize(Budget);

@@ -6,6 +6,7 @@ namespace Tennis
 void AthleteRig::Reset()
 {
     Previous.Reset();
+    Flight=Drop=0.;
     for (auto& Foot : Feet) Foot={};
 }
 
@@ -100,14 +101,14 @@ void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Sid
     {
         const FVector Wanted=Goal+Toe+Position;
         const FVector Advance=Wanted-State.ToePosition;
-        const double ToPlant=Landing ? FMath::SmoothStep(3.,19.,Advance.Size2D()) : 0.;
+        const double ToPlant=Landing ? FMath::SmoothStep(6.,18.,Advance.Size2D()) : 0.;
         const double Lift=FMath::Max3(Goal.Z-Floor,State.ToePosition.Z,ToPlant*6.);
         const double Swing=FMath::SmoothStep(1.55,5.8,Lift);
         const double MaxSpeed=FMath::Lerp(46.,942.+Speed*.82,Swing);
         const FVector Move=Advance.GetClampedToMaxSize2D(MaxSpeed*Delta);
         Goal=State.ToePosition+Move-Position-Toe;
         const double Behind=FVector::Dist2D(Advance,Move);
-        const double Airborne=FMath::SmoothStep(3.,16.,Move.Size2D());
+        const double Airborne=FMath::SmoothStep(118.,540.,Move.Size2D()/Delta);
         if (Behind>4. && State.Release>0.) Goal.Z=FMath::Max(Goal.Z,Floor+4.2);
         Goal.Z=FMath::Max(Goal.Z,Floor+6.8*Airborne);
     }
@@ -129,8 +130,8 @@ void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Sid
 void AthleteRig::Fit(const Skeleton& Rig,TArray<FTransform>& Bones)
 {
     Follow(Rig,Bones);
-    double Best=BIG_NUMBER;
-    ContactFoot=INDEX_NONE;
+    double Best=BIG_NUMBER, Clearance=BIG_NUMBER;
+    int Closest=INDEX_NONE;
     for (int I : {0,1})
     {
         const auto& Boot=Bones[Rig.Map[PlayerSkin::SpineCount+I*PlayerSkin::LimbCount+PlayerSkin::Shoe]];
@@ -140,13 +141,26 @@ void AthleteRig::Fit(const Skeleton& Rig,TArray<FTransform>& Bones)
         const auto& State=Feet[I];
         const double SpeedCost=FVector::Dist2D(Raw,State.Previous)*.006/Delta;
         const double Cost=Height+SpeedCost+(State.Planted ? -4. : State.Release*62.);
-        if (Cost<Best && Height<4.)
+        if (Cost<Best)
         {
-            ContactFoot=I;
+            Closest=I;
+            Clearance=Height;
             Best=Cost;
         }
     }
-    PlaceFoot(Rig,Bones,0);
-    PlaceFoot(Rig,Bones,1);
+    const double Descent=490.5*FMath::Square(FMath::Max(0.,Flight-.045));
+    const double Lower=FMath::Clamp(Descent,0.,FMath::Clamp(Clearance,0.,10.));
+    Drop+=FMath::Clamp(Lower-Drop,-Delta*85.,Delta*124.);
+    const double Travel=Drop*(1.-Shot);
+    for (int I=1;I<Bones.Num();++I) Bones[I].AddToTranslation(-FVector::UpVector*Travel);
+    ContactFoot=Clearance-Travel<4. ? Closest : INDEX_NONE;
+    double Lowest=BIG_NUMBER;
+    for (int I : {0,1})
+    {
+        PlaceFoot(Rig,Bones,I);
+        const auto& Foot=Bones[Rig.Map[PlayerSkin::SpineCount+I*PlayerSkin::LimbCount+PlayerSkin::Shoe]];
+        Lowest=FMath::Min3(Lowest,Feet[I].ToePosition.Z,Foot.TransformPosition(FVector(-6,0,-13.4657)).Z);
+    }
+    Flight=Lowest>3. ? Flight+Delta : 0.;
 }
 }

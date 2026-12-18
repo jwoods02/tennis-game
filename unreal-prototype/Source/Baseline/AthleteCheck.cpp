@@ -108,6 +108,21 @@ bool ControlChecks(const AthleteBank& Bank)
     UE_LOG(LogTemp,Display,TEXT("Athlete choices: %.1f km/h control lands %.0f x %.0f, %.1f drive %.0f x %.0f, %.1f flat, spin %.0f/%.0f/%.0f rpm, lob %.0f cm over net"),
         Tap.Pace,Tap.Landing.X,Tap.Landing.Y,Drive.Pace,Drive.Landing.X,Drive.Landing.Y,Fast.Pace,Drive.Spin,Fast.Spin,Cut.Spin,High.Net);
     Expect(Drive.Hit && Tap.Hit && Placement.Controlled && !Power.Controlled && Drive.Pace>Tap.Pace+7,TEXT("power and touch"));
+    for (int Side : {-1,1})
+    {
+        Practice Swing=Player(Bank);
+        Swing.Receive({.Width=Side*91.,.From=Side*91.});
+        Practice Short=Swing;
+        const auto Full=ReturnBall(Swing,{});
+        const auto Touch=ReturnBall(Short,{.Tap=true});
+        if (!Full.Hit || !Touch.Hit) return false;
+        const auto& A=Swing.Motion.Plan;
+        const auto& B=Short.Motion.Plan;
+        UE_LOG(LogTemp,Display,TEXT("Athlete effort %d: full %.2f exit %.3f s, control %.2f exit %.3f s"),
+            Side,Bank.Clips[A.Shot].Effort,A.Exit,Bank.Clips[B.Shot].Effort,B.Exit);
+        Expect(A.Shot!=B.Shot && Bank.Clips[A.Shot].Effort>Bank.Clips[B.Shot].Effort && A.Exit>B.Exit,
+            TEXT("swing and recovery contrast"));
+    }
     Expect(Tap.Landing.Y< -225 && Tap.Landing.X+65<Drive.Landing.X && Fast.Landing.Y>225,TEXT("direction and angle"));
     Expect(Cut.Hit && Cut.Spin<0 && Fast.Hit && Drive.Spin>Fast.Spin+330,TEXT("spin and cut"));
     Expect(High.Hit && High.Net>Drive.Net+95 && High.Pace<Drive.Pace,TEXT("lob trajectory"));
@@ -198,7 +213,9 @@ bool OpeningChecks(const AthleteBank& Bank)
         Buffer.Button<0 && FVector::Dist(Match.Opponent.Contact,Match.Opponent.B.P)<.1 && P.FirstBounce>0;
 }
 
-bool PlayerRallies(const AthleteBank& Bank)
+enum class Strategy { Mixed, Centre, Angles, Early };
+
+int PlayerRallies(const AthleteBank& Bank,Strategy Choice,FString& Outcomes)
 {
     Rally Game;
     Game.Random.Initialize(4096);
@@ -206,7 +223,8 @@ bool PlayerRallies(const AthleteBank& Bank)
     P.Settings.Help=ShotAssists::Profile(0);
     Game.Start(P);
     int Balls=0, Shots=0, Runs=0, Transfers=0;
-    int Kind=0;
+    int Kind=0, Wins=0, Faults=0;
+    const bool Mixed=Choice==Strategy::Mixed;
     bool Loading=false;
     FVector Aim{};
     ShotBuffer Buffered;
@@ -224,6 +242,12 @@ bool PlayerRallies(const AthleteBank& Bank)
                     constexpr Stroke Choices[]={Stroke::Topspin,Stroke::Flat,Stroke::Topspin,Stroke::Slice,Stroke::Topspin,Stroke::Lob};
                     Kind=int(Choices[Balls%UE_ARRAY_COUNT(Choices)]);
                     Aim=FVector(.22,(Balls%3==1 ? .86 : -.75),0);
+                    if (!Mixed)
+                    {
+                        Kind=int(Stroke::Flat);
+                        const double Across=Game.Opponent.Player.Y>0 ? 1. : -1.;
+                        Aim=FVector(.13,Choice==Strategy::Centre ? 0. : Across*.94,0);
+                    }
                     Input.Pressed=Kind;
                     Loading=true;
                     ++Balls;
@@ -231,10 +255,11 @@ bool PlayerRallies(const AthleteBank& Bank)
             }
             if (Loading)
             {
-                const bool Tap=Balls%4==0;
-                const bool Hold=Balls%3==0;
+                const bool Tap=Mixed && Balls%4==0;
+                const bool Hold=Mixed && Balls%3==0;
                 if (Input.Pressed<0 && (P.Holding || P.ContactIn()>.18)) Input.Stick=Aim;
-                if (!Tap && (Hold || P.ReleaseIn>.02)) Input.Held=1<<Kind;
+                const double Cue=Choice==Strategy::Early ? .211 : .012;
+                if (!Tap && (Hold || P.ReleaseIn>Cue)) Input.Held=1<<Kind;
             }
         }
         else Loading=false;
@@ -243,16 +268,33 @@ bool PlayerRallies(const AthleteBank& Bank)
             Buffered.Advance(Input,P.State);
             if (P.State==Phase::Incoming) Input.Apply(P);
             Input.Pressed=INDEX_NONE;
+            const int Before=Game.Played;
             const Event E=Game.Tick(P,Input.Stick,false);
+            if (Before!=Game.Played)
+            {
+                const bool Won=P.Feedback.StartsWith(TEXT("Your point"));
+                Wins+=Won;
+                Faults+=!Won && Game.FarReceiving;
+            }
             if (E!=Event::Hit || !Game.FarReceiving) continue;
+            if (!Outcomes.IsEmpty())
+            {
+                ShotReview Review;
+                Review.Measure(P);
+                Outcomes+=FString::Printf(TEXT("%d,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%s\n"),
+                    int(Choice),P.FeedNumber,Game.Hits,int(P.Return),P.Side,P.Contact.X,P.Contact.Y,P.Contact.Z,P.SpeedAtHit,P.Pace,
+                    P.Charge,P.Balance,Game.Opponent.Player.Y,Game.Opponent.Velocity.Y,Review.Net,Review.Landing.X,Review.Landing.Y,*Review.Outcome);
+            }
             ++Shots;
             Runs+=P.SpeedAtHit>170.;
             Transfers+=!P.Controlled && P.Charge>.5;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Athlete player: %d points, %d of %d inputs returned, %d moving, %d charged, longest %d"),
-        Game.Played,Shots,Balls,Runs,Transfers,Game.Longest);
-    return Game.Played==30 && 4*Shots>=3*Balls && Shots>=45 && Runs>4 && Transfers>4 && Game.Longest>=6;
+    UE_LOG(LogTemp,Display,TEXT("Athlete player %d: %d points, %d of %d inputs returned, %d moving, %d charged, longest %d, %d won, %d faults"),
+        int(Choice),Game.Played,Shots,Balls,Runs,Transfers,Game.Longest,Wins,Faults);
+    if (Game.Played!=30 || !Shots || !Transfers) return -1;
+    if (Mixed && (4*Shots<3*Balls || Shots<45 || Runs<5 || Game.Longest<6)) return -1;
+    return Wins;
 }
 
 bool Points(const AthleteBank& Bank,int Count,int Level,FString& Rows)
@@ -319,7 +361,19 @@ bool CheckAthletes()
     Good&=OpeningChecks(Bank);
     Good&=ControlChecks(Bank);
     Good&=RouteChecks(Bank);
-    Good&=PlayerRallies(Bank);
+    FString Outcomes;
+    if (FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
+        Outcomes=TEXT("strategy,point,hit,type,wing,x,y,z,speed,pace,charge,balance,opponent,running,net,depth,width,outcome\n");
+    Good&=PlayerRallies(Bank,Strategy::Mixed,Outcomes)>=0;
+    const int Centre=PlayerRallies(Bank,Strategy::Centre,Outcomes);
+    const int Angles=PlayerRallies(Bank,Strategy::Angles,Outcomes);
+    const int Early=PlayerRallies(Bank,Strategy::Early,Outcomes);
+    if (!Outcomes.IsEmpty()) FFileHelper::SaveStringToFile(Outcomes,*(FPaths::ProjectSavedDir()/TEXT("Athlete/inputs.csv")));
+    if (Centre<0 || Early<0 || Angles<=Centre || Angles<=Early || Angles==30)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Athlete placement and timing lost their effect or a repeated drive was unbeatable"));
+        Good=false;
+    }
     FString Rows;
     if (FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
         Rows=TEXT("level,point,hit,far,type,side,form,decision,demand,stride,x,y,vx,vy,rx,ry,z,pace,quality,depth,width,net,spin,ms,charge,carry,gap,offset,outcome,feedback\n");

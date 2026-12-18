@@ -23,6 +23,7 @@ private:
         bool Planted=false;
     };
     Shoe Feet[2];
+    double Flight=0., Drop=0.;
     TArray<FTransform> Previous;
     void Follow(const Skeleton& Rig,TArray<FTransform>& Bones);
     void PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Side);
