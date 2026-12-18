@@ -21,6 +21,14 @@ public:
     void Update(APlayerController& Controller, ACameraActor& Camera, UProceduralMeshComponent& Athlete, double Delta);
     FString Status() const;
     bool Ball(FVector& Position) const;
+    int32 SampleCount() const { return Takes[Selected].Frames.Num(); }
+    HumanPose BodyAt(double Seconds) const;
+    double Seconds() const { return Time; }
+    FRotator Angle() const;
+    bool Compare=false;
+    bool FeetView() const { return Compare && View==3; }
+    int CheckFrame=-1;
+    static constexpr int CheckLength=160;
     bool ShowControls = true;
 
 private:

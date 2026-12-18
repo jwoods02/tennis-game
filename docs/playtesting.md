@@ -2,6 +2,12 @@
 
 Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
 
+## Movement comparison · 18 December 2026
+
+[Watch the three versions together](../README.md#compare-movement-in-unreal-on-mac). At 4.87 s, compare how the standing shoe meets the court. At 9.73 s, look at the supporting knee as the other heel comes up. Use full speed to judge the turn before slowing it down.
+
+The rendered check sampled 160 times across P07. The largest horizontal hip difference from the procedural recording was 0.005 cm. The deepest estimated sole penetration fell from 6.114 cm in B to 0.034 cm in C, measured at two points on each shoe. This doesn't measure sliding or prove C looks better. The [racket pass](roadmap.md#1-does-movement-feel-right) follows this review.
+
 ## Baseline rally v2
 
 **14 December 2026** · Git tag `baseline-rally-v2` · Playtested gameplay `1d14c36`. The checkpoint adds logging, report fixes and these notes without changing the rally. The earlier `baseline-rally-v1` preserves the version before contact timing. See the [physics decisions](physics.md#design-decisions) and [100 recorded results](../unreal-prototype/Scripts/check_baseline.txt).
@@ -79,11 +85,11 @@ These notes describe the builds they name. Commands and flags in them may no lon
 
 James liked the move from the last running step into a small weight shift. In the 14 December session at 16:46, nine points produced 15 human hits and 10 CPU hits. The longest rally reached nine shots. The game attributed six endings to release timing and three to positioning. This session preceded the switch to recorded animation for the CPU.
 
-For the next [gameplay playtest](roadmap.md#next-make-the-baseline-rally-fun), mark a miss that felt hittable. Check the release time, ball height and setup gap together. If the game scored a hit but the strings missed visually, save the point and timestamp for animation review.
+For the next [gameplay playtest](roadmap.md#3-is-playing-tennis-satisfying), mark a miss that felt hittable. Check the release time, ball height and setup gap together. If the game scored a hit but the strings missed visually, save the point and timestamp for animation review.
 
 ### Ball and hit feedback after `58ec610`
 
-James likes the movement and strokes. The rally still feels off because of the ball and the hit. The [roadmap](roadmap.md#next-make-the-baseline-rally-fun) has the plan.
+James likes the movement and strokes. The rally still feels off because of the ball and the hit. The [roadmap](roadmap.md#3-is-playing-tennis-satisfying) has the plan.
 
 - **Too late before the ball arrives.** In the last four sessions, 12 releases were scored late. In four the ball hadn't reached the hitting point. In four it was still climbing at 3–4 m/s.
 - **Too safe.** Of 194 logged shots, one went out and none hit the net. All 134 released in the green landed in.

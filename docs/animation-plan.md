@@ -2,6 +2,8 @@
 
 *14 December 2026*
 
+This describes the playable rally. See the [movement-first roadmap](roadmap.md) for the current experiments.
+
 James liked the active recovery in `0ec5d2f`. Both ends of the court now use that animation. Use [baseline rally v2](playtesting.md#baseline-rally-v2) for comparisons when changing shot selection or contact.
 
 ## Recorded rally

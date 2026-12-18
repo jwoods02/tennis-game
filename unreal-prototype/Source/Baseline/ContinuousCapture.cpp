@@ -136,11 +136,22 @@ HumanPose ContinuousCapture::Take::Sample(double Seconds, Pose& Grip) const
     return Body;
 }
 
+HumanPose ContinuousCapture::BodyAt(double Seconds) const
+{
+    Pose Grip;
+    return Takes[Selected].Sample(Seconds, Grip);
+}
+
 void ContinuousCapture::StartFilm(const FString& Folder, int32 Angle)
 {
     FilmFolder = Folder;
     View = FMath::Clamp(Angle, 0, int32(UE_ARRAY_COUNT(Views))-1);
     ShowControls = false;
+}
+
+FRotator ContinuousCapture::Angle() const
+{
+    return Views[View].Rotation;
 }
 
 void ContinuousCapture::Draw(ACameraActor& Camera, UProceduralMeshComponent& Athlete) const
@@ -183,14 +194,21 @@ void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Came
         ++FilmTick;
         return;
     }
+    if (CheckFrame>=0)
+    {
+        Time=(Takes[0].Frames.Num()-1)/SampleRate*CheckFrame/(CheckLength-1);
+        View=CheckFrame>=100 ? 3 : 0;
+        Draw(Camera, Athlete);
+        return;
+    }
     auto Pressed = [&](FKey Key, FKey Button)
     {
         return Controller.WasInputKeyJustPressed(Key) || Controller.WasInputKeyJustPressed(Button);
     };
     const int Change = int(Pressed(EKeys::Right, EKeys::Gamepad_DPad_Right))
                      - int(Pressed(EKeys::Left, EKeys::Gamepad_DPad_Left));
-    Selected = (Selected + Change + Takes.Num()) % Takes.Num();
-    if (Change || Pressed(EKeys::R, EKeys::Gamepad_FaceButton_Left)) Time = 0;
+    if (!Compare) Selected = (Selected + Change + Takes.Num()) % Takes.Num();
+    if ((!Compare && Change) || Pressed(EKeys::R, EKeys::Gamepad_FaceButton_Left)) Time = 0;
     if (Pressed(EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom)) Paused = !Paused;
     if (Pressed(EKeys::S, EKeys::Gamepad_FaceButton_Right)) Slow = !Slow;
     if (Pressed(EKeys::C, EKeys::Gamepad_FaceButton_Top)) View = (View+1) % UE_ARRAY_COUNT(Views);
@@ -199,6 +217,7 @@ void ContinuousCapture::Update(APlayerController& Controller, ACameraActor& Came
     const double Duration = Clip.Frames.Num()/SampleRate;
     const int StepFrames = int(Pressed(EKeys::Up, EKeys::Gamepad_DPad_Up))
                          - int(Pressed(EKeys::Down, EKeys::Gamepad_DPad_Down));
+    if (Compare && Change) Time=FMath::Clamp(Time+Change*.5,0.,Duration-1./SampleRate);
     if (StepFrames)
     {
         Paused = true;
@@ -229,7 +248,7 @@ FString ContinuousCapture::Status() const
 {
     const Take& Clip = Takes[Selected];
     return FString::Printf(TEXT("P%02d    /    %s    /    %s    /    %.2f of %.2f s"),
-        Clip.Player, Views[View].Name, Paused ? TEXT("Paused") : Slow ? TEXT("0.5x") : TEXT("1x"),
+        Clip.Player, Compare && View==3 ? TEXT("Footwork") : Views[View].Name, Paused ? TEXT("Paused") : Slow ? TEXT("0.5x") : TEXT("1x"),
         Time, Clip.Frames.Num()/SampleRate);
 }
 }

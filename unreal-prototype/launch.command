@@ -16,7 +16,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
   exit 1
 }
 
@@ -66,10 +66,31 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|rally|practicecheck|check|editor) ]] || usage
+[[ $mode == (recorded|capture|compare|rally|practicecheck|check|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
+  compare)
+    assets=Content/MovementStudy
+    rebuild=0
+    for asset in CourtAthlete CourtSkeleton Recorded Grounded M_CourtKit; do
+      [[ -s $assets/$asset.uasset ]] || rebuild=1
+    done
+    for input in Content/Player/{Continuous.opt,Athlete.skin,M_Player.uasset} \
+                 Source/Baseline/{BakeMovementCommandlet.cpp,ContinuousCapture.cpp,PlayerSkin.h,Skin.cpp,PlayerKinematics.h}; do
+      [[ $input -nt $assets/Grounded.uasset ]] && rebuild=1
+    done
+    if (( rebuild )) || [[ ${1:-} == bake ]]; then
+      mkdir -p "$assets"
+      "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/bake.log"
+    fi
+    [[ ${1:-} != bake ]] || exit 0
+    if [[ ${1:-} == check ]]; then
+      "$editor" $court $screen -ContinuousCapture -CompareMovement -CompareCheck -unattended "-abslog=$PWD/Saved/compare-check.log"
+      grep 'Movement comparison passed' Saved/compare-check.log
+    else
+      open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture -CompareMovement "-abslog=$PWD/Saved/compare.log" "$@"
+    fi ;;
   capture)
     if [[ ${1:-} == film ]]; then shift; film_capture "$@"
     else open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture "-abslog=$PWD/Saved/capture.log" "$@"

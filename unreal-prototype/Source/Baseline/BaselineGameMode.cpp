@@ -78,6 +78,17 @@ void ABaselineGameMode::BeginPlay()
         }
     }
     else StartRally(Flags);
+    if (Capture && FParse::Param(Flags,TEXT("CompareMovement")))
+    {
+        Capture->Compare=true;
+        if (!Study.Emplace().Start(*AthleteMesh,*Capture))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement assets. Run ./launch.command compare bake"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
     if (!bCourt) return;
     if (Capture && FParse::Param(Flags,TEXT("Film")))
     {
@@ -191,6 +202,16 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (Capture)
     {
         if (CourtCamera) Capture->Update(*PC,*CourtCamera,*AthleteMesh,DeltaSeconds);
+        if (Study)
+        {
+            Study->Update(*Capture);
+            if (PC->WasInputKeyJustPressed(EKeys::M) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
+            {
+                Study->Mark=Capture->Seconds();
+                UE_LOG(LogTemp,Display,TEXT("Movement mark: %s"),*Capture->Status());
+            }
+            return;
+        }
         FVector Position;
         if (Capture->Ball(Position)) DisplayBall(Position);
         else BallMesh->SetVisibility(false);
@@ -453,6 +474,29 @@ void ABaselineHUD::DrawHUD()
         Item.bCentreX=Center;
         Canvas->DrawItem(Item);
     };
+    if (Mode.Study)
+    {
+        const auto& Study=*Mode.Study;
+        const float Width=FMath::Min(W/3,(H-80*S)*2/3), Height=Width*1.5f;
+        const float X=(W-3*Width)/2, Y=(H-Height)/2;
+        const FLinearColor Dark(.006,.016,.025,1);
+        DrawRect(Dark,0,0,W,H);
+        const TCHAR* Titles[]={TEXT("A    Procedural"),TEXT("B    Unreal skeleton"),TEXT("C    Unreal + foot and hip correction")};
+        for (int I=0;I<3;++I)
+        {
+            float Left=X+Width*I;
+            DrawTexture(Study.Panel(I),Left,Y,Width,Height,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            if (I) DrawRect(Dark,Left-S,Y,2*S,Height);
+            if (Mode.Capture->ShowControls) Caption(Titles[I],Paper,Left+Width*.5,Y-29*S,15,true);
+        }
+        if (!Mode.Capture->ShowControls) return;
+        DrawRect(Lime,X,Y+Height-3*S,Width*3*Study.Progress,3*S);
+        Caption(Mode.Capture->Status(),Lime,X+10*S,Y+Height+11*S,12);
+        Caption(TEXT("Space  Pause     S  Speed     C  View     ← →  Seek     ↑ ↓  Step     R  Restart     M  Mark     H  Hide"),
+            Paper,X+389*S,Y+Height+11*S,12);
+        if (Study.Mark>=0) Caption(FString::Printf(TEXT("Marked  %.2f s"),Study.Mark),Lime,W-X-70*S,Y+Height+11*S,12,true);
+        return;
+    }
     if (Mode.Capture)
     {
         FVector Ball;
