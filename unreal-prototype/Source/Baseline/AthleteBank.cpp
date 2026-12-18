@@ -142,7 +142,10 @@ bool AthleteBank::Load()
     UE_LOG(LogTemp,Display,TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
     UE_LOG(LogTemp,Display,TEXT("Athlete bank: %d forehands, %d backhands, %d left and %d right plants, %d splits, %d running passages and %d recoveries"),
         Arms[1].Num(),Arms[0].Num(),Turns[0].Num(),Turns[1].Num(),Splits.Num(),Strides.Num(),Gathers.Num());
-    return !Reader.IsError() && Reader.AtEnd() && Arms[0].Num() && Arms[1].Num() &&
-        Turns[0].Num() && Turns[1].Num() && Splits.Num() && Strides.Num() && Gathers.Num();
+    for (const auto& Wing : Arms)
+        for (auto StrokeKind : {MotionKind::Drive,MotionKind::Cut})
+            if (!Wing.ContainsByPredicate([&](int I) { return Clips[I].Kind==StrokeKind; })) return false;
+    return !Reader.IsError() && Reader.AtEnd() && Turns[0].Num() && Turns[1].Num() &&
+        Splits.Num() && Strides.Num() && Gathers.Num();
 }
 }

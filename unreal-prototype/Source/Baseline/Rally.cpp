@@ -247,13 +247,14 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     Near.Destination=FVector::ZeroVector;
     Near.Assist=!Demo;
     Opponent.Settings.Values[int(Setting::Movement)]=Near.Settings.Get(Setting::Movement);
-    const double Top=Athletics::For(Near.Settings).Top;
-    Near.RunCap=Demo ? (Level==0 ? 510 : 560)*Top/640 : Top;
-    Opponent.RunCap=(Level==0 ? 510 : 640)*Top/640;
-    const double TopSpeed=Receiver.RunCap;
+    double TopSpeed=0.;
     if (Near.Settings.Athletes) PlayAthletes(Receiver,Sender,Stick,Demo,Left);
     else
     {
+        const double Top=Athletics::For(Near.Settings).Top;
+        Near.RunCap=Demo ? (Level==0 ? 510 : 560)*Top/640 : Top;
+        Opponent.RunCap=(Level==0 ? 510 : 640)*Top/640;
+        TopSpeed=Receiver.RunCap;
         if (FarReceiving && !Demo && Stick.IsNearlyZero() && Near.Settings.Help.Recovery)
             Stick=Recovery(Sender,Left)*(.01*Near.Settings.Help.Recovery);
         Sender.Tick(FarReceiving && !Demo ? Stick : Recovery(Sender,Left));

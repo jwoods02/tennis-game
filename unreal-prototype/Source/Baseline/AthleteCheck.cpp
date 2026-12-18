@@ -1,5 +1,6 @@
 #include "Practice.h"
 #include "ShotReview.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 
 namespace Tennis
@@ -213,6 +214,45 @@ bool OpeningChecks(const AthleteBank& Bank)
         Buffer.Button<0 && FVector::Dist(Match.Opponent.Contact,Match.Opponent.B.P)<.1 && P.FirstBounce>0;
 }
 
+bool ConditionsChecks(const AthleteBank& Bank)
+{
+    int Samples=0;
+    for (int Surface : {0,1,2})
+    for (int Air : {0,1,2,3})
+    for (int Movement : {0,1,2})
+    {
+        auto P=Player(Bank);
+        P.Settings.Values[int(Setting::Surface)]=Surface;
+        P.Settings.Values[int(Setting::Air)]=Air;
+        P.Settings.Values[int(Setting::Movement)]=Movement;
+        Rally Game;
+        const int Combination=Surface*12+Air*3+Movement;
+        Game.Random.Initialize(79023+4*Combination);
+        for (int I=0;I<16;++I)
+        {
+            Game.Played=I;
+            Game.Start(P);
+            const auto& CPU=Game.Opponent;
+            Event Result=Event::None;
+            for (int J=0;J<150 && Result==Event::None;++J) Result=Game.Tick(P,{},true);
+            const bool Land=P.FirstBounce && P.HitFrame>P.FirstBounce &&
+                P.Path[P.FirstBounce].X<0 && P.Path[P.FirstBounce].X>=-Baseline-BallRadius &&
+                FMath::Abs(P.Path[P.FirstBounce].Y)<=Sideline+BallRadius;
+            if (Result!=Event::Feed || !Land || FVector::Dist(CPU.B.P,CPU.Contact)>.1 ||
+                !(CPU.B.Court.Wind+P.B.Court.Wind).IsNearlyZero() || !P.B.Court.Wind.Equals(Conditions::From(P.Settings).Wind))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Invalid opening on %s, %s, %s, feed %d, bounce %d at %s, contact %d"),
+                    P.Settings.Value(Setting::Surface),P.Settings.Value(Setting::Air),P.Settings.Value(Setting::Movement),I,
+                    P.FirstBounce,*P.Path[P.FirstBounce].ToString(),P.HitFrame);
+                return false;
+            }
+            ++Samples;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Athlete conditions: %d playable feeds"),Samples);
+    return true;
+}
+
 enum class Strategy { Mixed, Centre, Angles, Early };
 
 int PlayerRallies(const AthleteBank& Bank,Strategy Choice,FString& Outcomes)
@@ -359,26 +399,30 @@ bool CheckAthletes()
     Count=FMath::Clamp(Count,1,1000);
     bool Good=CourtMovement(Bank);
     Good&=OpeningChecks(Bank);
+    Good&=ConditionsChecks(Bank);
     Good&=ControlChecks(Bank);
     Good&=RouteChecks(Bank);
+    const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace"));
+    const FString Folder=FPaths::ProjectSavedDir()/TEXT("Athlete");
+    if (Trace && !IFileManager::Get().MakeDirectory(*Folder,true)) return false;
     FString Outcomes;
-    if (FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
+    if (Trace)
         Outcomes=TEXT("strategy,point,hit,type,wing,x,y,z,speed,pace,charge,balance,opponent,running,net,depth,width,outcome\n");
     Good&=PlayerRallies(Bank,Strategy::Mixed,Outcomes)>=0;
     const int Centre=PlayerRallies(Bank,Strategy::Centre,Outcomes);
     const int Angles=PlayerRallies(Bank,Strategy::Angles,Outcomes);
     const int Early=PlayerRallies(Bank,Strategy::Early,Outcomes);
-    if (!Outcomes.IsEmpty()) FFileHelper::SaveStringToFile(Outcomes,*(FPaths::ProjectSavedDir()/TEXT("Athlete/inputs.csv")));
+    if (Trace) Good&=FFileHelper::SaveStringToFile(Outcomes,*(Folder/TEXT("inputs.csv")));
     if (Centre<0 || Early<0 || Angles<=Centre || Angles<=Early || Angles==30)
     {
         UE_LOG(LogTemp,Error,TEXT("Athlete placement and timing lost their effect or a repeated drive was unbeatable"));
         Good=false;
     }
     FString Rows;
-    if (FParse::Param(FCommandLine::Get(),TEXT("AthleteTrace")))
+    if (Trace)
         Rows=TEXT("level,point,hit,far,type,side,form,decision,demand,stride,x,y,vx,vy,rx,ry,z,pace,quality,depth,width,net,spin,ms,charge,carry,gap,offset,outcome,feedback\n");
     for (int Level : {0,1}) Good&=Points(Bank,Count,Level,Rows);
-    if (!Rows.IsEmpty()) FFileHelper::SaveStringToFile(Rows,*(FPaths::ProjectSavedDir()/TEXT("Athlete/points.csv")));
+    if (Trace) Good&=FFileHelper::SaveStringToFile(Rows,*(Folder/TEXT("points.csv")));
     if (Good) { UE_LOG(LogTemp,Display,TEXT("Athlete simulation passed")); }
     else { UE_LOG(LogTemp,Error,TEXT("Athlete simulation failed")); }
     return Good;

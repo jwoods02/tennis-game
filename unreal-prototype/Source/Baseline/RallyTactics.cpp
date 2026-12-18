@@ -15,8 +15,11 @@ void Rally::OpenRally(Practice& Near)
         const double Depth=Deep ? Random.FRandRange(913.f,1060.f) : Random.FRandRange(694.f,906.f);
         const double Spin=Deep ? Random.FRandRange(137.f,221.f) : Random.FRandRange(111.f,212.f);
         Near.Receive({.Depth=Depth,.Width=Lane,.Height=Deep ? 118. : 103.,.Pace=Pace,.Spin=Spin,.From=Start});
-        if (Near.FirstBounce && Near.HitFrame && Near.ContactIn()>1.1 && Near.Contact.Z>=53 &&
-            Near.Contact.Z<137 && FVector::Dist2D(Near.Player,Near.Setup)<287) return;
+        if (!Near.FirstBounce || !Near.HitFrame) continue;
+        const FVector Bounce=Near.Path[Near.FirstBounce];
+        if (Bounce.X< -Baseline+15. || Bounce.X>=0 || FMath::Abs(Bounce.Y)>Sideline-12.) continue;
+        if (Near.ContactIn()>1.1 && Near.Contact.Z>=53 && Near.Contact.Z<137 &&
+            FVector::Dist2D(Near.Player,Near.Setup)<287) return;
     }
     Near.Receive({.Depth=825,.Width=96,.Height=102,.Pace=2140,.Spin=164});
 }
@@ -25,7 +28,8 @@ void Rally::SetFeed()
 {
     auto& G=Opponent;
     G.State=Phase::Feeding;
-    G.Duration=96*Step;
+    constexpr int TossSteps=96;
+    G.Duration=TossSteps*Step;
     G.Swing=0.;
     G.Contact=G.B.P;
     G.Charge=.28;
@@ -63,7 +67,7 @@ void Rally::SetFeed()
     G.Racket=RacketImpact::Solve(G.B,Intended,1);
     G.Racket.Axis=FVector::VectorPlaneProject(C.Shaft,G.Racket.Normal).GetSafeNormal();
     G.Racket.Centre=G.Contact-G.Racket.Normal*BallRadius;
-    for (int I=0;I<96;++I) G.B.Fly(-Step);
+    for (int I=0;I<TossSteps;++I) G.B.Fly(-Step);
 }
 
 void Rally::Tactics(Practice& Receiver,const Practice& Sender)
