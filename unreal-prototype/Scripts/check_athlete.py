@@ -19,9 +19,28 @@ def shaft(pose):
     return [c-g for c, g in zip(pose[11], pose[10])]
 
 
+def racket_clearance(pose):
+    grip, strings, normal = pose[10:13]
+    axis = [d / 45.74 for d in shaft(pose)]
+    chest = [(x+y)/2 for x, y in zip(pose[6], pose[7])]
+    waist = [(x+y)/2 for x, y in zip(pose[0], chest)]
+    gaps = []
+    # Test the shaft and an elliptical string bed against the head, shoulders and trunk.
+    for bone, radius in ((pose[1], 10), (pose[6], 8), (pose[7], 8), (chest, 12), (waist, 12)):
+        delta = [x-y for x, y in zip(bone, grip)]
+        along = sum(x*y for x, y in zip(delta, axis))
+        nearest = min(31, max(3, along))
+        gaps.append(math.hypot(*(x-nearest*y for x, y in zip(delta, axis)))-1.4-radius)
+        plane = sum(x*y for x, y in zip(delta, normal))
+        cross2 = max(0., sum(x*x for x in delta)-along*along-plane*plane)
+        radial = math.sqrt(cross2+(.82*(along-45.74))**2)
+        gaps.append(math.hypot(plane, max(0., radial-13.4))-1.-radius)
+    return min(gaps)
+
+
 def athlete(rows, side):
     prev = None
-    slides, travel = [], []
+    slides, travel, gaps = [], [], []
     flight = longest = 0
     for (actor, frame), row in rows.items():
         if actor != side:
@@ -32,7 +51,13 @@ def athlete(rows, side):
         require(0 <= weight <= 1 and 0 <= speed <= 640, f"{where} invalid action or pace")
         require(42 <= pose[0][2] <= 130, f"{where} pelvis height")
         require(45.65 < math.hypot(*shaft(pose)) < 45.85, f"{where} detached racket")
+        hand = [g-w for g, w in zip(pose[10], pose[9])]
+        depth = sum(x*y for x, y in zip(hand, shaft(pose)))/45.74
+        require(10.3 < math.hypot(*hand) < 10.6 and 4.4 < depth < 4.65, f"{where} slipping grip")
         require(32 < math.dist(pose[6], pose[7]) < 49, f"{where} shoulders spread too far")
+        clearance = racket_clearance(pose)
+        gaps.append(clearance)
+        require(clearance > -2., f"{where} racket crosses body by {-clearance:.1f} cm")
         for arm in (0, 1):
             reach = math.dist(pose[6+arm], pose[8+arm])
             require(reach < 60, f"{where} arm {arm} extends {reach:.1f} cm")
@@ -63,7 +88,8 @@ def athlete(rows, side):
     p99 = sorted(slides)[int(.99*len(slides))]
     require(p99 < 2., f"Player {side} repeatedly skates on a planted foot")
     print(f"Player {side} · grounded toe travel p99 {p99:.2f} cm, max {max(slides):.2f} cm "
-          f"· longest flight {longest} frames · peak strings step outside swing {max(travel):.1f} cm")
+          f"· longest flight {longest} frames · peak strings step outside swing {max(travel):.1f} cm "
+          f"· minimum racket clearance {min(gaps):.1f} cm")
 
 
 def audit(log):

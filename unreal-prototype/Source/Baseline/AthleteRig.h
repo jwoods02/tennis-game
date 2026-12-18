@@ -8,7 +8,7 @@ struct AthleteRig
 {
     using Skeleton=PlayerSkin::Rig;
     bool Active=false;
-    double Delta=0, Speed=0, Shot=0, Load=0;
+    double Delta=0, Speed=0, Shot=0, Load=0, Carry=0;
     FVector Position{}, Anchor{};
     int Outside=0;
     int ContactFoot=INDEX_NONE;

@@ -226,6 +226,7 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
         Athlete.Delta=Proxy.Delta;
         Athlete.Position=Proxy.Position;
         Athlete.Speed=Speed;
+        Athlete.Carry=1.-FMath::Max(ActionWeight,Action.Carry);
         Athlete.Outside=Proxy.Outside;
         Athlete.Anchor=Proxy.Anchor;
         const double Start=-FMath::Min(Game.TurnPlant.Duration,.27);

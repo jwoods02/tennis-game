@@ -62,6 +62,40 @@ void ShiftBody(HumanPose& Body,FVector Shift)
     }
 }
 
+void FinishSwing(const Practice& G,double T,HumanPose& Body,FQuat& Shaft)
+{
+    const auto& Plan=G.Motion.Plan;
+    const bool Fore=G.Side>0;
+    const bool Cut=G.Return==Stroke::Slice;
+    const double After=Fore || Cut ? FMath::SmoothStep(.10,.23,T) : FMath::SmoothStep(.073,.17,T);
+    if (After<=0.) return;
+    const double Open=FMath::SmoothStep(Plan.Exit-.07,Plan.Exit+.095,T);
+    const FVector Across=Body.Torso.GetAxisY().GetSafeNormal2D();
+    const FVector Forward=Across^FVector::UpVector;
+    const FVector Finish=Cut ? FVector(.64,-.6*G.Side,.44) :
+        Fore ? FVector(-.20,-.96,.20) : FVector(.03,.62,.80);
+    const FVector Line=FMath::Lerp(Finish,FVector(.68,-.42,.78),Open);
+    const FVector Target=(Forward*Line.X+Across*Line.Y+FVector::UpVector*Line.Z).GetSafeNormal();
+    const FQuat Turn=FQuat::FindBetweenNormals(Shaft.GetAxisX(),Target);
+    Shaft=(FQuat::Slerp(FQuat::Identity,Turn,After*(.67+.33*Open))*Shaft).GetNormalized();
+
+    const FVector Palm=Body.Wrist[1]+Body.HandDirection[1]*8.5;
+    const FVector Front=Body.Chest+Forward*37.+Across*6.-FVector::UpVector*20.;
+    const double Space=FMath::Max(0.,28.-((Palm-Body.Chest)|Forward));
+    const FVector Bring=FMath::Lerp(Palm+Forward*Space,Front,Open*.85);
+    Body.Wrist[1]+=(Bring-Palm)*After;
+    if (Fore || Cut)
+    {
+        const FVector Under=Body.Chest+Forward*25.-Across*24.-FVector::UpVector*22.;
+        const FVector Guide=FMath::Lerp(Under,Front-Across*11.+FVector::UpVector*5.,Open);
+        const auto Arm=BendPoint(Body.Shoulder[0],FMath::Lerp(Body.Wrist[0],Guide,.79*After),
+            Body.Elbow[0],30.34,26.975);
+        Body.Elbow[0]=Arm.Key;
+        Body.Wrist[0]=Arm.Value;
+        Body.HandDirection[0]=FMath::Lerp(Body.HandDirection[0],Forward,.82*After).GetSafeNormal();
+    }
+}
+
 void ShapeSwing(const Practice& G,const MotionClip& C,double T,HumanPose& Body,FQuat& Shaft)
 {
     const auto& Plan=G.Motion.Plan;
@@ -80,6 +114,14 @@ void ShapeSwing(const Practice& G,const MotionClip& C,double T,HumanPose& Body,F
     {
         Body.Wrist[I]=FMath::Lerp(Body.Wrist[I],Body.Chest+FVector(34,G.Side*35.,-14.),Truncate);
         Body.Wrist[I].Z+=(Lift+Slice)*(1.-FMath::SmoothStep(.28,.5,FMath::Abs(T)));
+    }
+    if (T<-.22)
+    {
+        const auto Across=Body.Torso.GetAxisY().GetSafeNormal2D();
+        const auto Forward=Across^FVector::UpVector;
+        const FVector Handle=Body.Wrist[1]+Body.HandDirection[1]*8.5-Body.Chest;
+        const double Tuck=(1.-FMath::SmoothStep(22.,49.,FMath::Abs(Handle|Across)))*FMath::SmoothStep(.22,.40,-T);
+        Body.Wrist[1]+=Forward*(Tuck*FMath::Max(0.,31.-(Handle|Forward)));
     }
     if (G.Racket.Normal.IsNearlyZero() || FMath::Abs(T)>.18) return;
     const auto& R=G.Racket;
@@ -184,6 +226,13 @@ void LookAtBall(const Practice& G,HumanPose& Body)
 }
 }
 
+FVector CarryAxis(FVector Right,double Speed)
+{
+    const auto Forward=Right^FVector::UpVector;
+    const double Run=FMath::SmoothStep(155.,441.,Speed);
+    return (Forward*.67+Right*FMath::Lerp(-.48,.35,Run)+FVector::UpVector*(.75-.38*Run)).GetSafeNormal();
+}
+
 void CarryRacket(HumanPose& Body,Pose& Grip,double Speed)
 {
     const auto Right=Body.Torso.GetAxisY().GetSafeNormal2D();
@@ -192,7 +241,7 @@ void CarryRacket(HumanPose& Body,Pose& Grip,double Speed)
     const double Pump=FMath::Clamp(((Body.Wrist[1]-Body.Chest)|Forward)/45.,-1.,1.);
     const FVector Hand=Body.Chest+Forward*FMath::Lerp(38.,22.+14.*Pump,Run)+
         Right*FMath::Lerp(6.,30.,Run)-FVector::UpVector*(21.+Run*(7.-6.*Pump));
-    const FVector Aim=(Forward*.67+Right*FMath::Lerp(-.48,.35,Run)+FVector::UpVector*(.75-.38*Run)).GetSafeNormal();
+    const FVector Aim=CarryAxis(Right,Speed);
     const FVector Face=FVector::VectorPlaneProject(Right,Aim).GetSafeNormal();
     Grip.Axis=Aim;
     Grip.Face=Face;
@@ -207,6 +256,8 @@ void CarryRacket(HumanPose& Body,Pose& Grip,double Speed)
     const auto Arm=BendPoint(Body.Shoulder[0],Body.Wrist[0],Pole,30.34,26.975);
     Body.Elbow[0]=Arm.Key;
     Body.Wrist[0]=Arm.Value;
+    const auto Forearm=(Arm.Value-Arm.Key).GetSafeNormal();
+    Body.HandDirection[0]=FMath::Lerp(Body.HandDirection[0],Forearm,.72*Run).GetSafeNormal();
     Body.Look=FQuat::Slerp(Body.Look,FQuat::Identity,.54);
 }
 
@@ -292,7 +343,17 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
         Playing=Next;
         for (int I=0;I<Points;++I) FromJoints[I]=Joints[I];
         FromSupport=Grip.SupportGrip;
-        if (StartAlpha>0) PreviousRacket=FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat();
+        if (StartAlpha>0)
+        {
+            PreviousRacket=FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat();
+            // Enter the stroke from the fitted carry, including the arm holding the handle.
+            for (int I : {0,1})
+            {
+                FromJoints[5+I]=FromJoints[3+I]+(Body.Elbow[I]-Body.Shoulder[I]);
+                FromJoints[7+I]=FromJoints[5+I]+(Body.Wrist[I]-Body.Elbow[I]);
+                FromJoints[19+I]=FromJoints[7+I]+(I ? Grip.Hand-Body.Wrist[I] : Body.HandDirection[I]*8.5);
+            }
+        }
     }
     BlendAge+=Step;
     auto Pose=TakePose(Clip,Sample);
@@ -316,7 +377,11 @@ void RecordedRally::AdvanceAthlete(const Practice& G,int32 Point)
     }
     Body=PoseFromJoints(World,Clips->ShoePitch);
     FQuat Frame=FQuat::Slerp(PreviousRacket,Pose.Racket,Mix);
-    if (Stroke) ShapeSwing(G,Clip,Phase,Body,Frame);
+    if (Stroke)
+    {
+        ShapeSwing(G,Clip,Phase,Body,Frame);
+        FinishSwing(G,Phase,Body,Frame);
+    }
     LookAtBall(G,Body);
     const bool Back=(Stroke || Reading) && Clip.Side<0 && Clip.Kind!=MotionKind::Cut;
     const double TwoHands=Back ? 1.-FMath::SmoothStep(.17,.41,Reading ? Sample : Phase) : 0.;

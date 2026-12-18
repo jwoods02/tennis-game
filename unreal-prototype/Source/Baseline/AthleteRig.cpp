@@ -1,5 +1,6 @@
 #include "AthleteRig.h"
 #include "PlayerKinematics.h"
+#include "Athlete.h"
 
 namespace Tennis
 {
@@ -29,10 +30,29 @@ void AthleteRig::Follow(const Skeleton& Rig,TArray<FTransform>& Bones)
         Target=Target*Bones[Joint.Parent];
         if (Part>=SpineCount && Limb>=Fingers) continue;
         const auto& Last=Previous[I];
-        const auto From=Last.GetRotation();
+        auto From=Last.GetRotation();
         FQuat To=Target.GetRotation();
+        if (Part==SpineCount+LimbCount+Hand && Shot<1.)
+        {
+            const auto& LocalGrip=Bones[Rig.Racket];
+            const FVector InHand=LocalGrip.GetRotation().GetAxisX();
+            const FVector Right=Bones[Rig.Map[Chest]].GetRotation().GetAxisY().GetSafeNormal2D();
+            const FVector Forward=Right^FVector::UpVector;
+            const FVector Axis=To.RotateVector(InHand);
+            const auto Ready=FQuat::FindBetweenNormals(Axis,CarryAxis(Right,Speed));
+            To=FQuat::Slerp(FQuat::Identity,Ready,Carry)*To;
+            const FVector Palm=Target.GetLocation()+To.RotateVector(LocalGrip.GetLocation());
+            const FVector HeadPosition=Bones[Rig.Map[Head]].GetLocation();
+            const FVector Centre=Palm+To.RotateVector(InHand)*Racquet::PalmToCenter;
+            const double Space=FMath::Max(0.,27.-((Centre-HeadPosition)|Forward));
+            const double Near=1.-FMath::SmoothStep(23.,45.,FVector::Dist(Centre,HeadPosition));
+            const FVector Out=(Centre-Palm+Forward*(Space*Near*(1.-Shot))).GetSafeNormal();
+            To=FQuat::FindBetweenNormals(To.RotateVector(InHand),Out)*To;
+        }
         if (Grip)
         {
+            // The handle is rigid in the palm. Damp only the twist around its long axis.
+            From=FQuat::FindBetweenNormals(From.GetAxisX(),To.GetAxisX())*From;
             const auto Reverse=To*FQuat(1.,0.,0.,0.);
             if (FMath::Abs(From|Reverse)>FMath::Abs(From|To)+.065) To=Reverse;
         }

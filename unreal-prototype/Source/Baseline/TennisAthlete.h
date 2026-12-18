@@ -58,6 +58,7 @@ struct AthleteBank
 
 struct HumanPose;
 struct Pose;
+FVector CarryAxis(FVector Right,double Speed);
 void CarryRacket(HumanPose& Body,Pose& Grip,double Speed);
 
 struct StrokePlan
