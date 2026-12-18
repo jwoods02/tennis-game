@@ -4,6 +4,8 @@
 
 Our next milestone is an athlete James enjoys controlling on an empty court. Keep [Play Rally](../README.md#rally-against-the-cpu-on-mac) and [baseline rally v2](playtesting.md#baseline-rally-v2) as a playable comparison. Pause work on scoring, CPU difficulty and shot balance. The web prototype remains a reference for net play.
 
+Keep the animation migration together in [draft PR #8](https://github.com/jwoods02/tennis-game/pull/8). Push each tested milestone as a commit on `codex/native-movement-comparison`. James decides when the migration is ready for review and merge.
+
 ## 1. Does movement feel right?
 
 **[First experiment](../README.md#compare-movement-in-unreal-on-mac).** Compare one uninterrupted [court recording](court-capture.md#continuous-playback) on the existing procedural athlete, a native Unreal skeletal athlete and the same skeletal athlete with foot and body corrections. Keep the model, court, camera and clock matched. Watch at full speed first. Compare weight transfer, shoe contact, knee stability and the rhythm of the turn. Review a short adjustment and a full reversal in slow motion. Ignore the loop cut. Start without a racket because P07 has no measured racket track. Fitting a handle changes the hands, elbows and sometimes the shoulders.

@@ -6,7 +6,9 @@ Test one decision at a time. Start with what the player felt, then compare again
 
 [Watch the three versions together](../README.md#compare-movement-in-unreal-on-mac). At 4.87 s, compare how the standing shoe meets the court. At 9.73 s, look at the supporting knee as the other heel comes up. Use full speed to judge the turn before slowing it down.
 
-The rendered check sampled 160 times across P07. The largest horizontal hip difference from the procedural recording was 0.005 cm. The deepest estimated sole penetration fell from 6.114 cm in B to 0.034 cm in C, measured at two points on each shoe. This doesn't measure sliding or prove C looks better. The [racket pass](roadmap.md#1-does-movement-feel-right) follows this review.
+The rendered check sampled 160 times across P07. The largest horizontal hip difference from the procedural recording was 0.005 cm. The deepest estimated sole penetration fell from 6.114 cm in B to 0.034 cm in C, measured at two points on each shoe. This doesn't measure sliding or prove C looks better.
+
+**James’s review.** All three looked very similar. C might have been slightly better, but the difference was hard to distinguish and could have been expectation. Proceed with C as a starting point for interactive movement. Keep A and B available. Judge the next change on control, weight and athleticism in a real reversal. Include the [racket pass](roadmap.md#1-does-movement-feel-right) before approving locomotion.
 
 ## Baseline rally v2
 
