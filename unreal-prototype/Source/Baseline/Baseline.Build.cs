@@ -14,6 +14,7 @@ public class Baseline : ModuleRules
                 "PoseSearchEditor", "BlueprintGraph", "KismetCompiler" });
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Continuous.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Rally.opt", StagedFileType.UFS);
+        RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Athlete.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Runs.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Slices.opt", StagedFileType.UFS);
         RuntimeDependencies.Add("$(ProjectDir)/Content/Player/Athlete.skin", StagedFileType.UFS);

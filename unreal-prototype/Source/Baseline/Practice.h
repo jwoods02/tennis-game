@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ShotAssists.h"
+#include "TennisAthlete.h"
 
 namespace Tennis
 {
@@ -34,6 +35,7 @@ struct MatchSettings
 {
     ShotAssists Help;
     bool PlantTurns=false;
+    const AthleteBank* Athletes=nullptr;
     int Values[int(Setting::Count)]{};
     int Get(Setting Key) const { return Values[int(Key)]; }
     void Change(Setting Key, int Delta);
@@ -104,6 +106,7 @@ struct Practice
     TArray<FVector> Path;
     int Frame=0, HitFrame=0, FirstBounce=0, ApexFrame=0, Side=1, FeedNumber=0;
     LateralPlant TurnPlant;
+    TennisAthlete Motion;
     FVector Setup{}, LoadPosition{}, Approach{}, PreviousStick{};
     double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;
