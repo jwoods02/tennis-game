@@ -78,6 +78,8 @@ bool RecordedRally::Library::LoadPack(bool Slice)
             // A long gap can contain an undetected swing. Never run through one.
             if (Last>=0 && Index-Last<3*Rate)
             {
+                if (!Slice && Index-Last>Rate*3/2)
+                    Recoveries.Add({Start+Last+Rate/2,Center-Rate/2});
                 const int32 End = Center-Rate*7/10;
                 for (int32 I=Start+Last+Rate*3/5; I+Rate/4<=End; I+=5)
                     Steps.Add({I, End});

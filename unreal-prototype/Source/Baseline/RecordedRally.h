@@ -41,7 +41,7 @@ public:
         bool LoadPack(bool Slice);
         TArray<Frame> Frames;
         TArray<Swing> Swings;
-        TArray<StepClip> Steps;
+        TArray<StepClip> Steps, Recoveries;
         float ShoePitch = 0;
     };
 

@@ -65,7 +65,18 @@ void ABaselineGameMode::BeginPlay()
     bCourt = GetWorld()->GetMapName().EndsWith(TEXT("California"));
     if (!bCourt) return;
     const TCHAR* Flags=FCommandLine::Get();
-    if (FParse::Param(Flags,TEXT("ContinuousCapture")))
+    bLab=FParse::Param(Flags,TEXT("MovementLab"));
+    if (bLab)
+    {
+        if (!Lab.Start(*this,AthleteMesh->GetMaterial(0)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command movement bake"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+    else if (FParse::Param(Flags,TEXT("ContinuousCapture")))
     {
         FString Takes=FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt");
         FParse::Value(Flags,TEXT("CaptureFile="),Takes);
@@ -199,6 +210,11 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!bCourt || !PC) return;
+    if (bLab)
+    {
+        if (CourtCamera) Lab.Update(*PC,*CourtCamera,DeltaSeconds);
+        return;
+    }
     if (Capture)
     {
         if (CourtCamera) Capture->Update(*PC,*CourtCamera,*AthleteMesh,DeltaSeconds);
@@ -474,6 +490,15 @@ void ABaselineHUD::DrawHUD()
         Item.bCentreX=Center;
         Canvas->DrawItem(Item);
     };
+    if (Mode.bLab)
+    {
+        if (!Mode.Lab.ShowControls) return;
+        DrawRect(Ink,0,H-48*S,W,48*S);
+        Caption(Mode.Lab.Status(),Lime,24*S,H-32*S,13);
+        Caption(TEXT("WASD   Move       Space   A/B       B   Racket       C   Camera       R   Reset       M   Mark       H   Hide"),
+            Paper,430*S,H-32*S,13);
+        return;
+    }
     if (Mode.Study)
     {
         const auto& Study=*Mode.Study;

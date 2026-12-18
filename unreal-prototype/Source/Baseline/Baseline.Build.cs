@@ -7,7 +7,7 @@ public class Baseline : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         bUseUnity = false;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
-        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "Json", "SlateCore", "AnimationCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "Json", "SlateCore", "AnimationCore", "PoseSearch" });
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription",
                 "SkeletalMeshDescription", "SkeletalMeshUtilitiesCommon" });

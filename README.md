@@ -4,6 +4,24 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
 
+## Movement Lab on Mac
+
+Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds a local Unreal Pose Search database from the rally recordings. You control one player with a racket on an empty court. [Play Rally](#rally-against-the-cpu-on-mac) stays separate.
+
+Run right for a second, push straight back to the left, then release. Reset, switch settings and repeat. Try a single short tap too. Which one lets you stop where you meant to, and does the player put weight on a foot before pushing back? The two settings change acceleration and braking on the same athlete. Both reach 4.3 m/s. These labels are independent of the three playback views below.
+
+| Keyboard | Xbox | Action |
+|---|---|---|
+| WASD | Left stick | Move |
+| Space | A | Switch between A and B |
+| R | X | Return to the starting position |
+| C | Y | Switch between court and close views |
+| B | B | Hide or show the racket while keeping the same grip |
+| M | D-pad down | Mark the time, setting, position, input, speed and clip time in `Saved/movement.log` |
+| H | Menu | Hide or show the controls |
+
+The racket motion is inferred. Check how it follows the body through a turn. See [how the lab selects steps](docs/court-capture.md#interactive-movement) for current limitations.
+
 ## Compare movement in Unreal on Mac
 
 The [roadmap](docs/roadmap.md) starts with movement. Double-click **[Compare Movement.command](unreal-prototype/Compare%20Movement.command)** or run `./unreal-prototype/launch.command compare`. The first run builds the local skeleton, player and two animation sequences. It needs the same Unreal 5.9, Xcode and Metal setup as the rally.
@@ -103,6 +121,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | Command | What it does |
 | --- | --- |
 | `./launch.command compare bake` | Regenerates the local Unreal comparison assets. |
+| `./launch.command movement check` | Drives both settings through the same start, reversal, stop, approach and retreat. Checks the animated feet and racket attachment and saves views in `Saved/Movement*.png`. |
 | `./launch.command compare check` | Checks native playback against the capture and saves two views in `Saved/Comparison60.png` and `Saved/Comparison120.png`. |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |

@@ -2,6 +2,24 @@
 
 Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
 
+## Interactive movement · 18 December 2026
+
+Open [Movement Lab](../README.md#movement-lab-on-mac). Compare a short tap, a committed run and a sudden reversal in A and B. Try both before reading the numbers. Mark a good step or an awkward one with M or D-pad down and describe what you felt. Note the setting and whether it was the first step, the plant or the recovery. A mark records a snapshot. Full input replay is still on the roadmap.
+
+<details>
+<summary>Settings and scripted results</summary>
+
+Both use the same skeletal player, corrected passages, racket and 4.3 m/s top speed. At 60 Hz the script holds right for one second, holds left until the player is running the other way and releases. Carry is the distance travelled from the change of input until lateral velocity first reaches zero or changes sign.
+
+| Setting | Acceleration | Braking | Distance in first 0.5 s | Carry | Time to reverse |
+|---|---|---|---|---|---|
+| A | 9.5 m/s² | 11.2 m/s² | 1.21 m | 79 cm | 400 ms |
+| B | 14.2 m/s² | 17.2 m/s² | 1.54 m | 50 cm | 250 ms |
+
+These measure the controller. The athlete can appear to plant or turn at a different time. Watch for that mismatch, especially on a retreat where a lateral step can turn the player sideways.
+
+</details>
+
 ## Movement comparison · 18 December 2026
 
 [Watch the three versions together](../README.md#compare-movement-in-unreal-on-mac). At 4.87 s, compare how the standing shoe meets the court. At 9.73 s, look at the supporting knee as the other heel comes up. Use full speed to judge the turn before slowing it down.

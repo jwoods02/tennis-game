@@ -16,7 +16,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | movement [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
   exit 1
 }
 
@@ -66,11 +66,11 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|compare|rally|practicecheck|check|editor) ]] || usage
+[[ $mode == (recorded|capture|compare|movement|rally|practicecheck|check|editor) ]] || usage
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
-  compare)
+  compare|movement)
     assets=Content/MovementStudy
     rebuild=0
     for asset in CourtAthlete CourtSkeleton Recorded Grounded M_CourtKit; do
@@ -83,6 +83,24 @@ case $mode in
     if (( rebuild )) || [[ ${1:-} == bake ]]; then
       mkdir -p "$assets"
       "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/bake.log"
+    fi
+    if [[ $mode == movement ]]; then
+      for asset in MovementSkeleton MovementPlayer CourtSteps StepSchema StepDatabase; do
+        [[ -s $assets/$asset.uasset ]] || rebuild=1
+      done
+      for input in Content/Player/Rally.opt Source/Baseline/{RecordedRally.cpp,Grasp.h} $assets/Grounded.uasset; do
+        [[ $input -nt $assets/StepDatabase.uasset ]] && rebuild=1
+      done
+      if (( rebuild )) || [[ ${1:-} == bake ]]; then
+        "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/steps.log"
+      fi
+      if [[ ${1:-} == check ]]; then
+        "$editor" $court $screen -MovementLab -LabCheck -unattended "-abslog=$PWD/Saved/movement-check.log"
+        grep 'Movement Lab passed' Saved/movement-check.log
+      elif [[ ${1:-} != bake ]]; then
+        open -n "${editor%/Contents/*}" --args $court $screen -MovementLab "-abslog=$PWD/Saved/movement.log" "$@"
+      fi
+      exit 0
     fi
     [[ ${1:-} != bake ]] || exit 0
     if [[ ${1:-} == check ]]; then

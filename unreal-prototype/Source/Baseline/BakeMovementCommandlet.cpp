@@ -3,6 +3,10 @@
 #if WITH_EDITOR
 #include "ContinuousCapture.h"
 #include "PlayerKinematics.h"
+#include "RecordedRally.h"
+#include "PoseSearch/PoseSearchDatabase.h"
+#include "PoseSearch/PoseSearchSchema.h"
+#include "PoseSearch/PoseSearchFeatureChannel_Position.h"
 #include "PlayerSkin.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -34,7 +38,7 @@ struct Rig
     TArray<Joint> Joints;
     int Map[BoneCount]{};
 
-    Rig()
+    explicit Rig(bool WithRacket=false)
     {
         Joints.Add({TEXT("root"),-1,-1,FVector::ZeroVector});
         auto Add=[&](FString Name,int Parent,int Source,V Rest)
@@ -62,7 +66,23 @@ struct Rig
             LimbJoint(TEXT("elbow"),Upper,Elbow,Bend);
             int Lower=LimbJoint(TEXT("lowerarm"),Upper,Forearm,Bend);
             int Palm=LimbJoint(TEXT("hand"),Lower,Hand,V(0,Side*77.315,48));
-            for (int J=Fingers;J<LimbCount;++J) Map[Base+J]=Palm;
+            if (WithRacket)
+            {
+                for (int D=0;D<5;++D)
+                {
+                    const auto& K=Knuckles[D];
+                    V Rest(K[0],Side*(77.315+K[1]),48+K[2]);
+                    int Parent=Palm;
+                    for (int J=0;J<3;++J)
+                    {
+                        Parent=LimbJoint(*FString::Printf(TEXT("finger_%d_%d"),D,J),Parent,Fingers+D*3+J,Rest);
+                        if (J<2) Rest.Y+=Side*Length[D][J];
+                    }
+                }
+                if (I) Joints.Add({TEXT("racket"),Palm,-1,V(0,85.815,48)});
+            }
+            else
+                for (int J=Fingers;J<LimbCount;++J) Map[Base+J]=Palm;
 
             const V Top(.53,Side*9.01,-1.45), Mid=Top-V::UpVector*UpperLeg;
             LimbJoint(TEXT("socket"),Hip,Socket,Top);
@@ -139,7 +159,7 @@ bool BuildMesh(USkeletalMesh& Mesh,USkeleton& Skeleton,const Rig& Rigging,UMater
     return Skeleton.MergeAllBonesToBoneTree(&Mesh);
 }
 
-void RetargetLegs(TArray<HumanPose>& Frames,bool Ground)
+void RetargetLegs(TArray<HumanPose>& Frames,bool Ground,int Stride=1)
 {
     TArray<double> Drops;
     Drops.Init(0.,Frames.Num());
@@ -170,7 +190,7 @@ void RetargetLegs(TArray<HumanPose>& Frames,bool Ground)
             // Stabilise a slow forefoot locally so the heel remains free to pivot.
             V Offset=V::ZeroVector;
             double Weight=0;
-            for (int J=FMath::Max(0,I-24);J<=FMath::Min(I+24,Frames.Num()-1);++J)
+            for (int J=FMath::Max(0,I-24/Stride);J<=FMath::Min(I+24/Stride,Frames.Num()-1);++J)
             {
                 V Delta=Toes[J]-Toes[I];
                 Delta.Z=0;
@@ -178,7 +198,7 @@ void RetargetLegs(TArray<HumanPose>& Frames,bool Ground)
                 Offset+=W*Delta;
                 Weight+=W;
             }
-            Ankle+=Offset/FMath::Max(1.,Weight)*FMath::SmoothStep(12.,36.,Weight)*(1.-FMath::SmoothStep(1.,4.,Toes[I].Z));
+            Ankle+=Offset/FMath::Max(1.,Weight)*FMath::SmoothStep(12.,36.,Weight*Stride)*(1.-FMath::SmoothStep(1.,4.,Toes[I].Z));
             const double Reach=UpperLeg+LowerLeg-.5;
             const double MaxHeight=FMath::Sqrt(FMath::Max(0.,Reach*Reach-FVector::DistSquared2D(Ankle,Top)));
             Drops[I]=FMath::Max(Drops[I],FMath::Min(5.,Top.Z-Ankle.Z-MaxHeight));
@@ -189,8 +209,8 @@ void RetargetLegs(TArray<HumanPose>& Frames,bool Ground)
     {
         auto& P=Frames[I];
         double Drop=0;
-        for (int J=FMath::Max(0,I-18);J<=FMath::Min(I+18,Frames.Num()-1);++J)
-            Drop=FMath::Max(Drop,Drops[J]*(1.-FMath::SmoothStep(0.,18.,double(FMath::Abs(J-I)))));
+        for (int J=FMath::Max(0,I-18/Stride);J<=FMath::Min(I+18/Stride,Frames.Num()-1);++J)
+            Drop=FMath::Max(Drop,Drops[J]*(1.-FMath::SmoothStep(0.,18.,double(FMath::Abs(J-I)*Stride))));
         P.Hip.Z-=Drop;
         P.Chest.Z-=Drop;
         P.Head.Z-=Drop;
@@ -222,7 +242,8 @@ struct Track
     }
 };
 
-bool BakeClip(UAnimSequence& Sequence,USkeleton& Skeleton,const Rig& Rigging,const TArray<HumanPose>& Samples)
+bool BakeClip(UAnimSequence& Sequence,USkeleton& Skeleton,const Rig& Rigging,const TArray<HumanPose>& Samples,
+    const TArray<FTransform>& Handles={},int Hz=Rate)
 {
     TArray<Track> Tracks;
     Tracks.SetNum(Rigging.Joints.Num());
@@ -237,6 +258,13 @@ bool BakeClip(UAnimSequence& Sequence,USkeleton& Skeleton,const Rig& Rigging,con
         for (int I=1;I<Tracks.Num();++I)
         {
             const auto& J=Rigging.Joints[I];
+            if (J.Source<0)
+            {
+                const FTransform& Handle=Handles[Tracks[I].Positions.Num()];
+                Global[I]=FTransform(Handle.GetRotation(),Handle.GetLocation()+V(1250,0,0));
+                Tracks[I].Append(Global[I].GetRelativeTransform(Global[J.Parent]));
+                continue;
+            }
             const auto& B=Bones[J.Source];
             const Q Rotation=FRotationMatrix::MakeFromXY(B.X,B.Y).ToQuat();
             Global[I]=FTransform(Rotation,B.Origin+Rotation.RotateVector(J.Rest)+V(1250,0,0));
@@ -247,7 +275,7 @@ bool BakeClip(UAnimSequence& Sequence,USkeleton& Skeleton,const Rig& Rigging,con
     auto& Controller=Sequence.GetController();
     Controller.OpenBracket(FText::FromString(TEXT("Court capture")),false);
     Controller.InitializeModel();
-    Controller.SetFrameRate(FFrameRate(Rate,1),false);
+    Controller.SetFrameRate(FFrameRate(Hz,1),false);
     Controller.SetNumberOfFrames(FFrameNumber(Samples.Num()-1),false);
     bool Valid=true;
     for (int I=0;I<Tracks.Num();++I)
@@ -278,12 +306,107 @@ bool Save(UObject* Object)
     Args.TopLevelFlags=RF_Public|RF_Standalone;
     return UPackage::SavePackage(Package,Object,*File,Args);
 }
+
+bool BakeSteps()
+{
+    constexpr int Hz=50, Stride=Rate/Hz;
+    auto* Kit=LoadObject<UMaterial>(nullptr,TEXT("/Game/MovementStudy/M_CourtKit.M_CourtKit"));
+    RecordedRally::Library Library;
+    if (!Kit || !Library.LoadPack(false)) return false;
+    const Rig Rigging(true);
+    auto* Skeleton=StudyAsset<USkeleton>(TEXT("MovementSkeleton"));
+    auto* Mesh=StudyAsset<USkeletalMesh>(TEXT("MovementPlayer"));
+    if (!BuildMesh(*Mesh,*Skeleton,Rigging,Kit)) return false;
+    Skeleton->SetPreviewMesh(Mesh);
+    auto* Sequence=StudyAsset<UAnimSequence>(TEXT("CourtSteps"));
+    Sequence->bEnableRootMotion=true;
+    auto* Schema=StudyAsset<UPoseSearchSchema>(TEXT("StepSchema"));
+    Schema->AddSkeleton(Skeleton);
+    Schema->SampleRate=Hz;
+    Schema->DataPreprocessor=EPoseSearchDataPreprocessor::None;
+    auto Channel=[&](const TCHAR* Name,float Time)
+    {
+        auto* Position=NewObject<UPoseSearchFeatureChannel_Position>(Schema);
+        Position->Bone.BoneName=Name;
+        Position->OriginBone.BoneName=TEXT("root");
+        Position->SampleTimeOffset=Time;
+        Schema->AddChannel(Position);
+    };
+    Channel(TEXT("root"),.16f);
+    Channel(TEXT("root"),.32f);
+    Channel(TEXT("foot_l"),0);
+    Channel(TEXT("foot_r"),0);
+    Channel(TEXT("hand_r"),0);
+    Schema->PostEditChange();
+    auto* Database=StudyAsset<UPoseSearchDatabase>(TEXT("StepDatabase"));
+    Database->Schema=Schema;
+    Database->PoseSearchMode=EPoseSearchMode::BruteForce;
+
+    TArray<HumanPose> Samples;
+    TArray<FTransform> Handles;
+    auto Append=[&](HumanPose Body,Pose Grip)
+    {
+        Samples.Add(Body);
+        Handles.Emplace(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
+    };
+    RecordedRally Idle(Library);
+    Practice Waiting;
+    int IdleTicks=0;
+    for (int I=0;I<Hz*4/5;++I)
+    {
+        const int Target=1+FMath::RoundToInt(I/(Hz*Step));
+        while (IdleTicks<Target)
+        {
+            Idle.Advance(Waiting,0);
+            ++IdleTicks;
+        }
+        Append(Idle.CurrentBody(),Idle.Grip);
+    }
+    Samples.Add(HumanPose(Samples[0]));
+    Handles.Add(FTransform(Handles[0]));
+    for (const auto& Range : Library.Recoveries)
+    {
+        const int First=Samples.Num();
+        V Root(-1250,0,0);
+        for (int I=Range.Start;I<Range.End;I+=Stride)
+        {
+            const auto& Frame=Library.Frames[I];
+            V Markers[21];
+            for (int J=0;J<21;++J) Markers[J]=Root+Frame.Joint(J);
+            auto Body=PoseFromJoints(Markers,Library.ShoePitch);
+            Pose Grip;
+            Grip.Axis=Frame.Racket().GetAxisX();
+            Grip.Face=Frame.Racket().GetAxisY();
+            HoldRecordedRacket(Body,Grip);
+            Append(Body,Grip);
+            Root+=Frame.Velocity()/Hz;
+        }
+        const int End=Samples.Num();
+        TArray<HumanPose> Run(Samples.GetData()+First,End-First);
+        RetargetLegs(Run,true,Stride);
+        for (int J=First;J<End;++J)
+        {
+            Handles[J].AddToTranslation(Run[J-First].Hip-Samples[J].Hip);
+            Samples[J]=Run[J-First];
+        }
+        FPoseSearchDatabaseAnimationAsset Entry;
+        Entry.AnimAsset=Sequence;
+        Entry.SamplingRange=FFloatInterval((First+1.f)/Hz,(Samples.Num()-18.f)/Hz);
+        Database->AddAnimationAsset(Entry);
+    }
+    if (!BakeClip(*Sequence,*Skeleton,Rigging,Samples,Handles,Hz)) return false;
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    if (!Save(Skeleton) || !Save(Mesh) || !Save(Sequence) || !Save(Schema) || !Save(Database)) return false;
+    UE_LOG(LogTemp,Display,TEXT("Court steps baked %d intervals, %d frames"),Library.Recoveries.Num(),Samples.Num());
+    return true;
+}
 }
 #endif
 
 int32 UBakeMovementCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(),TEXT("Steps"))) return BakeSteps() ? 0 : 1;
     Tennis::ContinuousCapture Clip;
     if (!Clip.Load(FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt"))) return 1;
     auto* Skeleton=StudyAsset<USkeleton>(TEXT("CourtSkeleton"));
