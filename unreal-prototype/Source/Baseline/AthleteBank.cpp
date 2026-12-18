@@ -116,7 +116,7 @@ bool AthleteBank::Load()
         uint8 Type;
         Reader << Type << Clip.Side << Clip.Player << Clip.Trial << Clip.SourceFrame;
         Clip.Kind=MotionKind(Type);
-        if (Type>uint8(MotionKind::Stride) || (Clip.Kind<=MotionKind::Turn && FMath::Abs(int(Clip.Side))!=1)) return false;
+        if (Type>uint8(MotionKind::Gather) || (Clip.Kind<=MotionKind::Turn && FMath::Abs(int(Clip.Side))!=1)) return false;
         uint16 Values[71]{};
         for (auto& Frame : Clip.Frames)
         {
@@ -134,11 +134,14 @@ bool AthleteBank::Load()
         case MotionKind::Turn: Turns[Clip.Side>0].Add(I); break;
         case MotionKind::Split: Splits.Add(I); break;
         case MotionKind::Stride: Strides.Add(I); break;
+        case MotionKind::Gather: Gathers.Add(I); break;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Athlete bank: %d forehands, %d backhands, %d left and %d right plants, %d splits, %d running passages"),
-        Arms[1].Num(),Arms[0].Num(),Turns[0].Num(),Turns[1].Num(),Splits.Num(),Strides.Num());
+    UE_LOG(LogTemp,Display,TEXT("Motion adapted from Emmerson, Needham, Williams and Colyer (2026), https://doi.org/10.6084/m9.figshare.32085123.v1 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"));
+    UE_LOG(LogTemp,Display,TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
+    UE_LOG(LogTemp,Display,TEXT("Athlete bank: %d forehands, %d backhands, %d left and %d right plants, %d splits, %d running passages and %d recoveries"),
+        Arms[1].Num(),Arms[0].Num(),Turns[0].Num(),Turns[1].Num(),Splits.Num(),Strides.Num(),Gathers.Num());
     return !Reader.IsError() && Reader.AtEnd() && Arms[0].Num() && Arms[1].Num() &&
-        Turns[0].Num() && Turns[1].Num() && Splits.Num() && Strides.Num();
+        Turns[0].Num() && Turns[1].Num() && Splits.Num() && Strides.Num() && Gathers.Num();
 }
 }

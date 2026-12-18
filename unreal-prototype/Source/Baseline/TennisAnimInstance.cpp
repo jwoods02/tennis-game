@@ -6,6 +6,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "ChooserFunctionLibrary.h"
 #include "CourtRig.h"
+#include "AthleteRig.h"
 #include "PlayerKinematics.h"
 #include "PoseSearch/AnimNode_MotionMatching.h"
 #include "PoseSearch/AnimNode_PoseSearchHistoryCollector.h"
@@ -25,6 +26,7 @@ struct FTennisProxy final : FAnimInstanceProxy
 {
     using FAnimInstanceProxy::FAnimInstanceProxy;
     Tennis::PlayerSkin::Rig Rig{true};
+    Tennis::AthleteRig Athlete;
     TArray<FTransform> Targets,Component;
     TArray<FTransformTrajectorySample> Past;
     FVector Position{};
@@ -101,8 +103,12 @@ struct FTennisProxy final : FAnimInstanceProxy
             if (I && Weight>0) Local.BlendWith(Targets[I],Weight);
             Component[I]=I ? Local*Component[J.Parent] : Local;
         }
-        Ground(0);
-        Ground(1);
+        if (Athlete.Active) Athlete.Fit(Rig,Component);
+        else
+        {
+            Ground(0);
+            Ground(1);
+        }
         for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
         {
             const int I=Output.Pose.GetBoneContainer().MakeMeshPoseIndex(Bone).GetInt();
@@ -141,6 +147,7 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
     {
         Past.Reset();
         Proxy.Supported[0]=Proxy.Supported[1]=false;
+        Proxy.Athlete.Reset();
     }
     Proxy.Position=Game.Player;
     Proxy.Delta=FMath::Max(.001,Delta);
@@ -202,6 +209,19 @@ void UTennisAnimInstance::Drive(const Tennis::Practice& Game,const Tennis::Recor
     Proxy.Outside=Game.TurnPlant.Side();
     Proxy.Anchor=Action.Brace;
     Proxy.Load=FMath::SmoothStep(-.19,-.095,Game.TurnPlant.Time)*(1.-FMath::SmoothStep(.085,.22,Game.TurnPlant.Time));
+    auto& Athlete=Proxy.Athlete;
+    Athlete.Active=Game.Settings.Athletes!=nullptr;
+    if (Athlete.Active)
+    {
+        Athlete.Delta=Proxy.Delta;
+        Athlete.Position=Proxy.Position;
+        Athlete.Speed=Speed;
+        Athlete.Outside=Proxy.Outside;
+        Athlete.Anchor=Proxy.Anchor;
+        Athlete.Load=Proxy.Load;
+        const double T=Game.Motion.PhaseTime(Game);
+        Athlete.Shot=Game.Motion.Plan.Valid() ? FMath::SmoothStep(-.28,-.105,T)*(1.-FMath::SmoothStep(.104,.25,T)) : 0.;
+    }
 }
 
 bool UTennisAnimInstance::Inspect(FString& Database,int& Entries,float& Time)

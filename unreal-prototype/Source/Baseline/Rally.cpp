@@ -126,6 +126,9 @@ void Rally::Start(Practice& Near)
         Near.Motion.Recovery=Near.Player;
         Opponent.Motion.Recovery=Opponent.Player;
         Opponent.FeedNumber=Near.FeedNumber;
+        Near.State=Phase::Feeding;
+        SetFeed();
+        Near.B=Opposite(Opponent.B);
     }
     Decision=TEXT("feed");
     Hits=0;
@@ -197,9 +200,35 @@ FString Rally::Score() const
     return FString::Printf(TEXT("YOU %d : %d CPU     %s     Rally %d"),Games[0],Games[1],*P,Hits);
 }
 
+Event Rally::PlayFeed(Practice& Near,FVector Stick,bool Demo)
+{
+    const double Left=Opponent.Duration-Opponent.Swing;
+    Near.Assist=!Demo;
+    Near.Motion.ReadOpponent(Near,Left);
+    Near.Tick(Demo ? FVector::ZeroVector : Stick);
+    Opponent.Tick({});
+    Opponent.B.Fly(Step);
+    if (Left>Step+.000001)
+    {
+        Near.B=Opposite(Opponent.B);
+        return Event::None;
+    }
+    Opponent.State=Phase::Outgoing;
+    const bool Struck=Opponent.Racket.Apply(Opponent.B);
+    check(Struck);
+    Opponent.Pace=Opponent.B.V.Size()*.036;
+    Near.State=Phase::Incoming;
+    Near.B=Opposite(Opponent.B);
+    Near.ReadFrom=Near.Player;
+    Near.Predict();
+    Near.Plan();
+    return Event::Feed;
+}
+
 Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
 {
     if (!Started) return Event::None;
+    if (Near.State==Phase::Feeding) return PlayFeed(Near,Stick,Demo);
     if (Restart>0)
     {
         Near.Destination=Opponent.Destination=FVector::ZeroVector;

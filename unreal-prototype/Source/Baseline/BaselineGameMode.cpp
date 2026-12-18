@@ -51,7 +51,7 @@ ABaselineGameMode::ABaselineGameMode()
 bool ABaselineGameMode::PreparePlayers()
 {
     const TCHAR* Missing=!Tennis::LoadSkin() ? TEXT("Content/Player/Athlete.skin") :
-        !Recordings.Load() ? TEXT("Content/Player/Rally.opt or Slices.opt") : nullptr;
+        !Recordings.AthleteGraph && !Recordings.Load() ? TEXT("Content/Player/Rally.opt or Slices.opt") : nullptr;
     if (!Missing) return true;
     const FString Message=FString::Printf(TEXT("Baseline can't start without %s."),Missing);
     UE_LOG(LogTemp,Error,TEXT("%s"),*Message);
@@ -79,6 +79,9 @@ void ABaselineGameMode::BeginPlay()
                 FPlatformMisc::RequestExit(false);
                 return;
             }
+            Recordings.ShoePitch=-9.f;
+            bHideHUD=FParse::Param(Flags,TEXT("CleanCourt"));
+            Lab.Close=FParse::Param(Flags,TEXT("AthleteClose"));
             Game.Settings.Athletes=Match.Opponent.Settings.Athletes=&Athletes;
         }
         Game.Settings.PlantTurns=true;
@@ -87,7 +90,8 @@ void ABaselineGameMode::BeginPlay()
         if (!Lab.Start(*this,AthleteMesh->GetMaterial(0),Recordings) ||
             (Recordings.NativeGraph && !OpponentLab.Start(*this,FarMesh->GetMaterial(0),Recordings,true)))
         {
-            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command %s bake"),Recordings.NativeGraph ? TEXT("match") : TEXT("movement"));
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command %s bake"),
+                Recordings.AthleteGraph ? TEXT("athlete") : Recordings.NativeGraph ? TEXT("match") : TEXT("movement"));
             bCourt=false;
             FPlatformMisc::RequestExit(false);
             return;
@@ -193,7 +197,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
 
 void ABaselineGameMode::PlayImpact(Tennis::Event Event)
 {
-    const bool Hit=Event==Tennis::Event::Hit;
+    const bool Hit=Event==Tennis::Event::Hit || Event==Tennis::Event::Feed;
     const bool Fence=Event==Tennis::Event::Fence, Net=Event==Tennis::Event::Net;
     if (!Hit && !Net && !Fence && Event!=Tennis::Event::Bounce) return;
     const auto& Hitter=Match.FarReceiving ? Game : Match.Opponent;
@@ -250,6 +254,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (bPracticeCheck && !PracticeCheck()) return;
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
     if (bLab && PC->WasInputKeyJustPressed(EKeys::C)) Lab.Close=!Lab.Close;
+    if (Game.Settings.Athletes && PC->WasInputKeyJustPressed(EKeys::H)) bHideHUD=!bHideHUD;
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P))
     {
         if (bFrozen) Resume();
@@ -348,6 +353,8 @@ void ABaselineGameMode::PlayerStep(FVector Stick)
         return;
     }
     FVector Direction=Stick;
+    if (Game.Settings.Athletes && Match.Started && !bDemo && !bWatching)
+        QueuedShot.Advance(Input,Game.State);
     if (!bDemo && Match.Started && Game.State==Tennis::Phase::Incoming)
     {
         Input.Stick=Stick;
@@ -478,7 +485,7 @@ void ABaselineGameMode::FollowPlayer(double Elapsed)
     CourtCamera->GetCameraComponent()->SetFieldOfView(60+17*Lift);
     const bool Passed=Game.State==Tennis::Phase::Result ||
         (Game.State==Tennis::Phase::Incoming && Game.Frame>Game.HitFrame && Game.B.P.X<Game.Player.X-70);
-    if (FenceViewPoint!=Game.FeedNumber && Passed && Game.B.P.X<-1360)
+    if (!Game.Settings.Athletes && FenceViewPoint!=Game.FeedNumber && Passed && Game.B.P.X<-1360)
     {
         FenceViewPoint=Game.FeedNumber;
         FenceViewSide=Game.B.P.Y<0 ? 1. : -1.;
@@ -569,6 +576,11 @@ void ABaselineHUD::DrawHUD()
         DrawRect(Ink,0,H-48*S,W,48*S);
         Caption(TEXT("Left / Right   Take        Space   Pause        S   Half speed        C   Camera        R   Restart        Up / Down   Step        H   Hide"),
             Paper,W*.5f,H-32*S,13,true);
+        return;
+    }
+    if (G.Settings.Athletes)
+    {
+        DrawAthlete(Mode);
         return;
     }
     if (Mode.bLab) Caption(Mode.Lab.Native ? TEXT("MOTION MATCHING    /    C   Camera") : TEXT("MOVEMENT LAB    /    C   Camera"),Lime,42*S,8*S,10);

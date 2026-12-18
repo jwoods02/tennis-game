@@ -49,7 +49,8 @@ public:
     double MarkUntil=-1;
     bool bCourt = false;
     bool bFrozen = false;
-    bool bGuides = false;
+    bool bGuides = false, bHideHUD=false;
+    bool Demonstration() const { return bDemo; }
     int Selection=0, Page=0, Slot=1;
     bool bTrial=false, bWatching=false, bReview=false, bSlow=false;
     FString MenuNotice;
@@ -68,6 +69,7 @@ private:
     FPointSnapshot Live;
     Tennis::ShotReview LiveResult;
     Tennis::ShotInput Input;
+    Tennis::ShotBuffer QueuedShot;
     TArray<Tennis::ShotInput> TrialInputs;
     int PlaybackIndex=0;
     void Snapshot(FPointSnapshot& State) const;
@@ -129,6 +131,7 @@ public:
 private:
     void DrawShadow(FVector Position);
     void DrawSettings(const ABaselineGameMode& Mode);
+    void DrawAthlete(const ABaselineGameMode& Mode);
     void DrawReview(const ABaselineGameMode& Mode);
     UPROPERTY() TObjectPtr<class UTexture2D> BallShadow;
 };

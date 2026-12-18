@@ -28,7 +28,7 @@ private:
     FVector PreviousHip{};
     int PreviousPoint=INDEX_NONE;
     bool IndexBaseline(Tennis::RecordedRally::Library& Library);
-    bool SetupGraph();
+    bool SetupGraph(bool Athlete);
     void CheckGraph(const Tennis::RecordedRally& Animation,const Tennis::Practice& Game);
     int Frames=0, Turns=0, Loaded=0;
     FVector LastBrace{};

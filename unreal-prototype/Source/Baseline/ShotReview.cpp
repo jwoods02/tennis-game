@@ -12,6 +12,23 @@ void ShotInput::Apply(Practice& Player) const
     }
 }
 
+void ShotBuffer::Advance(ShotInput& Input,Phase State)
+{
+    if (State==Phase::Outgoing || State==Phase::Feeding)
+    {
+        if (Input.Pressed>=0)
+        {
+            Button=Input.Pressed;
+            Left=.19;
+        }
+        Left-=Step;
+        if (Left<=0.) Button=INDEX_NONE;
+        return;
+    }
+    if (State==Phase::Incoming && Input.Pressed<0 && Button>=0) Input.Pressed=Button;
+    *this=ShotBuffer{};
+}
+
 static Ball Follow(Ball Probe,TArray<FVector>& Points)
 {
     Points.Reset();

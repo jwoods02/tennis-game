@@ -21,8 +21,8 @@ constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 constexpr double BallRadius = 3.35, BallMass=.0577, BallInertia=.63;
 
-enum class Phase { Free, Incoming, Outgoing, Result };
-enum class Event { None, Bounce, Net, Fence, Hit, Miss };
+enum class Phase { Free, Incoming, Outgoing, Result, Feeding };
+enum class Event { None, Bounce, Net, Fence, Hit, Miss, Feed };
 
 struct SwingIntent
 {
@@ -169,6 +169,8 @@ struct Rally
     FString Decision;
     void ChooseReturn(Practice& Receiver,const Practice& Sender);
     void OpenRally(Practice& Near);
+    void SetFeed();
+    Event PlayFeed(Practice& Near,FVector Stick,bool Demo);
     void PlayAthletes(Practice& Receiver,Practice& Sender,FVector& Stick,bool Demo,double Left);
     void Tactics(Practice& Receiver,const Practice& Sender);
     FVector Placement{};

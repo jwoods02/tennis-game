@@ -301,8 +301,11 @@ bool ABaselineGameMode::PracticeCheck()
     if (CheckFrame==1)
     {
         Match.Start(Game);
-        Game.Receive({.Width=99,.From=99});
-        BeginTake();
+        if (!Game.Settings.Athletes)
+        {
+            Game.Receive({.Width=99,.From=99});
+            BeginTake();
+        }
     }
     if (CheckFrame==25)
     {

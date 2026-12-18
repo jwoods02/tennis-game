@@ -148,9 +148,9 @@ bool BuildGraph(USkeleton& Skeleton,UAnimSequence* Actions,TFunctionRef<bool(UOb
     return BP->Status!=BS_Error && Save(BP);
 }
 
-UPoseSearchSchema* BuildSchema(USkeleton& Skeleton)
+UPoseSearchSchema* BuildSchema(USkeleton& Skeleton,bool Athlete=false)
 {
-    auto* Schema=Asset<UPoseSearchSchema>(TEXT("TennisSchema"));
+    auto* Schema=Asset<UPoseSearchSchema>(Athlete ? TEXT("AthleteSchema") : TEXT("TennisSchema"));
     Schema->AddSkeleton(&Skeleton);
     Schema->SampleRate=50;
     auto* Path=NewObject<UPoseSearchFeatureChannel_Trajectory>(Schema);
@@ -162,7 +162,14 @@ UPoseSearchSchema* BuildSchema(USkeleton& Skeleton)
         S.Flags=int32(EPoseSearchTrajectoryFlags::PositionXY | EPoseSearchTrajectoryFlags::VelocityXY);
         S.Weight=T<0 ? .55f : 1.f;
     }
-    Path->Weight=4;
+    if (Athlete)
+    {
+        auto& S=Path->Samples.AddDefaulted_GetRef();
+        S.Offset=.4f;
+        S.Flags=int32(EPoseSearchTrajectoryFlags::PositionXY);
+        S.Weight=.62f;
+    }
+    Path->Weight=Athlete ? 6 : 4;
     Schema->AddChannel(Path);
     for (const TCHAR* Joint : {TEXT("foot_l"),TEXT("foot_r"),TEXT("pelvis"),TEXT("hand_r"),TEXT("racket")})
     {
@@ -187,9 +194,9 @@ UPoseSearchSchema* BuildSchema(USkeleton& Skeleton)
     return Schema;
 }
 
-UChooserTable* BuildChooser(UPoseSearchDatabase* Ready,UPoseSearchDatabase* Run,UPoseSearchDatabase* Recover)
+UChooserTable* BuildChooser(UPoseSearchDatabase* Ready,UPoseSearchDatabase* Run,UPoseSearchDatabase* Recover,bool Athlete=false)
 {
-    auto* Table=Asset<UChooserTable>(TEXT("ChooseFootwork"));
+    auto* Table=Asset<UChooserTable>(Athlete ? TEXT("ChooseAthlete") : TEXT("ChooseFootwork"));
     Table->OutputObjectType=UPoseSearchDatabase::StaticClass();
     Table->ContextData.Reset();
     Table->ContextData.AddDefaulted_GetRef().InitializeAs<FContextObjectTypeClass>();
@@ -266,6 +273,36 @@ bool BakeTennisGraph(USkeleton& Skeleton,UAnimSequence& Steps,UAnimSequence& Rea
     }
     if (!Save(Schema) || !Save(Idle) || !Save(Run) || !Save(Recover)) return false;
     auto* Table=BuildChooser(Idle,Run,Recover);
-    return Save(Table) && BuildGraph(Skeleton,&Actions,Save) && BuildGraph(Skeleton,nullptr,Save);
+    return Save(Table) && BuildGraph(Skeleton,&Actions,Save);
+}
+
+bool BakeAthleteGraph(USkeleton& Skeleton,UAnimSequence& Steps,UAnimSequence& Ready,
+    const TArray<FAthletePassage>& Ranges,TFunctionRef<bool(UObject*)> Save)
+{
+    auto* Schema=BuildSchema(Skeleton,true);
+    auto Database=[&](const TCHAR* Name)
+    {
+        auto* DB=Asset<UPoseSearchDatabase>(Name);
+        DB->Schema=Schema;
+        DB->PoseSearchMode=EPoseSearchMode::BruteForce;
+        DB->ContinuingPoseCostBias=-.28f;
+        return DB;
+    };
+    auto* Idle=Database(TEXT("AthleteReadyDB"));
+    auto* Run=Database(TEXT("AthleteChaseDB"));
+    auto* Recover=Database(TEXT("AthleteRecoveryDB"));
+    FPoseSearchDatabaseAnimationAsset Loop;
+    Loop.AnimAsset=&Ready;
+    Idle->AddAnimationAsset(Loop);
+    for (const auto& Take : Ranges)
+    {
+        FPoseSearchDatabaseAnimationAsset Entry;
+        Entry.AnimAsset=&Steps;
+        Entry.SamplingRange=Take.Range;
+        (Take.Sprint ? Run : Recover)->AddAnimationAsset(Entry);
+    }
+    if (!Save(Schema) || !Save(Idle) || !Save(Run) || !Save(Recover)) return false;
+    auto* Table=BuildChooser(Idle,Run,Recover,true);
+    return Save(Table) && BuildGraph(Skeleton,nullptr,Save);
 }
 #endif

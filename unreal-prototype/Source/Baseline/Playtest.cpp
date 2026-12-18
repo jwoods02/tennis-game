@@ -179,6 +179,7 @@ Tennis::Event ABaselineGameMode::PlayStep(FVector Stick)
     }
     if ((Far || bDemo) && Held!=Receiver.Holding && Receiver.State==Phase::Incoming)
         Record(Held ? TEXT("release") : TEXT("decision"),Far,Stick);
+    if (E==Event::Feed) Record(TEXT("opening"),true,Stick);
     if (E==Event::Hit) Record(TEXT("shot"),Far,Stick);
     if (E==Event::Bounce) Record(TEXT("bounce"),Far,Stick);
     if (E==Event::Fence) Record(TEXT("fence"),Far,Stick);

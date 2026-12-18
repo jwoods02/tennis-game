@@ -209,6 +209,141 @@ bool Save(UObject* Object)
     return UPackage::SavePackage(Package,Object,*File,Args);
 }
 
+bool BakeAthlete()
+{
+    AthleteBank Bank;
+    if (!Bank.Load()) return false;
+    auto* Original=LoadObject<UMaterial>(nullptr,TEXT("/Game/Player/M_Player.M_Player"));
+    if (!Original) return false;
+    const Rig Rigging(true);
+    auto* Kit=DuplicateObject<UMaterial>(Original,CreatePackage(TEXT("/Game/MovementStudy/M_AthleteKit")),TEXT("M_AthleteKit"));
+    Kit->SetFlags(RF_Public|RF_Standalone);
+    Kit->SetUsageByFlag(MATUSAGE_SkeletalMesh,true);
+    Kit->PostEditChange();
+    auto* Skeleton=StudyAsset<USkeleton>(TEXT("AthleteSkeleton"));
+    auto* Mesh=StudyAsset<USkeletalMesh>(TEXT("AthletePlayer"));
+    auto* Rival=StudyAsset<USkeletalMesh>(TEXT("AthleteOpponent"));
+    if (!BuildMesh(*Mesh,*Skeleton,Rigging,Kit) || !BuildMesh(*Rival,*Skeleton,Rigging,Kit,true)) return false;
+    Skeleton->SetPreviewMesh(Mesh);
+    auto* Steps=StudyAsset<UAnimSequence>(TEXT("AthleteSteps"));
+    auto* Ready=StudyAsset<UAnimSequence>(TEXT("AthleteReady"));
+    Ready->bLoop=true;
+    Steps->bEnableRootMotion=true;
+    Steps->bForceRootLock=true;
+
+    constexpr int Hz=50;
+    TArray<HumanPose> Samples;
+    TArray<FTransform> Handles;
+    TArray<FAthletePassage> Ranges;
+    auto Append=[&](V* Markers,double Speed)
+    {
+        auto Body=PoseFromJoints(Markers,-9.f);
+        Pose Grip;
+        CarryRacket(Body,Grip,Speed);
+        HoldRecordedRacket(Body,Grip);
+        Samples.Add(Body);
+        Handles.Emplace(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
+    };
+    const AthleteFrame* Set=nullptr;
+    double Best=BIG_NUMBER;
+    for (int Index : Bank.Splits)
+    {
+        const auto& C=Bank.Clips[Index];
+        for (int I=C.Center+10;I<C.Center+25;++I)
+        {
+            const auto& F=C.Frames[I];
+            const V Feet=F.Joint(14)-F.Joint(13);
+            const double Cost=F.Velocity().Size2D()+2.*FMath::Abs(Feet.Y-71.)+FMath::Abs(Feet.X)+
+                FMath::Abs(F.Joint(3).X-F.Joint(4).X);
+            if (Cost>=Best || Feet.Y<54 || F.Support()!=3) continue;
+            Set=&F;
+            Best=Cost;
+        }
+    }
+    if (!Set) return false;
+    for (int I=0;I<=96;++I)
+    {
+        const double Phase=I*2.*PI/96.;
+        const double Sway=FMath::Sin(Phase)*4.7+1.2*FMath::Sin(3.*Phase);
+        const V Offset(-1250+1.5*FMath::Sin(2.*Phase),Sway,-3.-1.9*FMath::Cos(4.*Phase));
+        V P[21];
+        for (int J=0;J<21;++J) P[J]=Offset+Set->Joint(J);
+        for (int Side : {0,1})
+        {
+            const double Sign=Side ? 1. : -1.;
+            P[13+Side]=V(-1250.-Sign*5.,Sign*35.,13.47);
+            const V Sole=FRotator(-9.-1.8*FMath::Max(0.,-Sway*Sign),Sign*17.,0).Vector();
+            P[15+Side]=P[13+Side]+Sole*16.;
+            P[17+Side]=P[13+Side]-Sole*5.;
+            P[11+Side]=BendPoint(P[9+Side],P[13+Side],P[11+Side],UpperLeg,LowerLeg).Key;
+        }
+        Append(P,0.);
+    }
+    if (!BakeClip(*Ready,*Skeleton,Rigging,Samples,Handles,Hz)) return false;
+    Samples.Reset();
+    Handles.Reset();
+
+    auto Include=[&](int Index,bool Sprint,double Yaw,double Stride)
+    {
+        const auto& C=Bank.Clips[Index];
+        const FQuat Turn(V::UpVector,FMath::DegreesToRadians(Yaw));
+        const int Start=Samples.Num();
+        for (int I=0;I<C.Count;I+=2)
+        {
+            const auto& F=C.Frames[I];
+            const double T=double(I-C.Center)/C.Hz;
+            const V Root=V(-1250,0,0)+Turn.RotateVector(C.Position(T)-C.Position(-.72))*Stride;
+            const V Across=Turn.RotateVector(F.Joint(4)-F.Joint(3));
+            const double Rotation=FMath::Atan2(-Across.X,Across.Y);
+            const double Clamp=FMath::DegreesToRadians(Sprint ? 87. : 64.);
+            const FQuat Upper=FQuat(V::UpVector,FMath::Clamp(Rotation,-Clamp,Clamp)-Rotation)*Turn;
+            V P[21];
+            for (int J=0;J<21;++J)
+            {
+                auto Offset=F.Joint(J);
+                if (J>=11 && J<19)
+                {
+                    const double Reach=FMath::Lerp(1.,Stride,J<13 ? .42 : .78);
+                    Offset.X*=Reach;
+                    Offset.Y*=Reach;
+                }
+                P[J]=Root+(J<9 || J>=19 ? Upper : Turn).RotateVector(Offset);
+            }
+            Append(P,F.Velocity().Size2D()*Stride);
+        }
+        const FFloatInterval Range(float(Start+7)/Hz,float(Samples.Num()-21)/Hz);
+        Ranges.Add({Range,Sprint});
+    };
+    int Counts[3]{};
+    for (int I : Bank.Strides)
+    {
+        const auto& C=Bank.Clips[I];
+        const auto Travel=C.Position(.38)-C.Position(-.38);
+        const int Group=Travel.X>FMath::Abs(Travel.Y) ? 1 : Travel.Y>0 ? 2 : 0;
+        if (++Counts[Group]>42) continue;
+        Include(I,true,0.,1.);
+        if (Counts[Group]%4==0) Include(I,true,Group==2 ? -29. : 29.,1.09);
+    }
+    for (int I : Bank.Gathers)
+    {
+        const auto& C=Bank.Clips[I];
+        Include(I,false,0.,1.);
+        const double Side=FMath::Sign(C.Velocity(0.).Y);
+        const double Arc=FMath::RadiansToDegrees(FMath::Atan2(C.Velocity(0.).Y,C.Velocity(0.).X));
+        if (I%3==0) Include(I,false,Side*163.-Arc,1.17);
+        if (I%4==1) Include(I,false,-Side*41.,.76);
+        if (I%5==2) Include(I,true,Side*148.-Arc,1.26);
+    }
+    for (int I : Bank.Splits) Include(I,false,0.,.89);
+    for (int Side : {0,1})
+        for (int I : Bank.Turns[Side]) Include(I,true,0.,1.);
+    UE_LOG(LogTemp,Display,TEXT("Athlete footwork: %d intervals, %d poses"),Ranges.Num(),Samples.Num());
+    if (!BakeClip(*Steps,*Skeleton,Rigging,Samples,Handles,Hz)) return false;
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    if (!Save(Kit) || !Save(Skeleton) || !Save(Mesh) || !Save(Rival) || !Save(Steps) || !Save(Ready)) return false;
+    return BakeAthleteGraph(*Skeleton,*Steps,*Ready,Ranges,Save);
+}
+
 bool BakeMatch()
 {
     auto* Kit=LoadObject<UMaterial>(nullptr,TEXT("/Game/MovementStudy/M_CourtKit.M_CourtKit"));
@@ -338,6 +473,7 @@ int32 UBakeMovementCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
     if (FParse::Param(FCommandLine::Get(),TEXT("CheckAthletes"))) return Tennis::CheckAthletes() ? 0 : 1;
+    if (FParse::Param(FCommandLine::Get(),TEXT("AthleteGraph"))) return BakeAthlete() ? 0 : 1;
     if (FParse::Param(FCommandLine::Get(),TEXT("MatchGraph"))) return BakeMatch() ? 0 : 1;
     if (FParse::Param(FCommandLine::Get(),TEXT("Steps"))) return BakeSteps() ? 0 : 1;
     Tennis::ContinuousCapture Clip;

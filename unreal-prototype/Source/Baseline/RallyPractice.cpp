@@ -35,6 +35,7 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     NextSample=Game.Time;
     LoggedFeed=Game.FeedNumber;
     Input={};
+    QueuedShot={};
 }
 
 void ABaselineGameMode::BeginTake()

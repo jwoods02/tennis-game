@@ -19,7 +19,7 @@ bool TennisAthlete::Prepare(Practice& G,Stroke Type,FVector Stick)
         G.MissReason.Reset();
         Held=0;
         AimHeld=false;
-        StartSpeed=G.Velocity.Size2D();
+        RecoveryTime=0;
         LastIntent=Stick;
     }
     G.Return=Type;
@@ -90,6 +90,11 @@ Event TennisAthlete::Advance(Practice& G,FVector Stick)
         const double Filter=1.-FMath::Exp(-Step/FMath::Max(.004,Smoothing));
         G.Aim=FMath::Lerp(G.Aim,Stick,Filter);
         LastAim=Stick;
+    }
+    if (G.Assist && G.Committed && G.ContactIn()<.15 && Stick.Size2D()>.38 && (Stick-LastAim).Size2D()>.62)
+    {
+        FirstStep=Stick;
+        RecoveryTime=Plan.Exit+.075;
     }
     if (G.Committed && G.ContactIn()<=.19 && G.Racket.Normal.IsNearlyZero()) G.ForecastRacket();
     G.PreviousStick=Stick;

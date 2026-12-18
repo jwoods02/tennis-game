@@ -1,0 +1,30 @@
+#pragma once
+
+#include "CourtRig.h"
+
+namespace Tennis
+{
+struct AthleteRig
+{
+    using Skeleton=PlayerSkin::Rig;
+    bool Active=false;
+    double Delta=0, Speed=0, Shot=0, Load=0;
+    FVector Position{}, Anchor{};
+    int Outside=0;
+    int ContactFoot=INDEX_NONE;
+
+    void Reset();
+    void Fit(const Skeleton& Rig,TArray<FTransform>& Bones);
+private:
+    struct Shoe
+    {
+        FVector Previous{}, Fixed{}, Offset{}, ToePosition{};
+        double Air=0, Release=0;
+        bool Planted=false;
+    };
+    Shoe Feet[2];
+    TArray<FTransform> Previous;
+    void Follow(const Skeleton& Rig,TArray<FTransform>& Bones);
+    void PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Side);
+};
+}

@@ -70,7 +70,44 @@ film_capture() {
 "$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
-  compare|match|movement|athlete)
+  athlete)
+    assets=Content/MovementStudy
+    rebuild=0
+    for asset in AthleteSkeleton AthletePlayer AthleteOpponent M_AthleteKit AthleteReady AthleteSteps \
+                 AthleteSchema AthleteReadyDB AthleteChaseDB AthleteRecoveryDB ChooseAthlete ABP_Athlete; do
+      [[ -s $assets/$asset.uasset ]] || rebuild=1
+    done
+    for input in Content/Player/{Athlete.opt,Athlete.skin,M_Player.uasset} \
+                 Source/Baseline/{BakeMovementCommandlet.cpp,BakeTennisGraph.cpp,BakeTennisGraph.h,AthletePose.cpp,AthleteBank.cpp,TennisAthlete.h,TennisAnimInstance.h,CourtRig.h,PlayerSkin.h,PlayerKinematics.h,Skin.cpp,Grasp.h,ContinuousCapture.cpp}; do
+      [[ $input -nt $assets/ABP_Athlete.uasset ]] && rebuild=1
+    done
+    if (( rebuild )) || [[ ${1:-} == bake ]]; then
+      mkdir -p "$assets"
+      "$editor" "$project" -run=BakeMovement -AthleteGraph -DisablePlugins=AndroidFileServer -NoSaveConfig \
+        -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/athlete-bake.log"
+    fi
+    [[ ${1:-} != bake ]] || exit 0
+    court+=(-AthleteEngine -ModelContextProtocolPort=18769)
+    mkdir -p Saved/Athlete
+    if [[ ${1:-} == (check|film) ]]; then
+      view=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0')
+      if [[ $1 == film ]]; then
+        view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
+      else
+        "$editor" "$project" -run=BakeMovement -CheckAthletes -AthletePoints=100 -AthleteTrace \
+          -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 \
+          "-abslog=$PWD/Saved/Athlete/simulation.log" > Saved/Athlete/simulation-console.log 2>&1
+        grep 'Athlete simulation passed' Saved/Athlete/simulation.log
+      fi
+      shift
+      "$editor" $court $view -LabCheck -AthleteTrace -RallyCheck -Competitive -RallySeed=380119 -Continuous \
+        -ReviewSeconds=33.005 "-abslog=$PWD/Saved/Athlete/rally.log" "$@" > Saved/Athlete/rally-console.log 2>&1
+      grep 'Tennis graph passed' Saved/Athlete/rally.log
+      python3 -B Scripts/check_recorded.py Saved/Athlete/rally.log
+    else
+      open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/Athlete/play.log" "$@"
+    fi ;;
+  compare|match|movement)
     assets=Content/MovementStudy
     rebuild=0
     for asset in CourtAthlete CourtSkeleton Recorded Grounded M_CourtKit; do
@@ -84,7 +121,7 @@ case $mode in
       mkdir -p "$assets"
       "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/bake.log"
     fi
-    if [[ $mode == (movement|match|athlete) ]]; then
+    if [[ $mode == (movement|match) ]]; then
       for asset in MovementSkeleton MovementPlayer CourtSteps StepSchema StepDatabase; do
         [[ -s $assets/$asset.uasset ]] || rebuild=1
       done
@@ -94,8 +131,8 @@ case $mode in
       if (( rebuild )) || [[ ${1:-} == bake ]]; then
         "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/steps.log"
       fi
-      if [[ $mode == (match|athlete) ]]; then
-        for asset in MatchOpponent ReadyLoop TennisActions TennisSchema ReadyDB ChaseDB RecoveryDB ChooseFootwork ABP_Tennis ABP_Athlete; do
+      if [[ $mode == match ]]; then
+        for asset in MatchOpponent ReadyLoop TennisActions TennisSchema ReadyDB ChaseDB RecoveryDB ChooseFootwork ABP_Tennis; do
           [[ -s $assets/$asset.uasset ]] || rebuild=1
         done
         for input in Content/Player/Slices.opt Source/Baseline/{BakeTennisGraph.cpp,TennisAnimInstance.h} $assets/StepDatabase.uasset; do
@@ -106,29 +143,6 @@ case $mode in
         fi
         [[ ${1:-} != bake ]] || exit 0
         court+=(-MovementLab -TennisGraph -ModelContextProtocolPort=18765)
-        if [[ $mode == athlete ]]; then
-          court+=(-AthleteEngine)
-          mkdir -p Saved/Athlete
-          if [[ ${1:-} == (check|film) ]]; then
-            view=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0')
-            if [[ $1 == film ]]; then
-              view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
-            else
-              "$editor" "$project" -run=BakeMovement -CheckAthletes -AthletePoints=100 -AthleteTrace \
-                -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 \
-                "-abslog=$PWD/Saved/Athlete/simulation.log" > Saved/Athlete/simulation-console.log 2>&1
-              grep 'Athlete simulation passed' Saved/Athlete/simulation.log
-            fi
-            shift
-            "$editor" $court $view -LabCheck -RallyCheck -Competitive -RallySeed=380119 -Continuous \
-              -ReviewSeconds=33.005 "-abslog=$PWD/Saved/Athlete/rally.log" "$@" > Saved/Athlete/rally-console.log 2>&1
-            grep 'Tennis graph passed' Saved/Athlete/rally.log
-            python3 -B Scripts/check_recorded.py Saved/Athlete/rally.log
-          else
-            open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/Athlete/play.log" "$@"
-          fi
-          exit 0
-        fi
         if [[ ${1:-} == check ]]; then
           shift
           "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -LabCheck -unattended -RallyCheck -Competitive \

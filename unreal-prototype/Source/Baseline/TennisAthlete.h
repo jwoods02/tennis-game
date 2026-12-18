@@ -13,7 +13,7 @@ struct AthleteLimits
     double Speed=602, Drive=1910, Brake=1810, Turn=1610;
     static AthleteLimits For(int Preset);
 };
-enum class MotionKind : uint8 { Drive, Cut, Turn, Split, Stride };
+enum class MotionKind : uint8 { Drive, Cut, Turn, Split, Stride, Gather };
 enum class Footwork : uint8 { Ready, Launch, Shuffle, Crossover, Sprint, Retreat, Stop, Reverse, Split, Approach, Load, Strike, Land, Recover };
 enum class StrokeForm : uint8 { Block, Rally, Drive, Running, Stretch, Crowded };
 
@@ -52,9 +52,13 @@ struct MotionClip
 struct AthleteBank
 {
     TArray<MotionClip> Clips;
-    TArray<int> Arms[2], Turns[2], Splits, Strides;
+    TArray<int> Arms[2], Turns[2], Splits, Strides, Gathers;
     bool Load();
 };
+
+struct HumanPose;
+struct Pose;
+void CarryRacket(HumanPose& Body,Pose& Grip,double Speed);
 
 struct StrokePlan
 {
@@ -76,8 +80,7 @@ struct TennisAthlete
     double FeetPhase=0, Moving=0, StepTime=0, SplitTime=1, TurnRate=1;
     double Hips=0, Shoulders=0, Load=0, Momentum=0;
     double SplitCooldown=0, TurnScale=1, ShotLead=.275, Held=0, RecoveryTime=0;
-    double StartSpeed=0, IntentTime=0;
-    FVector Recovery{}, LastIntent{};
+    FVector Recovery{}, LastIntent{}, FirstStep{};
     bool Reversing=false;
     FVector LastAim{}, Direction{};
     bool AimHeld=false;

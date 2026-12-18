@@ -62,6 +62,12 @@ FVector TennisAthlete::Recover(Practice& G,double Left,FVector Stick,bool Automa
         if ((Stick|LastAim)<.44 || (Stick-LastAim).Size2D()>.56 || PhaseTime(G)>.38) AimHeld=false;
         else Stick=FVector::ZeroVector;
     }
+    if (!Automatic && !Stick.IsNearlyZero() && PhaseTime(G)<Plan.Exit)
+    {
+        FirstStep=Stick;
+        RecoveryTime=Plan.Exit+.075;
+    }
+    if (!Automatic && PhaseTime(G)<RecoveryTime && Stick.IsNearlyZero()) Stick=FirstStep;
     const double Help=Automatic ? 1. : .01*G.Settings.Help.Recovery;
     if (Help<=0 || !Stick.IsNearlyZero()) return Stick;
     const FVector Gap=Recovery-G.Player;
@@ -210,6 +216,13 @@ void TennisAthlete::Move(Practice& G,FVector Stick)
     const double Speed=Before.Size2D();
     const double T=PhaseTime(G);
     const bool Tracking=G.State==Phase::Incoming && (G.Holding || G.Committed) && Plan.Valid();
+    if (G.State==Phase::Feeding && Plan.Valid() && T<0.)
+    {
+        G.Player=Plan.Target+Plan.Path(*G.Settings.Athletes,T+Step);
+        G.Velocity=Plan.Pace(*G.Settings.Athletes,T+Step);
+        UpdateBody(G,G.Velocity,Before);
+        return;
+    }
     const bool Landing=Plan.Valid() && !Tracking && T>=0 && T<Plan.Exit+.19;
     SplitCooldown-=Step;
     SplitTime+=Step;

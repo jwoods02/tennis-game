@@ -70,16 +70,19 @@ UTennisAnimInstance* FMovementLab::GraphInstance() const
     return Native && Player ? Cast<UTennisAnimInstance>(Player->GetAnimInstance()) : nullptr;
 }
 
-bool FMovementLab::SetupGraph()
+bool FMovementLab::SetupGraph(bool Athlete)
 {
     auto* Instance=GraphInstance();
     if (!Instance) return false;
-    Instance->Chooser=LoadObject<UChooserTable>(nullptr,TEXT("/Game/MovementStudy/ChooseFootwork.ChooseFootwork"));
+    Instance->Chooser=LoadObject<UChooserTable>(nullptr,Athlete ? TEXT("/Game/MovementStudy/ChooseAthlete.ChooseAthlete") :
+        TEXT("/Game/MovementStudy/ChooseFootwork.ChooseFootwork"));
     if (!Instance->Chooser) return false;
     if (!Far)
     {
-        for (const TCHAR* Name : {TEXT("ReadyDB"),TEXT("RecoveryDB"),TEXT("ChaseDB")})
+        for (const TCHAR* Label : {TEXT("ReadyDB"),TEXT("RecoveryDB"),TEXT("ChaseDB")})
         {
+            const FString Asset=FString(Athlete ? TEXT("Athlete") : TEXT(""))+Label;
+            const TCHAR* Name=*Asset;
             auto* DB=LoadObject<UPoseSearchDatabase>(nullptr,*FString::Printf(TEXT("/Game/MovementStudy/%s.%s"),Name,Name));
             if (!DB) return false;
 #if WITH_EDITOR
@@ -101,13 +104,15 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
     Checking=FParse::Param(FCommandLine::Get(),TEXT("LabCheck"));
     Far=Opponent;
     Native=Library.NativeGraph;
-    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,Far ? TEXT("/Game/MovementStudy/MatchOpponent.MatchOpponent") :
-        TEXT("/Game/MovementStudy/MovementPlayer.MovementPlayer"));
+    const TCHAR* Model=Library.AthleteGraph ?
+        (Far ? TEXT("/Game/MovementStudy/AthleteOpponent.AthleteOpponent") : TEXT("/Game/MovementStudy/AthletePlayer.AthletePlayer")) :
+        (Far ? TEXT("/Game/MovementStudy/MatchOpponent.MatchOpponent") : TEXT("/Game/MovementStudy/MovementPlayer.MovementPlayer"));
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,Model);
     const TCHAR* Graph=Library.AthleteGraph ? TEXT("/Game/MovementStudy/ABP_Athlete.ABP_Athlete_C") :
         TEXT("/Game/MovementStudy/ABP_Tennis.ABP_Tennis_C");
     auto* Class=Native ? LoadClass<UTennisAnimInstance>(nullptr,Graph) :
         UCourtAnimInstance::StaticClass();
-    if (!Class || !Mesh || (!Far && !Library.LoadRuns())) return false;
+    if (!Class || !Mesh || (!Library.AthleteGraph && !Far && !Library.LoadRuns())) return false;
     Player=NewObject<USkeletalMeshComponent>(&Owner);
     Player->SetSkeletalMesh(Mesh);
     Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -132,7 +137,7 @@ bool FMovementLab::Start(AActor& Owner,UMaterialInterface* Kit,Tennis::RecordedR
     for (int I=0;I<Joints.Num();++I)
         if (Player->GetBoneIndex(Joints[I].Name)!=I) return false;
 
-    return Native ? SetupGraph() : IndexBaseline(Library);
+    return Native ? SetupGraph(Library.AthleteGraph) : IndexBaseline(Library);
 }
 
 bool FMovementLab::Warmup(FVector& Stick) const
@@ -245,9 +250,9 @@ void FMovementLab::CheckGraph(const Tennis::RecordedRally& Animation,const Tenni
     History=FMath::Max(History,Entries);
     if (Instance->ActionWeight>.95) ++Actions;
     else if (!Valid) ++Invalid;
-    else if (Database==TEXT("ReadyDB")) ++Ready;
-    else if (Database==TEXT("ChaseDB")) ++Chase;
-    else if (Database==TEXT("RecoveryDB")) ++Recovery;
+    else if (Database.EndsWith(TEXT("ReadyDB"))) ++Ready;
+    else if (Database.EndsWith(TEXT("ChaseDB"))) ++Chase;
+    else if (Database.EndsWith(TEXT("RecoveryDB"))) ++Recovery;
     else ++Invalid;
 
     const auto Hip=Player->GetSocketLocation(TEXT("pelvis"));

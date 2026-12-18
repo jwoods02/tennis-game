@@ -12,6 +12,13 @@ struct ShotInput
     void Apply(Practice& Player) const;
 };
 
+struct ShotBuffer
+{
+    int Button=INDEX_NONE;
+    double Left=0;
+    void Advance(ShotInput& Input,Phase State);
+};
+
 struct ShotReview
 {
     bool Hit=false;

@@ -1,4 +1,4 @@
-#include "Practice.h"
+#include "Athlete.h"
 
 namespace Tennis
 {
@@ -17,6 +17,50 @@ void Rally::OpenRally(Practice& Near)
             Near.Contact.Z<137 && FVector::Dist2D(Near.Player,Near.Setup)<287) return;
     }
     Near.Receive({.Depth=825,.Width=96,.Height=102,.Pace=2140,.Spin=164});
+}
+
+void Rally::SetFeed()
+{
+    auto& G=Opponent;
+    G.State=Phase::Feeding;
+    G.Duration=96*Step;
+    G.Swing=0.;
+    G.Contact=G.B.P;
+    G.Charge=.28;
+    G.Quality=1.;
+    G.RunCap=AthleteLimits::For(G.Settings.Get(Setting::Movement)).Speed;
+    const auto& Bank=*G.Settings.Athletes;
+    auto& Plan=G.Motion.Plan;
+    Plan.Lead=.49;
+    Plan.PathScale=.78;
+    double Best=BIG_NUMBER;
+    for (int I : Bank.Arms[1])
+    {
+        const auto& C=Bank.Clips[I];
+        if (C.Kind!=MotionKind::Drive) continue;
+        const FVector Reach=C.Palm+C.Shaft*Racquet::PalmToCenter+FVector(BallRadius,0,0);
+        const FVector Hand=C.At(-G.Duration).Joint(19)+C.Position(-G.Duration)*Plan.PathScale;
+        const double Cost=FVector::Dist(Reach,FVector(47,96,G.Contact.Z))+.11*C.Entry.Size2D()+
+            .10*C.Exit.Size2D()+.32*FVector::Dist(Hand,FVector(36,34,125))+C.Effort*12.;
+        if (Cost>=Best) continue;
+        Best=Cost;
+        Plan.Shot=I;
+        Plan.PredictedReach=Reach;
+        Plan.Exit=C.Release;
+    }
+    Plan.Target=G.Contact-Plan.PredictedReach;
+    Plan.Target.Z=0;
+    G.Player=Plan.Target+Plan.Path(Bank,-G.Duration);
+    G.Velocity=Plan.Pace(Bank,-G.Duration);
+    const auto& C=Bank.Clips[Plan.Shot];
+    const FVector Hand=G.Player+C.At(-G.Duration).Joint(19);
+    const Ball Intended=G.B;
+    G.B.Spin=FVector::ZeroVector;
+    G.B.V=(G.Contact-Hand)/G.Duration-FVector::UpVector*(490.5*G.Duration);
+    G.Racket=RacketImpact::Solve(G.B,Intended,1);
+    G.Racket.Axis=FVector::VectorPlaneProject(C.Shaft,G.Racket.Normal).GetSafeNormal();
+    G.Racket.Centre=G.Contact-G.Racket.Normal*BallRadius;
+    for (int I=0;I<96;++I) G.B.Fly(-Step);
 }
 
 void Rally::Tactics(Practice& Receiver,const Practice& Sender)

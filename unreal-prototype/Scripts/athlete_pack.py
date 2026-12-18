@@ -12,7 +12,7 @@ from rally_pack import cuts, frames_for
 from stitch import Trial
 
 pack = root / "Content/Player/Athlete.opt"
-DRIVE, CUT, TURN, SPLIT, STRIDE = range(5)
+DRIVE, CUT, TURN, SPLIT, STRIDE, GATHER = range(6)
 radius = 144
 
 
@@ -51,6 +51,9 @@ def strokes(trial):
         if not 310 < b-a < 600:
             continue
         p = trial.pose
+        mid = (a+b)//2
+        if b-a >= 345 and p[mid, 4, 1]-p[mid, 3, 1] > 22:
+            yield passage(trial, axes, mid, GATHER, 0)
         height = p[:, 13:15, 2].min(axis=1)
         for f in range(a+110, b-110, 2):
             if (height[f] < 16 or norm(trial.velocity[f]) > 165 or p[f, 4, 1]-p[f, 3, 1] < 27
