@@ -29,9 +29,17 @@ void ABaselineHUD::DrawAthlete(const ABaselineGameMode& Mode)
 {
     using namespace Tennis;
     if (Mode.bFrozen) { DrawSettings(Mode); return; }
-    if (Mode.bHideHUD) return;
     const auto& G=Mode.Game;
     const auto& Match=Mode.Match;
+    if (Match.Restart>0 || (G.State==Phase::Feeding && G.FeedNumber>1))
+    {
+        const double Away=Match.Restart>0 ? Match.Restart : Match.Opponent.Swing;
+        const double Duration=Match.Restart>0 ? .19 : .15;
+        auto Curtain=Navy;
+        Curtain.A=1.-FMath::SmoothStep(.024,Duration,Away);
+        if (Curtain.A>0) DrawRect(Curtain,0,0,Canvas->ClipX,Canvas->ClipY);
+    }
+    if (Mode.bHideHUD) return;
     const auto& M=G.Motion;
     const float S=FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/720.f);
     const float W=Canvas->ClipX/S,H=Canvas->ClipY/S,X=W*.5f;
@@ -86,6 +94,7 @@ void ABaselineHUD::DrawAthlete(const ABaselineGameMode& Mode)
         Rect(24,24,225,61);
         Rect(24,24,4,61,TennisBall);
         Text(TEXT("BASELINE"),42,32,16);
+        Text(TEXT("ATHLETE"),165,38,10,TennisBall);
         Text(TEXT("Warm-up   /   California"),42,59,11,Faint);
         Rect(W-270,24,246,61);
         Text(TEXT("WASD  /  Left stick"),W-253,34,13);

@@ -8,6 +8,7 @@
 #include "MovementLab.h"
 #include "RecordedRally.h"
 #include "ShotReview.h"
+#include "AthleteClock.h"
 #include "BaselineGameMode.generated.h"
 
 struct FFootstep
@@ -78,6 +79,7 @@ private:
     Tennis::ShotReview LiveResult;
     Tennis::ShotInput Input;
     Tennis::ShotBuffer QueuedShot;
+    Tennis::AthleteClock Clock;
     TArray<Tennis::ShotInput> TrialInputs;
     int PlaybackIndex=0;
     void Snapshot(FPointSnapshot& State) const;

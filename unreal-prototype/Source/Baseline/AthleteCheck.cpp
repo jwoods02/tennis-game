@@ -1,5 +1,6 @@
 #include "Practice.h"
 #include "ShotReview.h"
+#include "AthleteClock.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 
@@ -15,6 +16,26 @@ Practice Player(const AthleteBank& Bank)
     P.RunCap=AthleteLimits::For(2).Speed;
     P.Assist=true;
     return P;
+}
+
+bool ClockChecks()
+{
+    for (int Rate : {30,60,120})
+    {
+        AthleteClock Clock;
+        double Wall=0, Court=0, Peak=0;
+        for (int I=0;I<Rate*4;++I)
+        {
+            const double Frame=I==Rate ? .08734 : I==2*Rate ? .046 : 1./Rate;
+            const double Time=Clock.Advance(Frame);
+            Wall+=Frame;
+            Court+=Time;
+            Peak=FMath::Max(Peak,Time);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Athlete clock: %d Hz, peak %.2f ms, drift %.4f ms"),Rate,Peak*1000,(Court-Wall)*1000);
+        if (FMath::Abs(Court-Wall)>.0001 || Peak>FMath::Max(.028,1.42/Rate)) return false;
+    }
+    return true;
 }
 
 bool CourtMovement(const AthleteBank& Bank)
@@ -405,7 +426,8 @@ bool CheckAthletes()
     int Count=20;
     FParse::Value(FCommandLine::Get(),TEXT("AthletePoints="),Count);
     Count=FMath::Clamp(Count,1,1000);
-    bool Good=CourtMovement(Bank);
+    bool Good=ClockChecks();
+    Good&=CourtMovement(Bank);
     Good&=OpeningChecks(Bank);
     Good&=ConditionsChecks(Bank);
     Good&=ControlChecks(Bank);

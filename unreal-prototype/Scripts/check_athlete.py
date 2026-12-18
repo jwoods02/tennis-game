@@ -92,6 +92,23 @@ def athlete(rows, side):
           f"· minimum racket clearance {min(gaps):.1f} cm")
 
 
+def rendered_contacts(log, poses):
+    gaps = []
+    for (frame, side), hit in samples(log, "Impact", (0, 1), 12).items():
+        before, after = poses[side, frame-1], poses[side, frame]
+        start, end = before[2], after[2]
+        require(start < 0 <= end and end-start < .017, f"Missing swing frames at impact {frame}")
+        fraction = -start/(end-start)
+        centre = [a + fraction*(b-a) for a, b in zip(before[40:43], after[40:43])]
+        expected = [-hit[4], -hit[5], hit[6]] if side else hit[4:7]
+        gap = math.dist(centre, expected)
+        require(gap < 5., f"Frame {frame}, visible strings miss simulated centre by {gap:.1f} cm")
+        gaps.append(gap)
+    gaps.sort()
+    print(f"Interpolated mesh at impact · string centre error p95 {gaps[int(.95*len(gaps))]:.2f} cm, "
+          f"max {max(gaps):.2f} cm")
+
+
 def audit(log):
     require("Tennis graph passed" in log, "Native graph check did not pass")
     contacts(log)
@@ -99,6 +116,7 @@ def audit(log):
     require(len(rows) >= 600, "Missing athlete skeletal traces")
     for side in (0, 1):
         athlete(rows, side)
+    rendered_contacts(log, rows)
     events = list(map(json.loads, playtest(log).splitlines()))
     shots = [e for e in events if e["event"] == "shot"]
     feeds = [e for e in events if e["event"] == "opening"]

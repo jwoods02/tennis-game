@@ -31,6 +31,7 @@ void ABaselineGameMode::Restore(const FPointSnapshot& State)
     if (auto* Instance=Lab.GraphInstance()) Instance->InitializeAnimation();
     if (auto* Instance=OpponentLab.GraphInstance()) Instance->InitializeAnimation();
     Accumulator=SoundUntil=0;
+    Clock={};
     ImpactSound->Stop();
     for (int I=0;I<Shoes.Num();++I)
     {

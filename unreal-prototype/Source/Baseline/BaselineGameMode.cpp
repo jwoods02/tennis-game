@@ -317,7 +317,9 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
             }
         }
     }
-    const double Elapsed=bFixedFrames ? 1./60 : FMath::Min(DeltaSeconds,.08f)*(bTrial && bSlow ? .25 : 1.);
+    const double Interval=bFixedFrames ? 1./60 :
+        Game.Settings.Athletes ? Clock.Advance(DeltaSeconds) : FMath::Min(DeltaSeconds,.08f);
+    const double Elapsed=Interval*(!bFixedFrames && bTrial && bSlow ? .25 : 1.);
     Accumulator += Elapsed;
     int Steps=0;
     for (;Accumulator>=Tennis::Step;++Steps)
@@ -489,6 +491,11 @@ void ABaselineGameMode::FollowPlayer(double Elapsed)
     }
     // A critically damped follow keeps a hard first step from shaking the whole court.
     const double Target=(Game.Player.Y+Game.Velocity.Y*Accumulator)*.38;
+    if (Game.State==Tennis::Phase::Feeding && Match.Opponent.Swing<=Elapsed)
+    {
+        bCameraSet=false;
+        CameraBack=0;
+    }
     constexpr double Stiffness=9;
     const double Offset=bCameraSet ? CameraY-Target : 0.;
     const double Carry=(CameraSpeed+Stiffness*Offset)*Elapsed;

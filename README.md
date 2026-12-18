@@ -8,7 +8,7 @@ The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the cur
 
 Open **[Tennis Athlete Engine.command](unreal-prototype/Tennis%20Athlete%20Engine.command)** or run `./unreal-prototype/launch.command athlete`. The first launch builds the players and animation databases locally. It needs Unreal Engine 5.9, Xcode and the Metal toolchain. Set `UE_ROOT` if Unreal lives outside `/Users/Shared/Epic Games/UE_5.9`.
 
-You play in blue. Warm up with **WASD** or the **left stick**, then press **Enter** or **A** for a feed. Move towards the bounce before choosing the shot. Once you press, the stick aims and your player tries to complete the approach.
+Look for **ATHLETE** beside **BASELINE** on the warm-up screen. You play in blue. Move with **WASD** or the **left stick**, then press **Enter** or **A** for a feed. Move towards the bounce before choosing the shot. Once you press, the stick aims and your player tries to complete the approach.
 
 - **B** hits topspin. Tap and aim across court for an angle. Hold through contact for a safe return with the default assists. Release in the green for a drive.
 - **Space / A** hits flat, **X** slices and **Y** lobs. Choose a fresh direction to recover as you land.

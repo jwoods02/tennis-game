@@ -10,7 +10,7 @@ Every layer must support complete points with both athletes, rackets, ball, shot
 
 ## 1. Does movement feel right?
 
-**Play the whole point.** Start [Tennis Athlete Engine](../README.md#tennis-athlete-engine-on-mac). Read the opponent, split, chase, prepare the racket, strike, brake and recover under live input. The next ball should find the athlete in a posture they earned. A wrong-footed return, a routine adjustment and a desperate reach need visibly different movement. Compare against the [four filmed examples](footwork-reference.md) and Play Rally. The old rally still looked uncanny. It sets the minimum bar for athleticism.
+**Play the whole point.** Start [Tennis Athlete Engine](../README.md#tennis-athlete-engine-on-mac). Read the opponent, split, chase, prepare the racket, strike, brake and recover under live input. The next ball should find the athlete in a posture they earned. A wrong-footed return, a routine adjustment and a desperate reach need visibly different movement. Use the [four filmed examples](footwork-reference.md) to judge the footwork. The reference notes on [timing and movement](topspin/FINDINGS.md) suggest watching how early a player can leave one stroke to prepare for the next.
 
 **What we retired.** The [three playback panels](../README.md#compare-movement-in-unreal-on-mac) looked almost identical. Both movement settings slid. A procedural planner then kept one foot down through every sprint. James saw a crab walk, loose limbs and a spinning racket. Keep these findings in the [playtest log](playtesting.md#interactive-movement--18-december-2026). A stable shoe is one check within a point.
 
