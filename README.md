@@ -6,20 +6,11 @@ The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the cur
 
 ## Movement Lab on Mac
 
-Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds a local Unreal Pose Search database from the rally recordings. You control one player with a racket on an empty court. [Play Rally](#rally-against-the-cpu-on-mac) stays separate.
+Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds the local Unreal skeletal player and Pose Search database. Look for **MOVEMENT LAB** above the score. [Play Rally](#rally-against-the-cpu-on-mac) stays available as the original comparison.
 
-Run right for a second, push straight back to the left, then release. Watch the outside shoe against the painted line as the hips drop and the player pushes away. Try a short tap and a retreat. The lab has one movement model. We retired the [two earlier settings](docs/playtesting.md#interactive-movement--18-december-2026) after both slid on court.
+Move with WASD or the left stick before starting. Run wide, reverse and watch the outside shoe against a line. **Enter or A** starts the point from the baseline. Try to keep a rally going with B held through contact, then chase a wide ball and recover for the next one. Use [the rally controls](#rally-against-the-cpu-on-mac) for every shot, assist and replay.
 
-| Keyboard | Xbox | Action |
-|---|---|---|
-| WASD | Left stick | Move |
-| R | X | Return to the starting position |
-| C | Y | Switch between court and close views |
-| B | B | Hide or show the racket while keeping the same grip |
-| M | D-pad down | Mark the time, setting, position, input, speed and clip time in `Saved/movement.log` |
-| H | Menu | Hide or show the controls |
-
-The racket motion is inferred. Check how it follows the body through a turn. See [how the lab selects steps](docs/court-capture.md#interactive-movement) for current limitations.
+Press **C** for a close view and again to return to the match camera. **M** or D-pad down marks a moment during a point. **R** retries the last incoming ball and **T** replays your inputs. Look for a change in rhythm between small adjustments and a full sprint, a loaded leg pushing the player back and the free arm helping balance the stroke. The [racket carry and foot contacts](docs/court-capture.md#interactive-movement) are inferred.
 
 ## Compare movement in Unreal on Mac
 
@@ -120,7 +111,7 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 | Command | What it does |
 | --- | --- |
 | `./launch.command compare bake` | Regenerates the local Unreal comparison assets. |
-| `./launch.command movement check` | Drives a sprint and reversal in each direction, an approach and a retreat. Checks trajectory indexing, support, hip movement and racket attachment and saves views in `Saved/Movement*.png`. |
+| `./launch.command movement check` | Drives two reversals, a stop and a 33-second rally. Checks the loaded outside foot, split selection, native pose and grip, and contact events. Append `-Film -FramesTo=8.01` to save turn and rally frames under `Saved/Movement/Frames`. |
 | `./launch.command compare check` | Checks native playback against the capture and saves two views in `Saved/Comparison60.png` and `Saved/Comparison120.png`. |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |

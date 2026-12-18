@@ -90,6 +90,61 @@ bool RecordedRally::Library::LoadPack(bool Slice)
     return !Reader.IsError() && Reader.AtEnd() && Forehands && (Slice ? Slices : Drives && !Steps.IsEmpty());
 }
 
+bool RecordedRally::Library::LoadRuns()
+{
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectContentDir()/TEXT("Player/Runs.opt"))) || Bytes.Num()<12)
+        return false;
+    FMemoryReader Reader(Bytes);
+    int32 Magic, Hz, Count;
+    Reader << Magic << Hz << Count;
+    if (Magic!=0x314e5552 || Hz!=Rate || Count<1) return false;
+    SprintStart=Frames.Num();
+    for (int I=0;I<Count;++I)
+    {
+        if (Reader.TotalSize()-Reader.Tell()<4) return false;
+        int32 Length;
+        Reader << Length;
+        if (Length<Rate || int64(Length)*sizeof(Frame)>uint64(Reader.TotalSize()-Reader.Tell())) return false;
+        const int Start=Frames.AddUninitialized(Length);
+        Reader.Serialize(Frames.GetData()+Start,Length*sizeof(Frame));
+        Recoveries.Add({Start,Start+Length});
+    }
+    for (const auto& Range : Recoveries)
+    {
+        if (Range.Start>=SprintStart)
+        {
+            for (int I=Range.Start+100;I<Range.End-100;++I)
+            {
+                const auto& At=Frames[I];
+                const double D=FMath::Sign(Frames[I-60].Velocity().Y);
+                const int Foot=D>0 ? 14 : 13;
+                if (Frames[I-60].Velocity().Y*D>150 && Frames[I+60].Velocity().Y*D<-120 &&
+                    At.Velocity().Y*D>=0 && Frames[I+1].Velocity().Y*D<0 &&
+                    At.Joint(Foot).Y*D>40 && At.Joint(Foot).Z<15 &&
+                    At.Joint(4).Y-At.Joint(3).Y>22)
+                    Turns[Foot-13].Add(I);
+            }
+        }
+        else
+        {
+            auto Height=[&](int I){ return FMath::Min(Frames[I].Joint(13).Z,Frames[I].Joint(14).Z); };
+            for (int I=Range.Start+40;I<Range.End-45;++I)
+            {
+                const auto& At=Frames[I];
+                const auto& Down=Frames[I+25];
+                if (Height(I)<17 || At.Velocity().Size2D()>180 || At.Joint(4).Y-At.Joint(3).Y<24 ||
+                    Down.Joint(14).Y-Down.Joint(13).Y<48 || At.Joint(9).Z-Down.Joint(9).Z<4) continue;
+                bool Peak=true;
+                for (int J=I-18;J<=I+18;++J) Peak&=Height(I)>=Height(J);
+                if (Peak) { Splits.Add(I); I+=25; }
+            }
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Court landings: %d left, %d right, %d splits"),Turns[0].Num(),Turns[1].Num(),Splits.Num());
+    return Reader.AtEnd() && !Reader.IsError() && Turns[0].Num() && Turns[1].Num() && Splits.Num();
+}
+
 double RecordedRally::Distance(const Frame& Sample, const FQuat& Turn) const
 {
     double Cost = 0;
@@ -132,6 +187,93 @@ RecordedRally::Passage RecordedRally::Run(FVector Velocity, bool Braking) const
     if (Now.Shot==INDEX_NONE && Now.Cursor+40<Now.End)
         Consider(int32(Now.Cursor), Now.End, true);
     for (const auto& Clip : Clips->Steps) Consider(Clip.Start, Clip.End, false);
+    return Choice;
+}
+
+RecordedRally::Passage RecordedRally::Landing(const Practice& Game,bool Split,double Time) const
+{
+    const auto& Options=Split ? Clips->Splits : Clips->Turns[Game.TurnPlant.Side()];
+    const int Offset=FMath::RoundToInt(Time*Rate);
+    Passage Choice;
+    double Best=BIG_NUMBER;
+    for (int Pivot : Options)
+    {
+        const auto& Entry=Clips->Frames[Pivot+Offset];
+        const double Cost=Distance(Entry,FQuat::Identity)+FVector::DistSquared2D(Entry.Velocity(),Game.Velocity)/6400.;
+        if (Cost>=Best) continue;
+        Best=Cost;
+        Choice.Pivot=Pivot;
+        Choice.Cursor=Pivot+Offset;
+        Choice.End=Pivot+(Split ? 45 : 100);
+        Choice.Blend=Split ? .12 : FMath::Min(.16,Game.TurnPlant.Duration*.52);
+        Choice.Split=Split;
+        Choice.Speed=1.;
+    }
+    return Choice;
+}
+
+RecordedRally::Passage RecordedRally::Chase(const Practice& Game)
+{
+    Practice Future=Game;
+    auto Project=[&](int Ticks)
+    {
+        for (int I=0;I<Ticks;++I)
+        {
+            Future.Move(Game.PreviousStick);
+            ++Future.Frame;
+            Future.Swing+=Step;
+        }
+        return Future.Player-Game.Player;
+    };
+    const FVector Near=Project(38), Far=Project(39);
+    const double Peak=FMath::Max(Game.Velocity.Size2D(),Future.Velocity.Size2D());
+    const double RunWeight=FMath::SmoothStep(270.,430.,Peak);
+    const auto& Current=Active.Last();
+    const FVector Left=Body.Ankle[0]-Game.Player, Right=Body.Ankle[1]-Game.Player;
+    const FVector Hand=Body.Wrist[1]-Game.Player;
+    Passage Choice;
+    double Best=BIG_NUMBER;
+    for (const auto& C : Clips->Candidates)
+    {
+        const bool Continue=Current.Shot==INDEX_NONE && Current.End==C.End && FMath::Abs(Current.Cursor-C.Start)<=2.1;
+        const double Angle=FMath::Clamp(FMath::Atan2((C.Far^Far).Z+(C.Near^Near).Z,
+            (C.Far|Far)+(C.Near|Near)),-.85,.85);
+        const FQuat Turn=Continue ? Current.Turn : FQuat(FVector::UpVector,Angle);
+        const double Scale=FMath::Clamp((Far.Size2D()+Near.Size2D())/FMath::Max(1.,C.Far.Size2D()+C.Near.Size2D()),.72,1.24);
+        const double Path=FVector::DistSquared2D(Near,Turn.RotateVector(C.Near)*Scale)
+            +FVector::DistSquared2D(Far,Turn.RotateVector(C.Far)*Scale);
+        const double Entry=FVector::DistSquared2D(Game.Velocity,Turn.RotateVector(Clips->Frames[C.Start].Velocity())*Scale);
+        double Cost=Path/225.+Entry/14400.+Angle*Angle*6.+FMath::Square((Scale-1.)*7.)
+            + (C.Sprint ? 8.*(1.-RunWeight) : 10.*RunWeight);
+        if (!Continue)
+        {
+            if (Cost>=Best) continue;
+            const auto& At=Clips->Frames[C.Start];
+            const auto& Ahead=Clips->Frames[C.Start+6];
+            if (Turn.RotateVector(At.Joint(4)-At.Joint(3)).Y<-14) continue;
+            for (int I=0;I<2;++I)
+            {
+                const auto Relative=(Ahead.Joint(13+I)-At.Joint(13+I))*(Rate/6.);
+                const auto Travel=Game.Velocity+Turn.RotateVector(Relative)*Scale;
+                Cost+=FMath::Min(8.,FVector::DistSquared2D(Travel,AnkleSpeed[I])/90000.);
+            }
+            Cost+=5.+(FVector::DistSquared(Left,Turn.RotateVector(C.Left))
+                +FVector::DistSquared(Right,Turn.RotateVector(C.Right)))/625.
+                +FVector::DistSquared(Hand,Turn.RotateVector(C.Hand))/1225.
+                +Distance(Clips->Frames[C.Start],Turn)*.24;
+            if (Current.End==C.End && C.Start<Current.Cursor && C.Start>Current.Cursor-Rate*.35) Cost+=16.;
+        }
+        if (Cost>=Best) continue;
+        Best=Cost;
+        Choice=Continue ? Current : Passage{};
+        Choice.Cursor=Continue ? Current.Cursor : C.Start;
+        Choice.End=C.End;
+        Choice.Speed=Scale;
+        Choice.Turn=Turn;
+        Choice.Blend=.15;
+    }
+    ++Searches;
+    if (Choice.Cursor>=Clips->SprintStart) ++Sprints;
     return Choice;
 }
 
@@ -183,7 +325,7 @@ RecordedRally::Passage RecordedRally::Prepare(const Practice& Game, double Phase
     return Choice;
 }
 
-void RecordedRally::Advance(const Practice& Game, int32 Point)
+void RecordedRally::Advance(const Practice& Game, int32 Point, double OpponentIn)
 {
     if (Feed!=Point)
     {
@@ -193,6 +335,11 @@ void RecordedRally::Advance(const Practice& Game, int32 Point)
             Active.AddDefaulted();
         }
         SearchIn = TurnIn = 0;
+        Feet[0]=Feet[1]={};
+        LastPlant=1;
+        Gather=0;
+        Backhand=INDEX_NONE;
+        AnkleSpeed[0]=AnkleSpeed[1]=FVector::ZeroVector;
         Feed = Point;
     }
     const double Speed = Game.Velocity.Size2D();
@@ -213,7 +360,47 @@ void RecordedRally::Advance(const Practice& Game, int32 Point)
     const double Finish = .43+.08*FMath::SmoothStep(1300.,2100.,Game.Delivery.Forward);
     const bool Swinging = SinceHit<Finish;
     const bool Loading = Game.Holding && Game.HitFrame && Game.ContactIn()<=.68;
-    if (Loading || Swinging)
+    const bool Lab=!Clips->Candidates.IsEmpty();
+    const bool Cutting=Lab && Game.TurnPlant.Active() && (Game.TurnPlant.Time<.08 || Speed>70);
+    if (Lab)
+    {
+        const bool Read=Incoming && Game.HitFrame && Game.Side<0 && Game.ContactIn()>0 && !Game.Released;
+        const double Want=Read ? 1.-FMath::SmoothStep(.56,.95,Game.ContactIn()) : 0.;
+        Gather=FMath::FInterpConstantTo(Gather,Want,Step,6.);
+        if (Gather==0) Backhand=INDEX_NONE;
+        else if (Backhand==INDEX_NONE)
+        {
+            double Best=BIG_NUMBER;
+            for (const auto& Stroke : Clips->Swings)
+            {
+                if (Stroke.Side>0 || Stroke.Slice) continue;
+                const int Index=Stroke.Center-Rate/2;
+                const auto& At=Clips->Frames[Index];
+                const double Cost=Distance(At,FQuat::Identity)+FVector::DistSquared(At.Joint(7),At.Joint(8))/100.
+                    +FMath::Square((At.Joint(8).Z-105.)/8.);
+                if (Cost<Best) { Backhand=Index; Best=Cost; }
+            }
+        }
+    }
+    const bool CanSplit=Lab && !Cutting && !Loading && !Swinging && Speed<180 && Game.State==Phase::Outgoing;
+    if (CanSplit && OpponentIn>0 && OpponentIn<=.15 && !Active.Last().Split)
+    {
+        Active.Add(Landing(Game,true,-OpponentIn-.035));
+        ++SplitSteps;
+        SearchIn=0;
+    }
+    const bool LandingSplit=Active.Last().Split && Active.Last().Cursor<Active.Last().Pivot+30;
+    if (Cutting && !Swinging && (!Loading || Game.ContactIn()>.36))
+    {
+        if (Active.Last().Pivot==INDEX_NONE || Active.Last().Split || Game.TurnPlant.Time<LastPlant)
+        {
+            Active.Add(Landing(Game,false,Game.TurnPlant.Time));
+            ++Cuts;
+        }
+        Active.Last().Cursor=Active.Last().Pivot+Game.TurnPlant.Time*Rate;
+        SearchIn=0;
+    }
+    else if (Loading || Swinging)
     {
         const int32 Current = Active.Last().Shot;
         const bool ReleasedMiss = Game.Swing<=Step && !Game.Committed && Game.State!=Phase::Outgoing;
@@ -230,29 +417,43 @@ void RecordedRally::Advance(const Practice& Game, int32 Point)
         Clip.Speed = Swinging ? 1. : 0.;
         SearchIn = 0;
     }
+    else if (LandingSplit && Speed<230)
+    {
+        SearchIn=0;
+    }
     else if (Speed<35 || (Speed<110 && Deceleration>180))
     {
         if (!Active.Last().Ready())
         {
             Passage& Ready = Active.AddDefaulted_GetRef();
             Ready.Blend = .30;
-            FVector Feet = (Joints[13]+Joints[14])*.5;
-            Feet.Z = 0;
-            Ready.LoadSide = Feet.Y<0 ? 1. : -1.;
-            Ready.Shift = (Feet-Game.Velocity*.05).GetClampedToMaxSize(7.);
+            FVector Midpoint = (Joints[13]+Joints[14])*.5;
+            Midpoint.Z = 0;
+            Ready.LoadSide = Midpoint.Y<0 ? 1. : -1.;
+            Ready.Shift = (Midpoint-Game.Velocity*.05).GetClampedToMaxSize(7.);
         }
         SearchIn = 0;
     }
     else if (SearchIn<=0)
     {
         const FVector Forecast = (Game.Effort*.07).GetClampedToMaxSize(FMath::Min(60.,Speed*.4));
-        const Passage Next = Run(Game.Velocity+Forecast,Deceleration>0);
+        const Passage Next = Clips->Candidates.IsEmpty() ? Run(Game.Velocity+Forecast,Deceleration>0) : Chase(Game);
         if (Next.Age>0) Active.Last() = Next;
         else Active.Add(Next);
         SearchIn = .13;
     }
     while (Active.Num()>1 && Active[1].Age>=Active[1].Blend) Active.RemoveAt(0,1,EAllowShrinking::No);
+    const bool HasHistory=!Feet[0].Prev.IsNearlyZero();
+    const FVector Previous[]={Body.Ankle[0],Body.Ankle[1]};
     Sample(Game);
+    if (Lab)
+    {
+        Support(Game);
+        for (int I=0;I<2;++I)
+            if (HasHistory)
+                AnkleSpeed[I]=FMath::Lerp(AnkleSpeed[I],((Body.Ankle[I]-Previous[I])/Step).GetClampedToMaxSize(1600.),.16);
+    }
+    LastPlant=Game.TurnPlant.Time;
 }
 
 FQuat RecordedRally::Stance(const Passage& Clip, FVector* Out) const
@@ -331,6 +532,15 @@ void RecordedRally::Sample(const Practice& Game)
             for (int I=0; I<Points; ++I)
                 Target[I] = Clip.Turn.RotateVector(FMath::Lerp(A.Joint(I),B.Joint(I),T))+Shift;
         }
+        if (Backhand!=INDEX_NONE && Clip.Shot==INDEX_NONE)
+        {
+            const auto& Carry=Clips->Frames[Backhand];
+            const FVector Offset=(Target[3]+Target[4]-Carry.Joint(3)-Carry.Joint(4))*.5;
+            for (int I : {3,4,5,6,7,8,19,20})
+                Target[I]=FMath::Lerp(Target[I],Carry.Joint(I)+Offset,Gather);
+            Hold=FQuat::Slerp(Hold,Carry.Racket(),Gather);
+            Support=Gather;
+        }
         const double Weight = &Clip==&Active[0] ? 1. : FMath::SmoothStep(0.,Clip.Blend,Clip.Age);
         // Either face normal draws the same strings. Pick one roll for the whole transition.
         const FQuat Flipped = Hold*FQuat(1.,0.,0.,0.);
@@ -379,6 +589,62 @@ void RecordedRally::Sample(const Practice& Game)
     Grip.Axis = Racket.GetAxisX();
     Grip.Face = Racket.GetAxisY();
     HoldRecordedRacket(Body,Grip);
+}
+
+void RecordedRally::Support(const Practice& Game)
+{
+    const auto& Plant=Game.TurnPlant;
+    const FVector Pivot(15,0,-13.4657);
+    if (Plant.Active() && Plant.Time<LastPlant)
+    {
+        const double Side=Plant.Side() ? 1. : -1.;
+        const double Width=42.+6.*FMath::SmoothStep(250.,500.,FMath::Abs(Plant.Entry));
+        Brace=FVector(Game.Player.X+Game.Velocity.X*Plant.Duration*.5,Plant.StopY+Side*Width,13.4657)
+            +FRotator(0,Side*12.,0).RotateVector(Pivot);
+    }
+    for (int I=0;I<2;++I)
+    {
+        auto& Foot=Feet[I];
+        auto& Rotation=Body.Foot[I];
+        if (Plant.Active() && I==Plant.Side())
+        {
+            auto Flat=Rotation.Rotator();
+            Flat.Pitch=FMath::Min(Flat.Pitch,0.);
+            const double Load=FMath::SmoothStep(-.18,-.09,Plant.Time)*(1.-FMath::SmoothStep(.08,.2,Plant.Time));
+            Rotation=FQuat::Slerp(Rotation,Flat.Quaternion(),Load);
+        }
+        const FVector Toe=Rotation.RotateVector(Pivot);
+        const FVector Heel=Rotation.RotateVector(FVector(-6,0,-13.4657));
+        const FVector Raw=Body.Ankle[I]+Toe;
+        const double Height=Body.Ankle[I].Z+FMath::Min(Toe.Z,Heel.Z);
+        const double Speed=FVector::Dist2D(Raw,Foot.Prev)/Step;
+        Foot.Prev=Raw;
+        if (Foot.Planted && (Height>4 || Speed>240 || FVector::Dist2D(Foot.Anchor,Raw)>10)) Foot.Planted=false;
+        if (!Foot.Planted && Height<2.5 && Speed<95)
+        {
+            Foot.Anchor=Raw;
+            Foot.Planted=true;
+        }
+        FVector Target=Body.Ankle[I];
+        if (Foot.Planted)
+        {
+            const double Weight=1.-FMath::SmoothStep(4.,10.,FVector::Dist2D(Foot.Anchor,Raw));
+            Target=FMath::Lerp(Target,Foot.Anchor-Toe,Weight);
+            Target.Z=Body.Ankle[I].Z-Height*(1.-FMath::SmoothStep(1.,4.,Height));
+        }
+        if (Plant.Active() && I==Plant.Side())
+        {
+            const double Weight=FMath::SmoothStep(-.19,-.095,Plant.Time)*(1.-FMath::SmoothStep(.085,.22,Plant.Time));
+            Target=FMath::Lerp(Target,Brace-Toe,Weight);
+            Foot.Planted=false;
+        }
+        Target.Z=FMath::Max(Target.Z,-FMath::Min(Toe.Z,Heel.Z));
+        if (Target.Equals(Body.Ankle[I],.001)) continue;
+        const FVector Top=Body.Thigh[I];
+        const auto Leg=BendPoint(Top,Target,Body.Knee[I],42.572,40.197);
+        Body.Knee[I]=Leg.Key;
+        Body.Ankle[I]=Leg.Value;
+    }
 }
 
 void RecordedRally::Draw(UProceduralMeshComponent& Athlete, bool Far) const

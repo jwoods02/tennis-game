@@ -7,7 +7,7 @@
 #include "PoseSearch/PoseSearchDatabase.h"
 #include "PoseSearch/PoseSearchSchema.h"
 #include "PoseSearch/PoseSearchFeatureChannel_Position.h"
-#include "PlayerSkin.h"
+#include "CourtRig.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimData/IAnimationDataController.h"
 #include "Animation/Skeleton.h"
@@ -24,88 +24,6 @@ namespace
 using namespace Tennis;
 using namespace Tennis::PlayerSkin;
 constexpr int Rate=200;
-constexpr double UpperLeg=42.572, LowerLeg=40.197, HipHeight=97.6847;
-
-struct Joint
-{
-    FName Name;
-    int Parent, Source;
-    FVector Rest;
-};
-
-struct Rig
-{
-    TArray<Joint> Joints;
-    int Map[BoneCount]{};
-
-    explicit Rig(bool WithRacket=false)
-    {
-        Joints.Add({TEXT("root"),-1,-1,FVector::ZeroVector});
-        auto Add=[&](FString Name,int Parent,int Source,V Rest)
-        {
-            Map[Source]=Joints.Add({FName(*Name),Parent,Source,Rest});
-            return Map[Source];
-        };
-        int Hip=Add(TEXT("pelvis"),0,Pelvis,{});
-        int Back=Add(TEXT("waist"),Hip,Waist,V(0,0,16.8));
-        int Torso=Add(TEXT("chest"),Back,Chest,V(0,0,48));
-        int Throat=Add(TEXT("neck"),Torso,Neck,V(0,0,58));
-        Add(TEXT("head"),Throat,Head,V(0,0,70));
-        for (int I=0;I<2;++I)
-        {
-            const int Base=SpineCount+I*LimbCount;
-            const double Side=I ? 1. : -1.;
-            auto LimbJoint=[&](const TCHAR* Name,int Parent,int Source,V Rest)
-            {
-                return Add(FString(Name)+(I ? TEXT("_r") : TEXT("_l")),Parent,Base+Source,Rest);
-            };
-            const V Shoulder(0,Side*20,48), Bend(0,Side*50.34,48);
-            int Clavicle=LimbJoint(TEXT("collar"),Torso,Collar,Shoulder);
-            LimbJoint(TEXT("yoke"),Clavicle,Yoke,Shoulder);
-            int Upper=LimbJoint(TEXT("upperarm"),Clavicle,Biceps,Shoulder);
-            LimbJoint(TEXT("elbow"),Upper,Elbow,Bend);
-            int Lower=LimbJoint(TEXT("lowerarm"),Upper,Forearm,Bend);
-            int Palm=LimbJoint(TEXT("hand"),Lower,Hand,V(0,Side*77.315,48));
-            if (WithRacket)
-            {
-                for (int D=0;D<5;++D)
-                {
-                    const auto& K=Knuckles[D];
-                    V Rest(K[0],Side*(77.315+K[1]),48+K[2]);
-                    int Parent=Palm;
-                    for (int J=0;J<3;++J)
-                    {
-                        Parent=LimbJoint(*FString::Printf(TEXT("finger_%d_%d"),D,J),Parent,Fingers+D*3+J,Rest);
-                        if (J<2) Rest.Y+=Side*Length[D][J];
-                    }
-                }
-                if (I) Joints.Add({TEXT("racket"),Palm,-1,V(0,85.815,48)});
-            }
-            else
-                for (int J=Fingers;J<LimbCount;++J) Map[Base+J]=Palm;
-
-            const V Top(.53,Side*9.01,-1.45), Mid=Top-V::UpVector*UpperLeg;
-            LimbJoint(TEXT("socket"),Hip,Socket,Top);
-            LimbJoint(TEXT("fold"),Hip,Fold,Top);
-            int Leg=LimbJoint(TEXT("thigh"),Hip,Thigh,Top);
-            LimbJoint(TEXT("knee"),Leg,Knee,Mid);
-            int Shin=LimbJoint(TEXT("calf"),Leg,Calf,Mid);
-            Map[Base+Toe]=LimbJoint(TEXT("foot"),Shin,Shoe,Mid-V::UpVector*LowerLeg);
-        }
-    }
-
-    void Bind(FReferenceSkeleton& Ref) const
-    {
-        FReferenceSkeletonModifier Edit(Ref,nullptr);
-        for (const auto& J : Joints)
-        {
-            V Local=J.Rest;
-            if (J.Parent==0) Local.Z+=HipHeight;
-            if (J.Parent>0) Local-=Joints[J.Parent].Rest;
-            Edit.Add(FMeshBoneInfo(J.Name,J.Name.ToString(),J.Parent),FTransform(Local));
-        }
-    }
-};
 
 bool BuildMesh(USkeletalMesh& Mesh,USkeleton& Skeleton,const Rig& Rigging,UMaterial* Kit)
 {
@@ -247,29 +165,12 @@ bool BakeClip(UAnimSequence& Sequence,USkeleton& Skeleton,const Rig& Rigging,con
 {
     TArray<Track> Tracks;
     Tracks.SetNum(Rigging.Joints.Num());
-    TArray<FTransform> Global;
-    Global.SetNum(Tracks.Num());
-    for (const HumanPose& P : Samples)
+    TArray<FTransform> Local;
+    for (int I=0;I<Samples.Num();++I)
     {
-        Bone Bones[BoneCount];
-        PoseBones(P,Bones);
-        Global[0]=FTransform(V(P.Hip.X+1250,P.Hip.Y,0));
-        Tracks[0].Append(Global[0]);
-        for (int I=1;I<Tracks.Num();++I)
-        {
-            const auto& J=Rigging.Joints[I];
-            if (J.Source<0)
-            {
-                const FTransform& Handle=Handles[Tracks[I].Positions.Num()];
-                Global[I]=FTransform(Handle.GetRotation(),Handle.GetLocation()+V(1250,0,0));
-                Tracks[I].Append(Global[I].GetRelativeTransform(Global[J.Parent]));
-                continue;
-            }
-            const auto& B=Bones[J.Source];
-            const Q Rotation=FRotationMatrix::MakeFromXY(B.X,B.Y).ToQuat();
-            Global[I]=FTransform(Rotation,B.Origin+Rotation.RotateVector(J.Rest)+V(1250,0,0));
-            Tracks[I].Append(Global[I].GetRelativeTransform(Global[J.Parent]));
-        }
+        Rigging.LocalPose(Samples[I],Handles.IsEmpty() ? FTransform::Identity : Handles[I],Local);
+        Local[0].AddToTranslation(V(1250,0,0));
+        for (int J=0;J<Tracks.Num();++J) Tracks[J].Append(Local[J]);
     }
     Sequence.SetSkeleton(&Skeleton);
     auto& Controller=Sequence.GetController();
@@ -309,10 +210,10 @@ bool Save(UObject* Object)
 
 bool BakeSteps()
 {
-    constexpr int Hz=50, Stride=Rate/Hz;
+    constexpr int Hz=RecordedRally::Library::IndexHz, Stride=Rate/Hz;
     auto* Kit=LoadObject<UMaterial>(nullptr,TEXT("/Game/MovementStudy/M_CourtKit.M_CourtKit"));
     RecordedRally::Library Library;
-    if (!Kit || !Library.LoadPack(false)) return false;
+    if (!Kit || !Library.LoadPack(false) || !Library.LoadRuns()) return false;
     const Rig Rigging(true);
     auto* Skeleton=StudyAsset<USkeleton>(TEXT("MovementSkeleton"));
     auto* Mesh=StudyAsset<USkeletalMesh>(TEXT("MovementPlayer"));
@@ -350,21 +251,6 @@ bool BakeSteps()
         Samples.Add(Body);
         Handles.Emplace(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
     };
-    RecordedRally Idle(Library);
-    Practice Waiting;
-    int IdleTicks=0;
-    for (int I=0;I<Hz*4/5;++I)
-    {
-        const int Target=1+FMath::RoundToInt(I/(Hz*Step));
-        while (IdleTicks<Target)
-        {
-            Idle.Advance(Waiting,0);
-            ++IdleTicks;
-        }
-        Append(Idle.CurrentBody(),Idle.Grip);
-    }
-    Samples.Add(HumanPose(Samples[0]));
-    Handles.Add(FTransform(Handles[0]));
     for (const auto& Range : Library.Recoveries)
     {
         const int First=Samples.Num();
@@ -381,14 +267,6 @@ bool BakeSteps()
             HoldRecordedRacket(Body,Grip);
             Append(Body,Grip);
             Root+=Frame.Velocity()/Hz;
-        }
-        const int End=Samples.Num();
-        TArray<HumanPose> Run(Samples.GetData()+First,End-First);
-        RetargetLegs(Run,true,Stride);
-        for (int J=First;J<End;++J)
-        {
-            Handles[J].AddToTranslation(Run[J-First].Hip-Samples[J].Hip);
-            Samples[J]=Run[J-First];
         }
         FPoseSearchDatabaseAnimationAsset Entry;
         Entry.AnimAsset=Sequence;

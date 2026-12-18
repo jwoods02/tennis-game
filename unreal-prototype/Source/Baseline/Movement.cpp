@@ -15,6 +15,35 @@ FVector Practice::ProjectReach(FVector Direction) const
     return Plant.Contact-Plant.Player;
 }
 
+void LateralPlant::Advance(double Position,double Before,double Wanted,double Brake,double& After)
+{
+    const bool Reverse=Before*Wanted<0 && FMath::Abs(Wanted)>90;
+    const bool Gather=FMath::Abs(Before)>320 && FMath::Abs(Wanted)<60;
+    if (!Active() && FMath::Abs(Before)>210 && (Reverse || Gather))
+    {
+        Entry=Before;
+        Duration=FMath::Clamp(FMath::Abs(Entry)/Brake*(Reverse ? 1. : .5/(.5+.4/6)),.20,.46);
+        Time=-Duration;
+        // Integral of the braking curve below, with the half-step offset for semi-implicit motion.
+        StopY=Position+Entry*(Duration*(.5+.4/6)-.5*Step);
+    }
+    if (!Active()) return;
+    if ((Time<0 && Wanted*Entry>0 && FMath::Abs(Wanted)>90) || FMath::Abs(Position)>=550.)
+    {
+        Time=1;
+        return;
+    }
+    Time+=Step;
+    if (Time<0)
+    {
+        const double T=1.+Time/Duration;
+        After=Entry*(1.-T)*(1.+.4*T);
+    }
+    else if (Time<Step) After=0;
+    else if (Time<.12 && After*Entry<0)
+        After=FMath::Lerp(Before,After,.62+.38*FMath::SmoothStep(0.,.12,Time));
+}
+
 void Practice::Move(FVector Stick)
 {
     const Athletics& Body=Athletics::For(Settings);
@@ -58,6 +87,8 @@ void Practice::Move(FVector Stick)
     const double Push=Grip*((Body.Push-Body.Fade*Speed/Body.Top)*PushOff);
     const FVector Before=Velocity;
     Velocity+=(Desired-Velocity).GetClampedToMaxSize((Braking ? Brake : Push)*Step);
+    if (Settings.PlantTurns && (TurnPlant.Active() || FMath::Abs(Before.Y)>FMath::Abs(Before.X)*2.))
+        TurnPlant.Advance(Player.Y,Before.Y,Desired.Y,Brake,Velocity.Y);
     if (Tracking && Assist)
     {
         const double Travel=Velocity.Size2D()*Step;

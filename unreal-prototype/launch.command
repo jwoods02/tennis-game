@@ -77,7 +77,7 @@ case $mode in
       [[ -s $assets/$asset.uasset ]] || rebuild=1
     done
     for input in Content/Player/{Continuous.opt,Athlete.skin,M_Player.uasset} \
-                 Source/Baseline/{BakeMovementCommandlet.cpp,ContinuousCapture.cpp,PlayerSkin.h,Skin.cpp,PlayerKinematics.h}; do
+                 Source/Baseline/{BakeMovementCommandlet.cpp,CourtRig.h,ContinuousCapture.cpp,PlayerSkin.h,Skin.cpp,PlayerKinematics.h}; do
       [[ $input -nt $assets/Grounded.uasset ]] && rebuild=1
     done
     if (( rebuild )) || [[ ${1:-} == bake ]]; then
@@ -88,15 +88,18 @@ case $mode in
       for asset in MovementSkeleton MovementPlayer CourtSteps StepSchema StepDatabase; do
         [[ -s $assets/$asset.uasset ]] || rebuild=1
       done
-      for input in Content/Player/Rally.opt Source/Baseline/{RecordedRally.cpp,Grasp.h} $assets/Grounded.uasset; do
+      for input in Content/Player/{Rally,Runs}.opt Source/Baseline/{RecordedRally.cpp,RecordedRally.h,Grasp.h} $assets/Grounded.uasset; do
         [[ $input -nt $assets/StepDatabase.uasset ]] && rebuild=1
       done
       if (( rebuild )) || [[ ${1:-} == bake ]]; then
         "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/steps.log"
       fi
       if [[ ${1:-} == check ]]; then
-        "$editor" $court $screen -MovementLab -LabCheck -unattended "-abslog=$PWD/Saved/movement-check.log"
+        shift
+        "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -MovementLab -LabCheck -ModelContextProtocolPort=18763 -unattended \
+          -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005 "-abslog=$PWD/Saved/movement-check.log" "$@"
         grep 'Movement Lab passed' Saved/movement-check.log
+        python3 -B Scripts/check_recorded.py Saved/movement-check.log
       elif [[ ${1:-} != bake ]]; then
         open -n "${editor%/Contents/*}" --args $court $screen -MovementLab "-abslog=$PWD/Saved/movement.log" "$@"
       fi

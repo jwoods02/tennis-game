@@ -106,6 +106,7 @@ void Rally::Start(Practice& Near)
     VaryOpening(Near);
     ReadBall(Near);
     Opponent=Practice{};
+    Opponent.Settings.PlantTurns=Settings.PlantTurns;
     Opponent.Settings.Values[int(Setting::Movement)]=Settings.Get(Setting::Movement);
     Opponent.B=Opposite(Near.B);
     Opponent.State=Phase::Outgoing;

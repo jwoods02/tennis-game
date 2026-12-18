@@ -1,18 +1,16 @@
 # Playtesting
 
-Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
+Play full points at game speed. Start with what the player felt, then use the point logs and replay to investigate. These are observations from small sessions, not estimates of match difficulty.
 
 ## Interactive movement · 18 December 2026
 
 **James rejected both settings in `94fca79`.** Both slid, direction changes lacked weight and neither felt close to the existing rally. The settings felt almost identical. The earlier check confirmed a difference in braking distance and that the feet moved. It missed whether the shoe stayed still against the court.
 
-**Current experiment.** [Movement Lab](../README.md#movement-lab-on-mac) has one athlete with planned foot placement. Judge a single reversal against Play Rally. Watch for the hips settling over the outside shoe, then moving away before that shoe releases. Check for a repetitive cadence, a knee snapping straight or racket carriage at odds with the stride. M or D-pad down marks a snapshot. Full input replay is still on the roadmap.
+**James rejected the planned steps in `4b2ea95`.** The athlete plodded sideways, lacked a convincing push out of turns and handled the racket awkwardly. The previous test had caught a doubled root displacement and reduced measured shoe travel to 4.2 cm over 380 frames. It also rewarded keeping one shoe down at all speeds. The athlete lost the flight, hip rotation and weight shifts of the [filmed examples](footwork-reference.md).
 
-**How we caught the slide.** The database reported 149.56 cm of lateral travel over 320 ms at 89.44 s in CourtSteps. The recorded path moved 74.78 cm. Locking the root during indexing fixed the doubled distance. Replaying the same inputs still showed slipping through clip changes, so the lab now plans support separately.
+**Current experiment.** [Movement Lab](../README.md#movement-lab-on-mac) now includes the live rally. Play a few points normally. Watch the opponent hit, chase a wide ball, strike and recover for a ball behind you. Mark where the illusion breaks with M or D-pad down. R retries the incoming ball and T plays back the last inputs. Check whether the player turned into an actual run, which foot arrested the momentum and whether the free arm and racket belonged to that movement.
 
-**What the automated check measures.** Sample each forefoot at 60 Hz. For each pair of frames, take the smaller horizontal travel among forefeet within 1.5 cm of the court in both frames. Count pairs with no qualifying foot separately. Over the 380-frame right-first route the rejected A accumulated 822 cm of travel, B accumulated 1,013 cm and the new lab accumulated 4.2 cm. The new lab uses different speed limits and travels a different distance. This is a diagnostic for skating, not a comparison of realism. It can miss the other foot sliding. Check the outside forefoot separately from frames 101–115 as the player brakes and pushes back. Check the mirrored run as well.
-
-The new lab carried 81 cm into the turn, close to A’s 79 cm. The change to judge is the visible transfer of weight. The solver currently keeps at least one foot down even at top speed. Compare cadence and the brief flight between running steps with [filmed footwork](footwork-reference.md) before treating this as sprint motion.
+**Automated checks.** The warm-up drives two changes of direction and a release to neutral. Sample the actual outside forefoot on the rendered skeleton through the loaded interval around each reversal. Measure hip height and lateral support at the change of sign. Then run a seeded competitive exchange and check the selected movements, final skeletal joints, grip and shot contacts. No threshold can approve the feel.
 
 <details>
 <summary>Retired settings and scripted results at 94fca79</summary>
