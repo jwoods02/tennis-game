@@ -46,6 +46,7 @@ void LateralPlant::Advance(double Position,double Before,double Wanted,double Br
 
 void Practice::Move(FVector Stick)
 {
+    if (Settings.Athletes) return Motion.Move(*this,Stick);
     const Athletics& Body=Athletics::For(Settings);
     const double Speed=Velocity.Size2D();
     const double Grip=B.Court.Traction;

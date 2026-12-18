@@ -6,6 +6,13 @@
 namespace Tennis
 {
 struct Practice;
+enum class Event;
+
+struct AthleteLimits
+{
+    double Speed=602, Drive=1910, Brake=1810, Turn=1610;
+    static AthleteLimits For(int Preset);
+};
 enum class MotionKind : uint8 { Drive, Cut, Turn, Split, Stride };
 enum class Footwork : uint8 { Ready, Launch, Shuffle, Crossover, Sprint, Retreat, Stop, Reverse, Split, Approach, Load, Strike, Land, Recover };
 enum class StrokeForm : uint8 { Block, Rally, Drive, Running, Stretch, Crowded };
@@ -68,16 +75,27 @@ struct TennisAthlete
     int Support=3, Pivot=INDEX_NONE, Split=INDEX_NONE;
     double FeetPhase=0, Moving=0, StepTime=0, SplitTime=1, TurnRate=1;
     double Hips=0, Shoulders=0, Load=0, Momentum=0;
+    double SplitCooldown=0, TurnScale=1, ShotLead=.275, Held=0, RecoveryTime=0;
+    double StartSpeed=0, IntentTime=0;
+    FVector Recovery{}, LastIntent{};
     bool Reversing=false;
     FVector LastAim{}, Direction{};
     bool AimHeld=false;
 
     void Move(Practice& Game,FVector Stick);
+    void FindWindow(Practice& Game);
     void Intercept(Practice& Game,FVector Stick);
+    bool Prepare(Practice& Game,Stroke Type,FVector Stick);
+    void Commit(Practice& Game);
+    Event Advance(Practice& Game,FVector Stick);
+    FVector Target(const Practice& Game) const;
+    void StrikePath(Practice& Game) const;
+    const TCHAR* ReachIssue(const Practice& Game,FVector Reach) const;
     void ReadOpponent(Practice& Game,double Left);
     double PhaseTime(const Practice& Game) const;
     FVector ApproachVelocity(const Practice& Game,double Remaining) const;
-    void PlanRecovery(Practice& Game,FVector& Stick);
+    FVector Recover(Practice& Game,double Left,FVector Stick,bool Automatic);
+    double StrokeWeight(const Practice& Game) const;
 private:
     void Plant(Practice& Game,FVector Desired,FVector& Next,double Brake);
     void UpdateBody(Practice& Game,FVector Desired,FVector Before);

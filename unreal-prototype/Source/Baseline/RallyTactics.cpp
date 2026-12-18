@@ -1,0 +1,94 @@
+#include "Practice.h"
+
+namespace Tennis
+{
+void Rally::OpenRally(Practice& Near)
+{
+    Near.RunCap=AthleteLimits::For(Near.Settings.Get(Setting::Movement)).Speed;
+    for (int Try=0;Try<8;++Try)
+    {
+        const double Sign=Random.FRand()<.5 ? -1. : 1.;
+        const double Lane=Sign*(Played==0 ? 117. : Random.FRandRange(67.f,275.f));
+        const double Start=Random.FRandRange(-105.f,105.f);
+        const double Pace=Random.FRandRange(2070.f,2470.f);
+        Near.Receive({.Depth=Random.FRandRange(694.f,906.f),.Width=Lane,.Height=103,.Pace=Pace,
+            .Spin=Random.FRandRange(111.f,212.f),.From=Start});
+        if (Near.FirstBounce && Near.HitFrame && Near.ContactIn()>1.1 && Near.Contact.Z>=53 &&
+            Near.Contact.Z<137 && FVector::Dist2D(Near.Player,Near.Setup)<287) return;
+    }
+    Near.Receive({.Depth=825,.Width=96,.Height=102,.Pace=2140,.Spin=164});
+}
+
+void Rally::Tactics(Practice& Receiver,const Practice& Sender)
+{
+    const bool Club=Level==0 && &Receiver==&Opponent;
+    const double Left=Receiver.ContactIn();
+    const double Gap=FVector::Dist2D(Receiver.Player,Receiver.Setup);
+    const double Pace=Gap/FMath::Max(.12,Left);
+    const double Stretch=FMath::SmoothStep(195.,447.,Pace);
+    const double Rush=FMath::SmoothStep(.16,.63,.78-Left);
+    const double Pressure=FMath::Max3(Stretch,Rush,FMath::SmoothStep(340.,547.,Receiver.Velocity.Size2D()));
+    const bool Low=Receiver.Contact.Z<65.;
+    const bool StepIn=Receiver.Contact.X>-1075. && Receiver.Contact.Z>81.;
+    const bool Attack=Pressure<.38 && (StepIn || (Receiver.Contact.Z>94. && Receiver.Contact.Z<137.));
+    const double Track=Sender.Player.Y+.22*Sender.Velocity.Y;
+    const bool Returning=Sender.Player.Y*Sender.Velocity.Y<0 && FMath::Abs(Sender.Velocity.Y)>157.;
+    const bool Behind=Returning && Pressure<.57 && Random.FRand()<(Club ? .21 : .41);
+    const bool Spread=FMath::Abs(Track)>94.;
+    const double Cross=Receiver.Contact.Y>=0 ? -1. : 1.;
+    const bool Open=Spread && !Behind && Random.FRand()<(Attack ? .94 : .69);
+    const bool Body=!Open && !Behind && !Attack && Random.FRand()<.15;
+    const bool Angle=!Body && !Behind && !Low && !Attack && Pressure<.53 && Random.FRand()<.25;
+    const double Side=Behind ? FMath::Sign(Sender.Velocity.Y) : Open ? FMath::Sign(Track) :
+        (Angle || Random.FRand()<.72 ? Cross : -Cross);
+    const double Roll=Random.FRand();
+    const bool Lob=Roll<(Sender.Player.X>-919 ? .64 : .028+.12*Pressure);
+    const bool Cut=!Lob && !Angle && (Low ? Roll<.42 : Roll<.10+.23*Pressure);
+    const bool Drive=!Lob && !Cut && !Low && !Angle && (Attack ? Roll>.33 : Roll>.87 && Pressure<.25);
+    const Stroke Type=Lob ? Stroke::Lob : Cut ? Stroke::Slice : Drive ? Stroke::Flat : Stroke::Topspin;
+    Decision=Behind ? TEXT("behind recovery") : Lob ? TEXT("high reset") : Body ? TEXT("jam the body") :
+        Angle ? TEXT("short crosscourt") : Cut ? TEXT("low slice") : Open ? TEXT("open court") :
+        Attack ? TEXT("step in") : Pressure>.5 ? TEXT("buy time") : TEXT("build crosscourt");
+    const double MaxWidth=(Club ? .84 : 1.)*(1.-.28*Pressure);
+    const double Width=Angle || Behind || Open ? MaxWidth : MaxWidth*Random.FRandRange(.51f,.91f);
+    const double Y=Body ? FMath::Clamp(-Track/360.,-.82,.82) : Side*Width*(Lob ? .64 : 1.);
+    const double X=Angle ? -.19 : Cut ? Random.FRandRange(-.21f,.67f) :
+        Lob || Pressure>.54 ? .61 : Attack && !Club ? Random.FRandRange(-.21f,.32f) : Random.FRandRange(.04f,.8f);
+    Placement=FVector(X,Y,0.).GetClampedToMaxSize(1.);
+    const double Noise=(Random.FRand()+Random.FRand()-1.)*(.165+.117*Pressure+(Club ? .084 : 0.));
+    ReleaseAt=Angle || Body || (Pressure>.38 && Roll<.77) ? 2. : Noise;
+    Receiver.Press(Type,(Receiver.Setup-Receiver.Player).GetSafeNormal2D());
+}
+
+void Rally::PlayAthletes(Practice& Receiver,Practice& Sender,FVector& Stick,bool Demo,double Left)
+{
+    const double Top=AthleteLimits::For(Receiver.Settings.Get(Setting::Movement)).Speed;
+    Receiver.RunCap=Sender.RunCap=Top;
+    Opponent.RunCap=Level ? Top : .90*Top;
+    const bool Manual=FarReceiving && !Demo;
+    const FVector Exit=Sender.Motion.Recover(Sender,Left,Manual ? Stick : FVector::ZeroVector,!Manual);
+    Sender.Tick(Exit);
+    if (!FarReceiving && !Demo) return;
+    const FVector Goal=Receiver.Setup-Receiver.Player;
+    const bool Reading=Receiver.Frame<ReadFrames || !Receiver.HitFrame;
+    if (Reading)
+    {
+        const FVector Gap=Receiver.Motion.Recovery-Receiver.Player;
+        Stick=(Gap/96.).GetClampedToMaxSize(.33);
+        return;
+    }
+    Receiver.Destination=Receiver.Setup;
+    const double Run=FMath::Max(.12,Left-.32);
+    const double Speed=FMath::Clamp(1.27*Goal.Size2D()/Run,142.,Receiver.RunCap);
+    Stick=Goal.GetSafeNormal2D()*(FMath::Min(Speed,Goal.Size2D()*9.)/Receiver.RunCap);
+    if (Left<LoadAt && Left>.012 && !Receiver.Committed && !Receiver.Holding && !Receiver.Released)
+        Tactics(Receiver,Sender);
+    if (Receiver.Holding || Receiver.Committed)
+    {
+        Stick=Placement;
+        const bool Touch=ReleaseAt>1.;
+        if (Receiver.Holding && (Touch ? Receiver.Motion.Held>=.106 :
+            Receiver.ReleaseIn<=ReleaseAt || Receiver.ContactIn()<=.083)) Receiver.Release();
+    }
+}
+}

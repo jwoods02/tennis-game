@@ -28,6 +28,7 @@ double Practice::WindowScale() const
 
 double Practice::BlockWeight() const
 {
+    if (Settings.Athletes) return Motion.Plan.Form==StrokeForm::Block ? 1. : 0.;
     if (Controlled || (Return!=Stroke::Topspin && Return!=Stroke::Flat)) return 0.;
     const double IncomingSpeed=HitFrame>0 && Path.IsValidIndex(HitFrame) ?
         FVector::Dist2D(Path[HitFrame-1],Path[HitFrame])/Step : B.V.Size2D();
@@ -40,6 +41,7 @@ double Practice::BlockWeight() const
 
 FVector Practice::Target() const
 {
+    if (Settings.Athletes) return Motion.Target(*this);
     const double Timing=1.-FMath::SmoothStep(.20,1.,FMath::Abs(Error)/GreenTime());
     const double Redirect=Timing*Balance*(1.-SwingIntent::SpacingError(Contact-Player,Side));
     const FVector Direction=Aim*(1.-.9*BlockWeight()*(1.-Redirect));
@@ -75,6 +77,7 @@ void Practice::Predict()
 
 void Practice::Plan()
 {
+    if (Settings.Athletes) return Motion.FindWindow(*this);
     double Best=1.e9;
     const Athletics& Body=Athletics::For(Settings);
     const int Previous=HitFrame;
@@ -146,6 +149,7 @@ void Practice::Receive(const FeedShot& Shot)
 
 bool Practice::Press(Stroke Type,FVector Direction)
 {
+    if (Settings.Athletes) return Motion.Prepare(*this,Type,Direction);
     if (State!=Phase::Incoming || Committed || HitFrame<=Frame || Swing<Duration+.45) return false;
     if (Holding)
     {
@@ -227,6 +231,7 @@ bool Practice::Press(Stroke Type,FVector Direction)
 
 void Practice::Release()
 {
+    if (Settings.Athletes) return Motion.Commit(*this);
     if (!Holding) return;
     Holding=false;
     Swing=0;
@@ -280,6 +285,7 @@ SwingIntent SwingIntent::Plan(Stroke Type,double Power,double Error,double Balan
 
 const TCHAR* Practice::ReachIssue(FVector Reach) const
 {
+    if (Settings.Athletes) return Motion.ReachIssue(*this,Reach);
     const double Width=Reach.Y*Side;
     const double Stretch=Assist ? .01*Help().Reach : .8;
     if (Reach.Z>168+15*Stretch) return TEXT("Too high");
@@ -318,6 +324,7 @@ Event Practice::Strike()
 
 Event Practice::Tick(FVector Stick)
 {
+    if (Settings.Athletes) return Motion.Advance(*this,Stick);
     Time+=Step;
     Grace=FMath::Max(0.,Grace-Step);
     if (Holding)

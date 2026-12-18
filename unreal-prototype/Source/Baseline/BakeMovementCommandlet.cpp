@@ -337,6 +337,7 @@ bool BakeSteps()
 int32 UBakeMovementCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(),TEXT("CheckAthletes"))) return Tennis::CheckAthletes() ? 0 : 1;
     if (FParse::Param(FCommandLine::Get(),TEXT("MatchGraph"))) return BakeMatch() ? 0 : 1;
     if (FParse::Param(FCommandLine::Get(),TEXT("Steps"))) return BakeSteps() ? 0 : 1;
     Tennis::ContinuousCapture Clip;

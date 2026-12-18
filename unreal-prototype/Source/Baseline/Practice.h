@@ -80,6 +80,7 @@ struct RacketImpact
     FVector Centre{}, Normal{}, Velocity{}, Axis{};
     double Offset=0, Residual=0, IncomingPace=0, IncomingSpin=0;
     Ball Intended;
+    static RacketImpact Solve(const Ball& Incoming,const Ball& Intended,int Side);
     bool Apply(Ball& Incoming) const;
 };
 
@@ -136,7 +137,8 @@ struct Practice
     double WindowScale() const;
     double GreenTime() const { return Green*WindowScale()*TimingScale(); }
     bool InGreen() const { return FMath::Abs(ReleaseMark())<GreenTime(); }
-    bool ShowMark() const { return Released && !Controlled && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
+    bool ShowMark() const { return Released && (!Controlled || Settings.Athletes) &&
+        (State==Phase::Incoming || (State==Phase::Outgoing && Swing-Duration<.695)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     double BlockWeight() const;
     FVector Target() const;
@@ -166,6 +168,9 @@ struct Rally
     double Restart=0, ReleaseAt=0;
     FString Decision;
     void ChooseReturn(Practice& Receiver,const Practice& Sender);
+    void OpenRally(Practice& Near);
+    void PlayAthletes(Practice& Receiver,Practice& Sender,FVector& Stick,bool Demo,double Left);
+    void Tactics(Practice& Receiver,const Practice& Sender);
     FVector Placement{};
     FRandomStream Random{491};
     void VaryOpening(Practice& Near);
@@ -176,4 +181,5 @@ struct Rally
     FString Score() const;
 };
 bool CheckRally();
+bool CheckAthletes();
 }

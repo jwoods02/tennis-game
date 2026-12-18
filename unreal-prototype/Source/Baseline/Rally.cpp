@@ -78,6 +78,12 @@ void Rally::VaryOpening(Practice& Near)
 
 void Rally::ReadBall(Practice& Receiver)
 {
+    if (Receiver.Settings.Athletes)
+    {
+        ReadFrames=Level ? Random.RandRange(32,48) : Random.RandRange(48,67);
+        LoadAt=Level ? Random.FRandRange(.81f,1.13f) : Random.FRandRange(.65f,.92f);
+        return;
+    }
     const bool Club=Level==0;
     if (&Receiver==&Opponent)
     {
@@ -102,14 +108,25 @@ void Rally::Start(Practice& Near)
     Near.FeedNumber=Played+1;
     Near.Assist=true;
     Near.ReadFrom=Near.Player;
-    Near.Receive({.Width=(Played%2 ? -81. : 99.)*1880/2320});
-    VaryOpening(Near);
+    if (Settings.Athletes) OpenRally(Near);
+    else
+    {
+        Near.Receive({.Width=(Played%2 ? -81. : 99.)*1880/2320});
+        VaryOpening(Near);
+    }
     ReadBall(Near);
     Opponent=Practice{};
     Opponent.Settings.PlantTurns=Settings.PlantTurns;
+    Opponent.Settings.Athletes=Settings.Athletes;
     Opponent.Settings.Values[int(Setting::Movement)]=Settings.Get(Setting::Movement);
     Opponent.B=Opposite(Near.B);
     Opponent.State=Phase::Outgoing;
+    if (Settings.Athletes)
+    {
+        Near.Motion.Recovery=Near.Player;
+        Opponent.Motion.Recovery=Opponent.Player;
+        Opponent.FeedNumber=Near.FeedNumber;
+    }
     Decision=TEXT("feed");
     Hits=0;
     Started=true;
@@ -205,36 +222,40 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
     Near.RunCap=Demo ? (Level==0 ? 510 : 560)*Top/640 : Top;
     Opponent.RunCap=(Level==0 ? 510 : 640)*Top/640;
     const double TopSpeed=Receiver.RunCap;
-    if (FarReceiving && !Demo && Stick.IsNearlyZero() && Near.Settings.Help.Recovery)
-        Stick=Recovery(Sender,Left)*(.01*Near.Settings.Help.Recovery);
-    Sender.Tick(FarReceiving && !Demo ? Stick : Recovery(Sender,Left));
-    if (FarReceiving || Demo)
+    if (Near.Settings.Athletes) PlayAthletes(Receiver,Sender,Stick,Demo,Left);
+    else
     {
-        const double Preparation=LoadAt-.04;
-        const FVector Gap=Receiver.Setup-Receiver.Player;
-        if (Receiver.Frame<ReadFrames)
-            Stick=Recovery(Receiver,Left);
-        else
+        if (FarReceiving && !Demo && Stick.IsNearlyZero() && Near.Settings.Help.Recovery)
+            Stick=Recovery(Sender,Left)*(.01*Near.Settings.Help.Recovery);
+        Sender.Tick(FarReceiving && !Demo ? Stick : Recovery(Sender,Left));
+        if (FarReceiving || Demo)
         {
-            if (Receiver.HitFrame && !Receiver.Holding && !Receiver.Committed) Receiver.RunCap=ApproachSpeed(Receiver,Left);
-            Stick=(Gap/(Receiver.RunCap/11)).GetClampedToMaxSize(1.);
-        }
-        if (Receiver.HitFrame && Receiver.Frame>=ReadFrames && Receiver.ReleaseIn<Preparation && Receiver.ReleaseIn>0 &&
-            !Receiver.Committed && !Receiver.Holding)
-        {
-            Receiver.RunCap=TopSpeed;
-            Receiver.Press();
-            if (Receiver.Holding) ChooseReturn(Receiver,Sender);
-        }
-        if (Receiver.Frame>=ReadFrames) Receiver.Destination=Receiver.Setup;
-        if (Receiver.Holding)
-        {
-            Stick=Placement;
-            if (Receiver.ReleaseIn<=ReleaseAt) Receiver.Release();
+            const double Preparation=LoadAt-.04;
+            const FVector Gap=Receiver.Setup-Receiver.Player;
+            if (Receiver.Frame<ReadFrames)
+                Stick=Recovery(Receiver,Left);
+            else
+            {
+                if (Receiver.HitFrame && !Receiver.Holding && !Receiver.Committed) Receiver.RunCap=ApproachSpeed(Receiver,Left);
+                Stick=(Gap/(Receiver.RunCap/11)).GetClampedToMaxSize(1.);
+            }
+            if (Receiver.HitFrame && Receiver.Frame>=ReadFrames && Receiver.ReleaseIn<Preparation && Receiver.ReleaseIn>0 &&
+                !Receiver.Committed && !Receiver.Holding)
+            {
+                Receiver.RunCap=TopSpeed;
+                Receiver.Press();
+                if (Receiver.Holding) ChooseReturn(Receiver,Sender);
+            }
+            if (Receiver.Frame>=ReadFrames) Receiver.Destination=Receiver.Setup;
+            if (Receiver.Holding)
+            {
+                Stick=Placement;
+                if (Receiver.ReleaseIn<=ReleaseAt) Receiver.Release();
+            }
         }
     }
     const Event E=Receiver.Tick(Stick);
-    Receiver.RunCap=TopSpeed;
+    if (!Near.Settings.Athletes) Receiver.RunCap=TopSpeed;
     Sender.B=Opposite(Receiver.B);
     const bool FirstBounce=E==Event::Bounce && Receiver.B.Bounces==1;
     const bool Short=FirstBounce && Receiver.B.Bounce.X>=0;
@@ -273,6 +294,7 @@ Event Rally::Tick(Practice& Near,FVector Stick,bool Demo)
         Sender.MissReason.Reset();
         Sender.Error=0;
         Sender.Feedback.Reset();
+        if (Sender.Settings.Athletes) Sender.Return=Stroke::Topspin;
         Sender.Predict();
         if (Sender.FirstBounce) Sender.Plan();
         else Sender.ReleaseIn=4;
