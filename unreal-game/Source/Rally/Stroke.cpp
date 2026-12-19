@@ -21,7 +21,7 @@ constexpr double Lead = .8, Follow = .7, BlendIn = .2, BlendOut = .3;
 // A late swing plays faster up to this rate. Warping slides the root at most this far, and a hit needs the strings this near.
 constexpr double Fastest = 1.5, Slide = 60, Near = 40, Tall = 60;
 constexpr double Pace = 2300, Topspin = 45, Depth = Court::Baseline - 250, Width = Court::Sideline - 120;
-const FName Slot(TEXT("DefaultSlot")), Target(TEXT("Contact"));
+const FName Slot(TEXT("DefaultSlot")), Marker(TEXT("Contact"));
 const TCHAR* Sides[] = {TEXT("Forehand"), TEXT("Backhand")};
 }
 
@@ -44,16 +44,13 @@ void UStrokeComponent::BeginPlay()
         if (!FPackageName::DoesPackageExist(Path)) continue;
         Clips[Side] = LoadObject<UAnimSequence>(nullptr, *Path);
         if (!Clips[Side]) continue;
-
-        constexpr double Tick = 1. / 120;
-        double Quickest = 0;
-        FTransform Root;
-        for (double Time = Tick; Time < Clips[Side]->GetPlayLength() - Tick; Time += Tick)
+        for (const FAnimSyncMarker& Authored : Clips[Side]->AuthoredSyncMarkers)
+            if (Authored.MarkerName == Marker) Contact[Side] = Authored.Time;
+        if (Contact[Side] <= 0)
         {
-            const double Moved = FVector::Dist(Head(Side, Time + Tick, Root), Head(Side, Time - Tick, Root));
-            if (Moved <= Quickest) continue;
-            Quickest = Moved;
-            Contact[Side] = Time;
+            UE_LOG(LogTemp, Error, TEXT("Rally: %s has no Contact sync marker"), *Path);
+            Clips[Side] = nullptr;
+            continue;
         }
         FVector Strings, Travel;
         Reach(Side, Contact[Side] - LeadIn(Side), Strings, Travel);
@@ -143,8 +140,8 @@ void UStrokeComponent::Begin()
     if (auto* Warping = Player->FindComponentByClass<UMotionWarpingComponent>())
     {
         const FVector Feet = Start.TransformPosition(Travel) + Shift - FVector(0, 0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-        Warping->AddOrUpdateWarpTargetFromLocationAndRotation(Target, Feet, Player->GetActorRotation());
-        URootMotionModifier_SkewWarp::AddRootMotionModifierSkewWarp(Warping, Playing, From, Contact[Side], Target,
+        Warping->AddOrUpdateWarpTargetFromLocationAndRotation(Marker, Feet, Player->GetActorRotation());
+        URootMotionModifier_SkewWarp::AddRootMotionModifierSkewWarp(Warping, Playing, From, Contact[Side], Marker,
             EWarpPointAnimProvider::None, FTransform::Identity, NAME_None, true, true, false);
     }
     ContactAt = Clock + Plan.Time;

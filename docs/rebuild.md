@@ -26,7 +26,7 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
-2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds.
+2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Built on 19 December and waiting for James to play it.** Both swings are first Kimodo takes that he has not approved.
 3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine.
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
@@ -102,7 +102,21 @@ How each gap gets filled:
 | Serve, overhead, slice | Prompts first. NVIDIA's [GEM-X](https://github.com/NVlabs/GEM-X) turns video we film ourselves into motion on Kimodo's skeleton if prompts fail. |
 | Racket and player models | A modelled asset from Fab or Meshy. The racket in the build is a placeholder. |
 
-None of this is proven on tennis yet. Kimodo's 30 fps is coarse for a racket head at 20 m/s. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
+### First results, 19 December
+
+`Scripts/stroke.py` makes a swing from a prompt. It generates several takes, exports them on Epic's mannequin, measures where the racket's strings travel in each, saves one as `/Game/Tennis/Strokes/Forehand` or `Backhand` and marks its contact. It suggests the take whose strings move fastest towards the net, which is not always the one that looks like tennis, so film the result and pass `take=` to choose another.
+
+- **It runs on this Mac.** With the model on the CPU, four takes of four seconds took 53 s. The first load needs about 16 GB of memory for a few minutes, and later loads use the 4-bit copy it caches.
+- **Describe the body, not the shot.** "A person hits a tennis forehand" gave a 25 cm jab. "A tennis player hits a powerful forehand, swinging the right arm from low behind the body to high across the body" gave a turn, a swing and a finish over the shoulder.
+- **The forehand reads as a forehand.** Its hand moves at 5 m/s where a real one reaches about 10, and it meets the ball beside the body at chest height.
+- **The backhand is weak.** It is a small arm swing with still feet.
+- **Takes vary widely.** One of four forehands looked like a serve.
+- **The model does not know about the racket.** The hand stays open, and the racket's angle in the hand is an estimate.
+- **Epic's jogging arms carry the racket through the torso and past the face.** Running needs its own racket-carry movement.
+
+The next lever is targets. Real hand, hip and foot positions from 3DTennisDS go in as constraints at chosen frames, so contact lands in front of the body at waist height with a real swing's speed.
+
+Kimodo's 30 fps is coarse for a racket head at 20 m/s. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
 
 ## Run it
 
@@ -129,6 +143,6 @@ The character and its controls are Epic's. Up on the stick is always towards the
 
 The player starts facing the net and sidesteps. Sprint only works towards the net in that mode, so turn freely before sprinting wide. Epic's other actions still work, including ragdoll on R or X. The swing takes the jump button.
 
-A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`, and contact is taken as the moment the racket head moves fastest. With no clip there is no swing.
+A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`. Each carries a sync marker named `Contact` on the frame the strings meet the ball. With no clip there is no swing.
 
 `-Pawn=/Game/Path/To/Blueprint` plays a different character, such as `/Game/Blueprints/SandboxCharacter_Mover`, and `-Pawn=StandIn` forces the placeholder. `-Trace` records a session you play yourself to `Saved/Film/trace.csv`. `-Stick=seconds:forward:right:Key,...` replaces the film's routine. `-Forehand=` and `-Backhand=` try another animation as the swing, and `-NoFeed` stops the ball machine.

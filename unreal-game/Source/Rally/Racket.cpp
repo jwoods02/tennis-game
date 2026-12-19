@@ -7,7 +7,8 @@ namespace
 {
 // The grip in the weapon bone's frame, where the fingers point along -X, +Z runs from little finger to index and the palm faces +Y.
 // Given as the shaft's direction, the string face's normal and the palm point the handle passes through.
-const FTransform Grip(FRotationMatrix::MakeFromXZ(FVector(.34, 0, .94), FVector(0, 1, 0)).ToQuat(), FVector(-6.5, .5, .4));
+// The handle crosses the palm about 65 degrees from the fingers, as in an eastern grip. Scripts/stroke.py copies Racket::Strings.
+const FTransform Grip(FRotationMatrix::MakeFromXZ(FVector(-.42, 0, .91), FVector(0, 1, 0)).ToQuat(), FVector(-6.5, .5, .4));
 
 constexpr double Length = 68.5, ButtToPalm = 5, BeamRadius = .88;
 constexpr double InnerLong = 16, InnerShort = 645 / (PI * InnerLong);

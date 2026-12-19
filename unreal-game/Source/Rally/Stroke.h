@@ -38,7 +38,7 @@ private:
     UPROPERTY()
     TObjectPtr<ACourtBall> Ball;
 
-    // Seconds into each clip at which the racket head moves fastest.
+    // Seconds into each clip of its Contact sync marker.
     double Contact[2] = {};
     FPlan Plan;
     double Clock = 0, ContactAt = 0;
