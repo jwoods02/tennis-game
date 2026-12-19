@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tennis Studio · Baseline</title>
+  <link rel="icon" href="icons.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="currentColor"/>
+        <path d="M5 4Q20 17 4 28M27 4Q12 16 28 28" fill="none" stroke="#151719" stroke-width="2.2" transform="rotate(42 16 16)"/>
+      </svg>
+      Tennis Studio
+    </div>
+    <nav>
+      <button id="reviewTab" aria-pressed="true"><i data-icon="film"></i>Animations</button>
+      <button id="notesTab" aria-pressed="false"><i data-icon="book"></i>Notes</button>
+    </nav>
+    <div class="tools">
+      <span id="storage" role="status"><i data-icon="saved"></i>Saved locally</span>
+      <button id="keys" class="outline" aria-label="Keyboard shortcuts"><i data-icon="keys"></i><span>Shortcuts</span></button>
+    </div>
+  </header>
+  <div id="loading" class="empty">Loading local films…</div>
+  <main id="review" hidden>
+    <button id="shade" aria-label="Hide library"></button>
+    <aside id="library">
+      <div class="line">
+        <h2>Library</h2>
+        <button class="mobile iconOnly" id="hideLibrary" aria-label="Hide library"><i data-icon="close"></i></button>
+      </div>
+      <label class="search"><i data-icon="magnify"></i><input id="query" type="search" placeholder="Search library" aria-label="Search library"><kbd>/</kbd></label>
+      <p id="recordingHint" hidden></p>
+      <div id="groups"></div>
+      <button id="archive" aria-pressed="false"><i data-icon="film"></i><span>Show older footage</span></button>
+    </aside>
+    <section id="desk">
+      <div class="line clipTitle">
+        <div class="row">
+          <button class="mobile outline" id="showLibrary" aria-label="Show library"><i data-icon="side"></i><span>Library</span></button>
+          <h1 id="title"></h1><span id="version" class="badge"></span>
+        </div>
+        <button id="compare" class="outline" aria-pressed="false"><i data-icon="compare"></i><span>Compare</span></button>
+      </div>
+      <div class="line options">
+        <label class="picker" id="scenarioPicker"><i data-icon="scenario"></i><span></span><i data-icon="down"></i><select id="scenario" aria-label="Scenario"></select></label>
+        <div class="row" id="camera"></div>
+      </div>
+      <div id="comparison" hidden></div>
+      <section id="viewer" aria-label="Film player">
+        <div id="screen">
+          <div class="pane">
+            <video id="primary" playsinline muted preload="auto"></video>
+            <span id="leftLabel" class="label"></span>
+          </div>
+          <div class="pane" hidden id="otherPane">
+            <video id="secondary" playsinline muted preload="auto"></video>
+            <label class="label picker"><span id="rightLabel"></span><i data-icon="down"></i><select id="other" aria-label="Compare against"></select></label>
+          </div>
+          <div id="mediaError" hidden></div>
+        </div>
+        <div id="transport" class="line">
+          <div class="time"><b id="elapsed"></b><span> / </span><span id="duration"></span></div>
+          <div class="row playback">
+            <button id="previous" class="iconOnly" aria-label="Previous frame" title="Previous frame (←)"><i data-icon="back"></i></button>
+            <button id="play" aria-label="Play" title="Play / pause (Space)"><i data-icon="play"></i></button>
+            <button id="next" class="iconOnly" aria-label="Next frame" title="Next frame (→)"><i data-icon="next"></i></button>
+          </div>
+          <div class="row extras">
+            <label class="picker" title="Playback speed"><span id="rateLabel">1×</span><i data-icon="down"></i><select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></label>
+            <button class="iconOnly" id="loop" aria-pressed="true" aria-label="Loop" title="Loop playback (L)"><i data-icon="loop"></i></button>
+            <button class="iconOnly" id="expand" aria-label="Fullscreen" title="Fullscreen (F)"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+        <div class="timeline">
+          <div class="line timelineTop">
+            <div class="row"><label class="frame">Frame <input type="number" id="position" aria-label="Source frame"></label><span id="fps"></span></div>
+            <div class="row marks">
+              <button id="markIn" title="Start selection (I)"><i data-icon="in"></i>Mark in</button>
+              <button id="markOut" title="End selection (O)"><i data-icon="out"></i>Mark out</button>
+              <button id="clear" hidden class="iconOnly" title="Clear range (Esc)" aria-label="Clear range"><i data-icon="close"></i></button>
+            </div>
+          </div>
+          <div id="scrubber" role="slider" tabindex="0" aria-label="Film frame">
+            <div id="ruler"></div>
+            <div id="strip"></div>
+            <div id="range" hidden></div>
+            <div id="playhead"></div>
+            <span id="hoverFrame" hidden></span>
+          </div>
+          <div id="events"></div>
+          <div id="jump" class="row"></div>
+        </div>
+      </section>
+    </section>
+    <aside id="inspector">
+      <section>
+        <h2>What you’re seeing</h2>
+        <div id="origin"></div>
+        <p id="description"></p>
+        <p id="action"></p>
+        <details>
+          <summary>Animation &amp; recording details</summary>
+          <dl id="details"></dl>
+          <p id="refilm">To refresh the in-game footage, run <b>Film Current Game.command</b> in unreal-game, then reload this page.</p>
+        </details>
+      </section>
+      <section id="composer">
+        <div class="line"><h2 id="composeTitle">Your note</h2><button id="cancel" hidden>Cancel</button></div>
+        <div class="anchor"><i data-icon="target"></i><span id="focusFrame"></span><span id="offset"></span></div>
+        <textarea id="draft" placeholder="What do you notice? Describe a change or ask a question…" aria-label="Feedback"></textarea>
+        <div class="line actions">
+          <button id="save" class="outline" disabled><i data-icon="plus"></i>Save note</button>
+          <button id="preview" title="View the exact text to copy"><i data-icon="eye"></i>Preview</button>
+        </div>
+        <button id="copy" class="accent"><i data-icon="copy"></i>Copy prompt</button>
+      </section>
+      <section>
+        <div class="line"><h2>Notes <span id="count"></span></h2><button id="allNotes">View all</button></div>
+        <div id="clipNotes"></div>
+      </section>
+    </aside>
+  </main>
+  <section id="notebook" hidden>
+    <div class="line">
+      <h1>Notes</h1><a class="outline" href="/reviews" download="tennis-studio-reviews.json"><i data-icon="download"></i>Export JSON</a>
+    </div>
+    <div class="line filters">
+      <label class="search"><i data-icon="magnify"></i><input id="findNote" type="search" placeholder="Search notes, clips and scenarios" aria-label="Search notes"></label>
+    </div>
+    <div id="notes"></div>
+  </section>
+  <dialog>
+    <div class="line"><h2 id="modalTitle"></h2><button class="iconOnly" id="dismiss" aria-label="Close dialog"><i data-icon="close"></i></button></div>
+    <div id="modalBody"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

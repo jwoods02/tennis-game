@@ -9,6 +9,18 @@ Install Xcode, Unreal Engine 5.9 and Epic's Game Animation Sample using the [set
 - [Play Forehands.command](unreal-game/Play%20Forehands.command) repeats one feed with the latest local 4F4 bake. See the [forehand playtest](docs/rebuild.md#forehand-playtest) for first-time setup and what to judge.
 - [Play.command](unreal-game/Play.command) runs the six-feed baseline with both wings.
 
+## See the animations
+
+Open [Tennis Studio.command](unreal-game/Tennis%20Studio.command) to browse [Tennis Studio](http://127.0.0.1:8724/) on this Mac. Keep its Terminal window open. Playback needs Python 3 and FFmpeg, including `ffprobe`. Unreal can stay closed.
+
+- **In the game** shows the regular forehand and backhand. **In-game movement** breaks a stick routine into six actions, from standing idle to a sprint reversal. These are the poses Epic’s Motion Matching blends in play.
+- **Forehand drill** shows the captured 4F4 swing from Play Forehands and the optional step and recovery. Compare aligns the two hit decisions. Comparing the regular forehand with the drill uses different feeds. The drill takes can be compared on the same feed.
+- **Match footage** contains four [real footwork examples](docs/footwork-reference.md). **Show older footage** opens the archive.
+
+Press **Space** to play, **C** for contact, **← / →** to step, **I / O** to mark a range. Type a note and **Copy prompt** to paste the animation, scenario, camera and frames into chat. **Save note** keeps it on this Mac. No message is sent. Film frames start at zero; the player clock starts at the beginning of the selected action.
+
+To record or refresh the game, run [Film Current Game.command](unreal-game/Film%20Current%20Game.command) with the Unreal setup above. It runs four silent gameplay captures in sequence. Avoid running another film at the same time. Reload Studio when it finishes. The last complete set stays available until the new one finishes. Studio compares the recorded revision with the current game code, stroke assets and config; local Epic content is outside Git. The separate [drill recordings](docs/forehand-study.md#repeat-the-study), `Saved/Film` videos and `Saved/TennisStudio` notes stay local.
+
 ## Earlier prototypes
 
 The [native Unreal prototype](unreal-prototype/) has rallies against the CPU. Its [playtest log](docs/playtesting.md#baseline-rally-v2) and [physics notes](docs/physics.md#design-decisions) describe that version. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads. The launchers below are for these older builds.

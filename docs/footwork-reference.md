@@ -4,7 +4,7 @@ Watch the hips through the shot. On a routine forehand the player can start reco
 
 ## Replay the examples
 
-Times below use the original files in `~/Downloads`. Subtract the start time to seek within the local excerpts in `unreal-prototype/Saved/StepReference/`. The excerpts retain the source frame rates and stay out of Git.
+Times below use the original files in `~/Downloads`. In [Tennis Studio](../README.md#see-the-animations), open **Match footage**. The local excerpts in `unreal-game/Saved/Film/` use the names below prefixed with `Ref-`. They retain the source frame rates and stay out of Git. Subtract the start time to seek within an excerpt. A copied prompt includes the time in the original.
 
 | Excerpt | Source | Start–end | FPS |
 | --- | --- | --- | --- |

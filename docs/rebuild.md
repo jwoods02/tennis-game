@@ -26,7 +26,7 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
-2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both swings are first Kimodo takes that he has not approved as motion.
+2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both Kimodo swings are accepted as the current game baseline. See them in [Tennis Studio](../README.md#see-the-animations).
 3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** James found the first [4F4 drill](#forehand-playtest) passable. He wanted a clearer side-on turn, tennis stance, coil and follow-through. Entering the swing from movement felt rushed. Compare the [first Studio take](#editing-the-turn-and-finish) with the [step and recovery study](forehand-study.md).
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
@@ -133,7 +133,7 @@ The first edit returned the centred feed at 1× in the close camera. The sampled
 
 ## Generating what is missing
 
-James's direction on 19 December: Unreal now gives us a body that moves like a person, so generate the motion we lack before paying for a capture. Every generated clip is an offline asset that James approves like any other. Nothing generates poses at runtime.
+The first game swings used Kimodo. James found the results underwhelming. For the next missing movement, consider keying from match footage in Control Rig alongside the generation option below. The choice is open. Either route produces an offline asset to try in play.
 
 Unreal 5.9 already contains the tools. Two experimental engine plugins, AnimGenOffline and Kimodo, do the work inside the editor:
 
