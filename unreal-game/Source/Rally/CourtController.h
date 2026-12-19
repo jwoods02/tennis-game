@@ -3,6 +3,7 @@
 #include "GameFramework/PlayerController.h"
 #include "CourtController.generated.h"
 
+class ACourtBall;
 class UInputMappingContext;
 
 // Faces the net, so a character that moves relative to its controller moves relative to the court.
@@ -28,6 +29,10 @@ private:
     UPROPERTY()
     TObjectPtr<UInputMappingContext> LaptopKeys;
 
+    UPROPERTY()
+    TObjectPtr<ACourtBall> Ball;
+
+    TWeakObjectPtr<APawn> Holder;
     TArray<FStickHold> Stick;
     TArray<FKey> Held;
     TArray<FString> Trace;
