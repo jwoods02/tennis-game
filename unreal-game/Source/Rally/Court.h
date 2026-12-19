@@ -1,7 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // Centimetres. The net is at X = 0 and the near player defends negative X.
 namespace Court
@@ -22,5 +25,21 @@ inline FVector2D Stick(const APlayerController& Player)
     Right += Player.IsInputKeyDown(EKeys::D) - Player.IsInputKeyDown(EKeys::A);
     const FVector2D Input(Forward, Right);
     return Input.SizeSquared() > 1. ? Input.GetSafeNormal() : Input;
+}
+
+// One of the engine's basic shapes in a flat colour, placed relative to Parent.
+inline UStaticMeshComponent* Shape(USceneComponent& Parent, const TCHAR* Name, const FTransform& Placed, const FLinearColor& Color)
+{
+    auto* Mesh = NewObject<UStaticMeshComponent>(Parent.GetOwner());
+    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Engine/BasicShapes/")) + Name)));
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetupAttachment(&Parent);
+    Mesh->SetRelativeTransform(Placed);
+    Mesh->RegisterComponent();
+    auto* Paint = UMaterialInstanceDynamic::Create(
+        LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial")), Mesh);
+    Paint->SetVectorParameterValue(TEXT("Color"), Color);
+    Mesh->SetMaterial(0, Paint);
+    return Mesh;
 }
 }

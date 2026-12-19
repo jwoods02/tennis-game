@@ -6,3 +6,4 @@ Saved/
 /Content/*
 !/Content/Academy/
 !/Content/Tennis/
+__pycache__/

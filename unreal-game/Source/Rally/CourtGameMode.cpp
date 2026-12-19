@@ -1,5 +1,6 @@
 #include "CourtGameMode.h"
 #include "Court.h"
+#include "CourtBall.h"
 #include "CourtController.h"
 #include "StandInCharacter.h"
 #include "Components/BoxComponent.h"
@@ -53,6 +54,7 @@ void ACourtGameMode::InitGame(const FString& MapName, const FString& Options, FS
         Block(FVector(Side * (Court::BackLimit + Wall), 0, Height), FVector(Wall, Court::SideFence, Height));
         Block(FVector(0, Side * (Court::SideFence + Wall), Height), FVector(Court::BackFence, Wall, Height));
     }
+    Ball = GetWorld()->SpawnActor<ACourtBall>();
 }
 
 void ACourtGameMode::RestartPlayer(AController* NewPlayer)

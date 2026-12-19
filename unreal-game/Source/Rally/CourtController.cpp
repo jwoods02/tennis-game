@@ -1,6 +1,11 @@
 #include "CourtController.h"
 #include "Court.h"
+#include "CourtBall.h"
 #include "CourtCameraManager.h"
+#include "CourtGameMode.h"
+#include "Racket.h"
+#include "Stroke.h"
+#include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Pawn.h"
@@ -26,14 +31,25 @@ void ACourtController::BeginPlay()
     Super::BeginPlay();
     SetIgnoreLookInput(true);
     SetInputMode(FInputModeGameOnly());
+    if (const auto* Mode = GetWorld()->GetAuthGameMode<ACourtGameMode>(); Mode && Mode->Ball)
+    {
+        Ball = Mode->Ball;
+        AddTickPrerequisiteActor(Ball);
+    }
 
-    // Epic's sample switches between facing the net and turning freely on a middle click, which a laptop lacks.
+    // Our keys sit above Epic's, so the swing takes the jump button. Epic's sample also switches between facing the net
+    // and turning freely on a middle click, which a laptop lacks.
     const TCHAR* Facing = TEXT("/Game/Input/IA_Strafe");
     auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
-    if (Input && FPackageName::DoesPackageExist(Facing))
+    auto* Actions = Cast<UEnhancedInputComponent>(InputComponent);
+    if (Input && Actions)
     {
         LaptopKeys = NewObject<UInputMappingContext>(this);
-        LaptopKeys->MapKey(LoadObject<UInputAction>(nullptr, Facing), EKeys::F);
+        SwingKey = NewObject<UInputAction>(this);
+        LaptopKeys->MapKey(SwingKey, EKeys::SpaceBar);
+        LaptopKeys->MapKey(SwingKey, EKeys::Gamepad_FaceButton_Bottom);
+        Actions->BindAction(SwingKey, ETriggerEvent::Started, this, &ACourtController::Swing);
+        if (FPackageName::DoesPackageExist(Facing)) LaptopKeys->MapKey(LoadObject<UInputAction>(nullptr, Facing), EKeys::F);
         Input->AddMappingContext(LaptopKeys, 1);
     }
 
@@ -66,6 +82,11 @@ void ACourtController::BeginPlay()
     FApp::SetFixedDeltaTime(1. / 60);
     Settle = 120;
     FParse::Value(Flags, TEXT("FilmSettle="), Settle);
+}
+
+void ACourtController::Swing()
+{
+    if (Strokes) Strokes->Swing();
 }
 
 void ACourtController::Replay()
@@ -101,14 +122,23 @@ void ACourtController::Record()
         const FVector2D Input = Court::Stick(*this);
         // Epic's sample character keeps its walk, run or sprint state in a Blueprint variable.
         const auto* Gait = CastField<FByteProperty>(Body->GetClass()->FindPropertyByName(TEXT("Gait")));
-        Trace.Add(FString::Printf(TEXT("%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%d"), Clock, At.X, At.Y, Speed.X, Speed.Y,
-            Body->GetActorRotation().Yaw, Input.X, Input.Y, Gait ? int32(Gait->GetPropertyValue_InContainer(Body)) : -1));
+        const FVector Flight = Ball ? Ball->Live().P : FVector::ZeroVector;
+        Trace.Add(FString::Printf(TEXT("%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%d,%.2f,%.2f,%.2f,%d"), Clock, At.X, At.Y, Speed.X,
+            Speed.Y, Body->GetActorRotation().Yaw, Input.X, Input.Y, Gait ? int32(Gait->GetPropertyValue_InContainer(Body)) : -1,
+            Flight.X, Flight.Y, Flight.Z, Ball ? Ball->Bounces() : 0));
     }
 }
 
 void ACourtController::PlayerTick(float DeltaTime)
 {
     SetControlRotation(FRotator::ZeroRotator);
+    if (APawn* Body = GetPawn(); Body && Body != Holder)
+    {
+        Holder = Body;
+        Racket::Hold(*Body);
+        Strokes = NewObject<UStrokeComponent>(Body);
+        Strokes->RegisterComponent();
+    }
     const bool bRunning = Settle <= 0;
     if (bRunning && !Stick.IsEmpty()) Replay();
     Super::PlayerTick(DeltaTime);
@@ -130,7 +160,7 @@ void ACourtController::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (!Trace.IsEmpty())
     {
-        Trace.Insert(TEXT("seconds,x,y,vx,vy,yaw,forward,right,gait"), 0);
+        Trace.Insert(TEXT("seconds,x,y,vx,vy,yaw,forward,right,gait,ballx,bally,ballz,bounces"), 0);
         FFileHelper::SaveStringArrayToFile(Trace, *(Folder / TEXT("trace.csv")));
     }
     Super::EndPlay(Reason);
