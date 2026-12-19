@@ -244,11 +244,13 @@ def open_studio(latest=False):
     return show(setup(mesh, source(mesh)))
 
 
-def new_take(turn, width, finish, *, step=False):
+def new_take(turn, width, finish, *, step=False, drive=False):
     if not (16 <= turn <= 30 and 48 <= width <= 72 and 12 <= finish <= 30):
         raise ValueError("Check turn, stance and finish settings.")
     if step and (turn, finish) != (28, 30):
         raise ValueError("The 4F4 step keys need a 28-frame turn and 30-frame finish.")
+    if drive and not step:
+        raise ValueError("The drive starts from the 4F4 step.")
     original = FOLDER + "/" + ORIGINAL
     base = unreal.load_asset(original)
     if not base or base.get_playback_start() != 0 or base.get_playback_end() != COUNT:
@@ -297,6 +299,9 @@ def new_take(turn, width, finish, *, step=False):
         if step:
             step_keys(channels, key)
             assets.set_metadata_tag(sequence, "StrokeStudioFootContacts", "4F4_Step")
+            if drive:
+                drive_keys(sequence, channels, key, width)
+                assets.set_metadata_tag(sequence, "StrokeStudioDrive", "4F4")
         else:
             key(end, "body", TZ=-14, RZ=-8)
             key(end, "foot_l_ik", TX=14, TY=3, TZ=0, RX=0, RZ=4)
@@ -355,6 +360,52 @@ def step_keys(channels, key):
     key(114, "hand_r_fk", RX=-25, RY=24, RZ=-39)
 
 
+def join_capture(channel, start, value, join, ticks, *, arrival=None):
+    """Leave a pose at rest and meet the next captured sample at its recorded speed."""
+    keys = {k.get_time().frame_number.value: k for k in channel.get_keys()}
+    end = keys[join]
+    speed = keys[join + 1].get_value() - end.get_value()
+    for frame, k in keys.items():
+        if start <= frame < join:
+            channel.remove_key(k)
+    first = channel.add_key(unreal.FrameNumber(start), value, interpolation=unreal.MovieSceneKeyInterpolation.USER)
+    first.set_arrive_tangent(0.)
+    first.set_leave_tangent(0.)
+    # Sequencer stores tangents per tick, while the capture uses display frames.
+    end.set_interpolation_mode(unreal.RichCurveInterpMode.RCIM_CUBIC)
+    end.set_tangent_mode(unreal.RichCurveTangentMode.RCTM_BREAK)
+    end.set_arrive_tangent((speed if arrival is None else arrival) / ticks)
+    end.set_leave_tangent(speed / ticks)
+    return end.get_value(), speed
+
+
+def drive_keys(sequence, channels, key, width):
+    resolution = sequence.get_tick_resolution()
+    ticks = resolution.numerator / (resolution.denominator * RATE)
+    plant, join = -14, 12
+
+    def connect(control, start, end, **values):
+        for axis, value in values.items():
+            prop = "Location" if axis[0] == "T" else "Rotation"
+            join_capture(channels[f"{control}_ctrl.{prop}.{axis[1]}"], start, value, end, ticks)
+
+    key(-28, "foot_r_ik", TX=4, TY=0)
+    # The right IK control's X axis is mirrored. Cancel root travel under the planted shoe.
+    for axis, sign in (("X", -1), ("Y", 1)):
+        at, speed = join_capture(channels[f"root_ctrl.Location.{axis}"], plant, 0, join, ticks)
+        join_capture(channels[f"body_offset_ctrl.Location.{axis}"], plant, 0, join, ticks)
+        foot = channels[f"foot_r_ik_ctrl.Location.{axis}"]
+        target = next(k.get_value() for k in foot.get_keys() if k.get_time().frame_number.value == join)
+        join_capture(foot, plant, target + sign * at, join, ticks, arrival=-sign * speed)
+    connect("foot_r_ik", plant, join, TZ=0, RX=0, RZ=-72)
+    connect("leg_r_pv_ik", plant, join, TX=-3, TY=16, TZ=25)
+    connect("foot_l_ik", -15, join, TX=width - 42, TY=-2)
+    connect("foot_l_ik", -15, 8, TZ=0, RX=0, RZ=15)
+    connect("leg_l_pv_ik", -28, join, TX=1, TY=17, TZ=30)
+    connect("body", -28, 0, RZ=14)
+    connect("body", -15, 5, TZ=-20)
+
+
 def step_contacts(clip, start):
     # Epic's Foot Placement reads 1 as planted. Frames here are on the original 100 Hz Studio timeline.
     def curve(name, frames, values):
@@ -408,6 +459,9 @@ def bake(*, study=None):
     assets.set_metadata_tag(clip, "TennisWing", "Forehand")
     assets.set_metadata_tag(clip, "TennisTrial", "4F4")
     assets.set_metadata_tag(clip, "TennisVersion", name.removeprefix("A_4F4_"))
+    if assets.get_metadata_tag(sequence, "StrokeStudioDrive") == "4F4":
+        assets.set_metadata_tag(clip, "TennisTitle", "Load & drive")
+        assets.set_metadata_tag(clip, "TennisDescription", "A deeper bend over the right leg and a gradual push into the captured stride. Compare the first step with Step & recovery.")
     finish(clip, index)
     import tennis_index
     tennis_index.export()

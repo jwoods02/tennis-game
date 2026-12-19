@@ -4,6 +4,7 @@ import json
 import math
 import re
 from datetime import datetime, timezone
+from itertools import pairwise
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -14,6 +15,18 @@ INDEX = GAME / "Saved/TennisStudio/animations.json"
 ROOTS = ("/Game/Tennis", "/Game/Generated/StrokeStudio", "/Game/Generated/Takes")
 LIB = unreal.AnimationLibrary
 POSES = unreal.AnimPoseExtensions
+FILM_FPS = 60
+
+
+def peak_hip_change(pelvis_at, until):
+    """Largest change in horizontal velocity across an animation frame, in m/s."""
+    positions = (pelvis_at(f / FILM_FPS) for f in range(math.floor(until * FILM_FPS) + 1))
+    steps = ((b.x - a.x, b.y - a.y) for a, b in pairwise(positions))
+    changes = [math.dist(a, b) * FILM_FPS / 100 for a, b in pairwise(steps)]
+    if not changes:
+        return None
+    peak = max(changes)
+    return dict(frame=changes.index(peak) + 1, delta=round(peak, 2))
 
 
 def measurements(clip, duration, contact):
@@ -30,6 +43,8 @@ def measurements(clip, duration, contact):
 
     start, end = (bone(t, "root").translation for t in (0, duration))
     result = {"travel": [round(end.y - start.y, 1), round(start.x - end.x, 1)]}
+    until = duration if contact is None else min(contact, duration)
+    result["hipChange"] = peak_hip_change(lambda t: bone(t, "pelvis").translation, until)
     if contact is not None and .01 <= contact <= duration - .01:
         result["position"] = [round(v, 1) for v in strings(contact)]
         result["speed"] = round(math.dist(strings(contact - .01), strings(contact + .01)) / 2, 1)

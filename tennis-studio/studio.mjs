@@ -167,8 +167,12 @@ function renderDetails() {
     for (const [name, value] of Object.entries(asset.labels)) {
       if (!['Title', 'Description'].includes(name)) field(name, value)
     }
-    const {travel, position, speed, plants} = asset.metrics
+    const {travel, position, speed, plants, hipChange} = asset.metrics
     if (travel) field('Root travel', `${travel[0]} cm forward, ${travel[1]} cm right`)
+    if (hipChange) {
+      const interval = asset.contact == null ? 'in the clip' : 'before contact'
+      field('Hip velocity', `Largest horizontal change ${interval}: ${hipChange.delta} m/s at animation F${hipChange.frame} (60 fps)`)
+    }
     if (position) field('At contact', `${position[0]} cm forward, ${position[1]} cm right, ${position[2]} cm up`)
     if (speed != null) field('String speed', `${speed} m/s at marker`)
     if (plants) for (const [foot, keys] of Object.entries(plants)) {
