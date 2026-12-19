@@ -148,8 +148,17 @@ bool RecordedRally::Library::LoadRuns()
 double RecordedRally::Distance(const Frame& Sample, const FQuat& Turn) const
 {
     double Cost = 0;
-    for (int I : {3,4,13,14,19,20})
-        Cost += FVector::DistSquared(Joints[I], Turn.RotateVector(Sample.Joint(I)))/400.;
+    auto Compare=[&](int Index,const FVector* Rendered)
+    {
+        for (int Side=0;Side<2;++Side)
+        {
+            const auto& From=Rendered ? Rendered[Side] : Joints[Index+Side];
+            Cost+=FVector::DistSquared(From,Turn.RotateVector(Sample.Joint(Index+Side)))/400.;
+        }
+    };
+    Compare(3,RenderedPose ? RenderedPose->Shoulders : nullptr);
+    Compare(13,RenderedPose ? RenderedPose->Ankles : nullptr);
+    Compare(19,RenderedPose ? RenderedPose->Palms : nullptr);
     return Cost;
 }
 
@@ -340,6 +349,7 @@ void RecordedRally::Advance(const Practice& Game, int32 Point, double OpponentIn
         Gather=0;
         Backhand=INDEX_NONE;
         AnkleSpeed[0]=AnkleSpeed[1]=FVector::ZeroVector;
+        RenderedPose.Reset();
         Feed = Point;
     }
     const double Speed = Game.Velocity.Size2D();
@@ -360,7 +370,7 @@ void RecordedRally::Advance(const Practice& Game, int32 Point, double OpponentIn
     const double Finish = .43+.08*FMath::SmoothStep(1300.,2100.,Game.Delivery.Forward);
     const bool Swinging = SinceHit<Finish;
     const bool Loading = Game.Holding && Game.HitFrame && Game.ContactIn()<=.68;
-    const bool Lab=!Clips->Candidates.IsEmpty();
+    const bool Lab=Clips->NativeGraph || !Clips->Candidates.IsEmpty();
     const bool Cutting=Lab && Game.TurnPlant.Active() && (Game.TurnPlant.Time<.08 || Speed>70);
     if (Lab)
     {
@@ -421,12 +431,12 @@ void RecordedRally::Advance(const Practice& Game, int32 Point, double OpponentIn
     {
         SearchIn=0;
     }
-    else if (Speed<35 || (Speed<110 && Deceleration>180))
+    else if (Clips->NativeGraph || Speed<35 || (Speed<110 && Deceleration>180))
     {
         if (!Active.Last().Ready())
         {
             Passage& Ready = Active.AddDefaulted_GetRef();
-            Ready.Blend = .30;
+            Ready.Blend = Clips->NativeGraph ? .16 : .30;
             FVector Midpoint = (Joints[13]+Joints[14])*.5;
             Midpoint.Z = 0;
             Ready.LoadSide = Midpoint.Y<0 ? 1. : -1.;
@@ -645,6 +655,32 @@ void RecordedRally::Support(const Practice& Game)
         Body.Knee[I]=Leg.Key;
         Body.Ankle[I]=Leg.Value;
     }
+}
+
+RecordedRally::TimedAction RecordedRally::GraphAction() const
+{
+    TimedAction Result;
+    Result.Brace=Brace;
+    Result.Carry=Gather;
+    double Remaining=1;
+    for (int I=Active.Num()-1;I>=0;--I)
+    {
+        const auto& Clip=Active[I];
+        const double Alpha=I ? FMath::SmoothStep(0.,Clip.Blend,Clip.Age) : 1.;
+        const double Weight=Remaining*Alpha;
+        Remaining*=1.-Alpha;
+        if (Clip.Ready() || Weight<=Result.Weight) continue;
+        Result.Time=Clip.Cursor/Rate;
+        Result.Weight=Weight;
+        Result.Contact=0;
+        if (Clip.Shot!=INDEX_NONE)
+        {
+            const double Phase=(Clip.Cursor-Clips->Swings[Clip.Shot].Center)/Rate;
+            Result.Contact=Weight*(1.-FMath::SmoothStep(.035,.185,FMath::Abs(Phase)));
+        }
+    }
+    Result.Carry*=1.-Result.Weight;
+    return Result;
 }
 
 void RecordedRally::Draw(UProceduralMeshComponent& Athlete, bool Far) const

@@ -5,6 +5,8 @@
     { "Name": "Baseline", "Type": "Runtime", "LoadingPhase": "Default" }
   ],
   "Plugins": [
+    { "Name": "Chooser", "Enabled": true },
+    { "Name": "BlendStack", "Enabled": true },
     { "Name": "PoseSearch", "Enabled": true },
     { "Name": "ProceduralMeshComponent", "Enabled": true },
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },

@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR
 #include "ContinuousCapture.h"
+#include "BakeTennisGraph.h"
 #include "PlayerKinematics.h"
 #include "RecordedRally.h"
 #include "PoseSearch/PoseSearchDatabase.h"
@@ -25,7 +26,7 @@ using namespace Tennis;
 using namespace Tennis::PlayerSkin;
 constexpr int Rate=200;
 
-bool BuildMesh(USkeletalMesh& Mesh,USkeleton& Skeleton,const Rig& Rigging,UMaterial* Kit)
+bool BuildMesh(USkeletalMesh& Mesh,USkeleton& Skeleton,const Rig& Rigging,UMaterial* Kit,bool Far=false)
 {
     Asset Skin;
     if (!Skin.Load()) return false;
@@ -60,7 +61,7 @@ bool BuildMesh(USkeletalMesh& Mesh,USkeleton& Skeleton,const Rig& Rigging,UMater
         {
             const int K=Skin.Indices[I+J];
             Corners[J]=Data.CreateVertexInstance(FVertexID(K));
-            Colors[Corners[J]]=FVector4f(Skin.Kit[0][K].ReinterpretAsLinear());
+            Colors[Corners[J]]=FVector4f(Skin.Kit[int(Far)][K].ReinterpretAsLinear());
             UV.Set(Corners[J],0,FVector2f(J==1,J==2));
         }
         Data.CreateTriangle(Group,Corners);
@@ -208,6 +209,57 @@ bool Save(UObject* Object)
     return UPackage::SavePackage(Package,Object,*File,Args);
 }
 
+bool BakeMatch()
+{
+    auto* Kit=LoadObject<UMaterial>(nullptr,TEXT("/Game/MovementStudy/M_CourtKit.M_CourtKit"));
+    auto* Skeleton=LoadObject<USkeleton>(nullptr,TEXT("/Game/MovementStudy/MovementSkeleton.MovementSkeleton"));
+    auto* Steps=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/MovementStudy/CourtSteps.CourtSteps"));
+    RecordedRally::Library Library;
+    if (!Kit || !Skeleton || !Steps || !Library.Load() || !Library.LoadRuns()) return false;
+    const Rig Rigging(true);
+    auto* Rival=StudyAsset<USkeletalMesh>(TEXT("MatchOpponent"));
+    if (!BuildMesh(*Rival,*Skeleton,Rigging,Kit,true)) return false;
+    auto* Actions=StudyAsset<UAnimSequence>(TEXT("TennisActions"));
+    auto* Ready=StudyAsset<UAnimSequence>(TEXT("ReadyLoop"));
+    Ready->bLoop=true;
+    TArray<HumanPose> Samples;
+    TArray<FTransform> Handles;
+    auto Append=[&](const HumanPose& Body,const Pose& Grip)
+    {
+        Samples.Add(Body);
+        Handles.Emplace(FRotationMatrix::MakeFromXY(Grip.Axis,Grip.Face).ToQuat(),Grip.Hand);
+    };
+    RecordedRally Idle(Library);
+    Practice Waiting;
+    for (int I=0;I<192;++I)
+    {
+        Idle.Advance(Waiting,0);
+        if (I%4==0) Append(Idle.CurrentBody(),Idle.Grip);
+    }
+    Samples.Add(HumanPose(Samples[0]));
+    Handles.Add(FTransform(Handles[0]));
+    if (!BakeClip(*Ready,*Skeleton,Rigging,Samples,Handles,60)) return false;
+    Samples.Reset();
+    Handles.Reset();
+    for (int I=0;I<Library.Frames.Num();I+=RecordedRally::Library::Stride)
+    {
+        const auto& Frame=Library.Frames[I];
+        V Markers[21];
+        for (int J=0;J<21;++J) Markers[J]=Frame.Joint(J)+V(-1250,0,0);
+        auto Body=PoseFromJoints(Markers,Library.ShoePitch);
+        Pose Grip;
+        Grip.Axis=Frame.Racket().GetAxisX();
+        Grip.Face=Frame.Racket().GetAxisY();
+        HoldRecordedRacket(Body,Grip);
+        Append(Body,Grip);
+    }
+    Actions->bForceRootLock=true;
+    if (!BakeClip(*Actions,*Skeleton,Rigging,Samples,Handles,RecordedRally::Library::IndexHz)) return false;
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    if (!Save(Rival) || !Save(Ready) || !Save(Actions)) return false;
+    return BakeTennisGraph(*Skeleton,*Steps,*Ready,*Actions,Library,Save);
+}
+
 bool BakeSteps()
 {
     constexpr int Hz=RecordedRally::Library::IndexHz, Stride=Rate/Hz;
@@ -285,6 +337,7 @@ bool BakeSteps()
 int32 UBakeMovementCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(),TEXT("MatchGraph"))) return BakeMatch() ? 0 : 1;
     if (FParse::Param(FCommandLine::Get(),TEXT("Steps"))) return BakeSteps() ? 0 : 1;
     Tennis::ContinuousCapture Clip;
     if (!Clip.Load(FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt"))) return 1;
