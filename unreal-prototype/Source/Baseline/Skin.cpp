@@ -1,4 +1,5 @@
 #include "Skin.h"
+#include "PlayerSkin.h"
 #include "AthleteSurface.h"
 #include "Grasp.h"
 #include "PlayerKinematics.h"
@@ -10,85 +11,39 @@ namespace Tennis
 {
 namespace PlayerSkin
 {
-using V=FVector;
-using Q=FQuat;
-
-enum Spine { Pelvis, Waist, Chest, Neck, Head, SpineCount };
-enum Limb { Collar, Yoke, Biceps, Elbow, Forearm, Hand, Socket, Fold, Thigh, Knee, Calf, Shoe, Toe,
-    Fingers, LimbCount=Fingers+3*5 };
-constexpr int BoneCount=SpineCount+2*LimbCount;
-constexpr double Knuckles[][3]={{3.77,11.77,-.62},{1.2,12.27,.15},{-1.2,11.91,-.15},
-    {-3.22,10.9,-.62},{3.02,4.62,-2.08}};
-constexpr double Length[][2]={{4.29,3.39},{4.64,3.65},{4.43,3.47},{3.57,2.95},{3.86,4.06}};
-
-struct Weights
+bool Asset::Load()
 {
-    uint8 A, B;
-    uint16 Blend;
-};
-
-struct Asset
-{
-    TArray<Weights> Groups;
-    TArray<FVector4f> Bind;
-    TArray<FColor> Kit[2];
-    TArray<int32> Indices;
-
-    bool Load()
+    const FString Path=FPaths::ProjectContentDir()/TEXT("Player/Athlete.skin");
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()<16) return false;
+    FMemoryReader Reader(Bytes);
+    uint32 Magic=0, Count=0, Vertices=0, Corners=0;
+    Reader << Magic << Count << Vertices << Corners;
+    if (Magic!=0x314e4b53 || !Count || Count>65535 || !Vertices || Vertices>65535 ||
+        !Corners || Corners%3 || 16+Count*4+Vertices*24+2LL*Corners!=Bytes.Num()) return false;
+    Groups.SetNumUninitialized(Count);
+    Reader.Serialize(Groups.GetData(),4*Count);
+    for (const auto& Group : Groups)
+        if (Group.A>=BoneCount || Group.B>=BoneCount) return false;
+    Bind.SetNumUninitialized(Vertices);
+    Reader.Serialize(Bind.GetData(),16*Vertices);
+    for (const auto& Point : Bind)
+        if (!(Point.W>=0 && Point.W<Count)) return false;
+    for (auto& Colors : Kit)
     {
-        const FString Path=FPaths::ProjectContentDir()/TEXT("Player/Athlete.skin");
-        TArray<uint8> Bytes;
-        if (!FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()<16) return false;
-        FMemoryReader Reader(Bytes);
-        uint32 Magic=0, Count=0, Vertices=0, Corners=0;
-        Reader << Magic << Count << Vertices << Corners;
-        if (Magic!=0x314e4b53 || !Count || Count>65535 || !Vertices || Vertices>65535 ||
-            !Corners || Corners%3 || 16+Count*4+Vertices*24+2LL*Corners!=Bytes.Num()) return false;
-        Groups.SetNumUninitialized(Count);
-        Reader.Serialize(Groups.GetData(),4*Count);
-        for (const auto& Group : Groups)
-            if (Group.A>=BoneCount || Group.B>=BoneCount) return false;
-        Bind.SetNumUninitialized(Vertices);
-        Reader.Serialize(Bind.GetData(),16*Vertices);
-        for (const auto& Point : Bind)
-            if (!(Point.W>=0 && Point.W<Count)) return false;
-        for (auto& Colors : Kit)
-        {
-            Colors.SetNumUninitialized(Vertices);
-            Reader.Serialize(Colors.GetData(),4*Vertices);
-        }
-        Indices.Reserve(Corners);
-        for (uint32 I=0;I<Corners;++I)
-        {
-            uint16 Index=0;
-            Reader << Index;
-            if (Index>=Vertices) return false;
-            Indices.Add(Index);
-        }
-        return true;
+        Colors.SetNumUninitialized(Vertices);
+        Reader.Serialize(Colors.GetData(),4*Vertices);
     }
-};
-
-struct Bone
-{
-    V Origin, X, Y, Z;
-
-    void Place(V Rest,V Point,Q Rotation)
+    Indices.Reserve(Corners);
+    for (uint32 I=0;I<Corners;++I)
     {
-        Origin=Point-Rotation.RotateVector(Rest);
-        X=Rotation.GetAxisX();
-        Y=Rotation.GetAxisY();
-        Z=Rotation.GetAxisZ();
+        uint16 Index=0;
+        Reader << Index;
+        if (Index>=Vertices) return false;
+        Indices.Add(Index);
     }
-
-    void Mix(const Bone& A,const Bone& B,double T)
-    {
-        Origin=FMath::Lerp(A.Origin,B.Origin,T);
-        X=FMath::Lerp(A.X,B.X,T);
-        Y=FMath::Lerp(A.Y,B.Y,T);
-        Z=FMath::Lerp(A.Z,B.Z,T);
-    }
-};
+    return true;
+}
 
 void PoseBones(const HumanPose& P,Bone* Bones)
 {

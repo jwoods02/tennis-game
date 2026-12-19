@@ -26,15 +26,35 @@ def encode(trial):
 
 
 def interval(trial, axes, contacts, start, end):
+    return struct.pack("<II", end-start, len(contacts))+frames_for(trial, axes, start, end)+b"".join(
+        struct.pack("<ii", index-start, side) for index, side in contacts)
+
+
+def frames_for(trial, axes, start, end):
     frames = np.column_stack((trial.pose[start:end].reshape(-1, points*3)*10,
                               axes[start:end].reshape(-1, 6)*30000, trial.velocity[start:end]))
     if not np.all(np.abs(frames) < 32767):
         raise ValueError(f"Invalid motion in {trial.name}")
-    data = bytearray(struct.pack("<II", len(frames), len(contacts)))
-    data.extend(np.rint(frames).astype("<i2").tobytes())
-    for index, side in contacts:
-        data.extend(struct.pack("<ii", index-start, side))
-    return data
+    return np.rint(frames).astype("<i2").tobytes()
+
+
+def build_runs():
+    players = range(1, 16)
+    data = bytearray(struct.pack("<4sII", b"RUN1", rate, len(players)))
+    for player in players:
+        trial = Trial(cache / f"P{player:02d}-{first_trial(player, 0):02d}.trc", player in (3, 6))
+        start, end = trial.hits[-1][0]+rate//2, trial.last
+        pose = trial.pose
+        right = racket.unit(smooth(pose[:, 4]-pose[:, 3], 12)*[1, 1, 0])
+        front = np.cross(right, racket.UP)
+        # Racket markers are absent. Carry low outside the running arm and follow its swing.
+        reach = racket.unit(smooth(pose[:, 8]-pose[:, 6], 14))
+        shaft = front*.66+right*.46+reach*.67
+        axes = racket.orthogonal(np.stack((shaft, right), axis=1))
+        if end-start < rate or np.max(np.linalg.norm(trial.velocity[start:end], axis=1)) > 800:
+            raise ValueError(f"Invalid sprint in {trial.name}")
+        data += struct.pack("<I", end-start)+frames_for(trial, axes, start, end)
+    return bytes(data)
 
 
 # Distinct high-to-low strokes selected by hand trajectory. These trials have no spin labels.
@@ -72,11 +92,18 @@ def build():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--slices", action="store_true", help="Build the separate slice recordings")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--runs", action="store_true", help="Build the end-of-drill sprint recordings")
+    group.add_argument("--slices", action="store_true", help="Build the separate slice recordings")
     args = parser.parse_args()
-    if args.slices:
+    if args.runs:
+        pack = pack.with_name("Runs.opt")
+        result = build_runs()
+    elif args.slices:
         pack = pack.with_name("Slices.opt")
-    result = build_slices() if args.slices else build()
+        result = build_slices()
+    else:
+        result = build()
     if args.check:
         if pack.read_bytes() != result:
             raise SystemExit(f"{pack.name} differs")

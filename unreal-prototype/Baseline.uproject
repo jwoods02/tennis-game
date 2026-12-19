@@ -5,6 +5,7 @@
     { "Name": "Baseline", "Type": "Runtime", "LoadingPhase": "Default" }
   ],
   "Plugins": [
+    { "Name": "PoseSearch", "Enabled": true },
     { "Name": "ProceduralMeshComponent", "Enabled": true },
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] }

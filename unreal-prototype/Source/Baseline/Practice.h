@@ -33,6 +33,7 @@ enum class Setting { Surface, Air, Movement, Count };
 struct MatchSettings
 {
     ShotAssists Help;
+    bool PlantTurns=false;
     int Values[int(Setting::Count)]{};
     int Get(Setting Key) const { return Values[int(Key)]; }
     void Change(Setting Key, int Delta);
@@ -86,6 +87,14 @@ struct FeedShot
     double Depth=760, Width=0, Height=125, Pace=2080, Spin=42, From=0;
 };
 
+struct LateralPlant
+{
+    double Entry=0, Duration=0, Time=1, StopY=0;
+    bool Active() const { return Time<.24; }
+    int Side() const { return Entry>0 ? 1 : 0; }
+    void Advance(double Position,double Before,double Wanted,double Brake,double& After);
+};
+
 struct Practice
 {
     Phase State = Phase::Free;
@@ -94,6 +103,7 @@ struct Practice
     Stroke Return = Stroke::Topspin;
     TArray<FVector> Path;
     int Frame=0, HitFrame=0, FirstBounce=0, ApexFrame=0, Side=1, FeedNumber=0;
+    LateralPlant TurnPlant;
     FVector Setup{}, LoadPosition{}, Approach{}, PreviousStick{};
     double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;

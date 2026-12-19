@@ -4,6 +4,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "ContinuousCapture.h"
+#include "MovementStudy.h"
+#include "MovementLab.h"
 #include "RecordedRally.h"
 #include "ShotReview.h"
 #include "BaselineGameMode.generated.h"
@@ -37,6 +39,9 @@ public:
     Tennis::Practice Game;
     Tennis::Rally Match;
     TOptional<Tennis::ContinuousCapture> Capture;
+    TOptional<Tennis::MovementStudy> Study;
+    UPROPERTY() FMovementLab Lab;
+    bool bLab=false;
     bool bDrills=false;
     const TCHAR* DrillName() const;
     double MarkUntil=-1;

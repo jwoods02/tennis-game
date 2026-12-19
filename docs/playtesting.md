@@ -1,6 +1,38 @@
 # Playtesting
 
-Test one decision at a time. Start with what the player felt, then compare against point logs. These are observations from small sessions, not estimates of match difficulty.
+Play full points at game speed. Start with what the player felt, then use the point logs and replay to investigate. These are observations from small sessions, not estimates of match difficulty.
+
+## Interactive movement · 18 December 2026
+
+**James rejected both settings in `94fca79`.** Both slid, direction changes lacked weight and neither felt close to the existing rally. The settings felt almost identical. The earlier check confirmed a difference in braking distance and that the feet moved. It missed whether the shoe stayed still against the court.
+
+**James rejected the planned steps in `4b2ea95`.** The athlete plodded sideways, lacked a convincing push out of turns and handled the racket awkwardly. The previous test had caught a doubled root displacement and reduced measured shoe travel to 4.2 cm over 380 frames. It also rewarded keeping one shoe down at all speeds. The athlete lost the flight, hip rotation and weight shifts of the [filmed examples](footwork-reference.md).
+
+**Current experiment.** [Movement Lab](../README.md#movement-lab-on-mac) now includes the live rally. Play a few points normally. Watch the opponent hit, chase a wide ball, strike and recover for a ball behind you. Mark where the illusion breaks with M or D-pad down. R retries the incoming ball and T plays back the last inputs. Check whether the player turned into an actual run, which foot arrested the momentum and whether the free arm and racket belonged to that movement.
+
+**Automated checks.** The warm-up drives two changes of direction and a release to neutral. Sample the actual outside forefoot on the rendered skeleton through the loaded interval around each reversal. Measure hip height and lateral support at the change of sign. Then run a seeded competitive exchange and check the selected movements, final skeletal joints, grip and shot contacts. No threshold can approve the feel.
+
+<details>
+<summary>Retired settings and scripted results at 94fca79</summary>
+
+Both use the same skeletal player, corrected passages, racket and 4.3 m/s top speed. At 60 Hz the script holds right for one second, holds left until the player is running the other way and releases. Carry is the distance travelled from the change of input until lateral velocity first reaches zero or changes sign.
+
+| Setting | Acceleration | Braking | Distance in first 0.5 s | Carry | Time to reverse |
+|---|---|---|---|---|---|
+| A | 9.5 m/s² | 11.2 m/s² | 1.21 m | 79 cm | 400 ms |
+| B | 14.2 m/s² | 17.2 m/s² | 1.54 m | 50 cm | 250 ms |
+
+These measure the controller. The athlete can appear to plant or turn at a different time. Watch for that mismatch, especially on a retreat where a lateral step can turn the player sideways.
+
+</details>
+
+## Movement comparison · 18 December 2026
+
+[Watch the three versions together](../README.md#compare-movement-in-unreal-on-mac). At 4.87 s, compare how the standing shoe meets the court. At 9.73 s, look at the supporting knee as the other heel comes up. Use full speed to judge the turn before slowing it down.
+
+The rendered check sampled 160 times across P07. The largest horizontal hip difference from the procedural recording was 0.005 cm. The deepest estimated sole penetration fell from 6.114 cm in B to 0.034 cm in C, measured at two points on each shoe. This doesn't measure sliding or prove C looks better.
+
+**James’s review.** All three looked very similar. C might have been slightly better, but the difference was hard to distinguish and could have been expectation. Proceed with C as a starting point for interactive movement. Keep A and B available. Judge the next change on control, weight and athleticism in a real reversal. Include the [racket pass](roadmap.md#1-does-movement-feel-right) before approving locomotion.
 
 ## Baseline rally v2
 
@@ -79,11 +111,11 @@ These notes describe the builds they name. Commands and flags in them may no lon
 
 James liked the move from the last running step into a small weight shift. In the 14 December session at 16:46, nine points produced 15 human hits and 10 CPU hits. The longest rally reached nine shots. The game attributed six endings to release timing and three to positioning. This session preceded the switch to recorded animation for the CPU.
 
-For the next [gameplay playtest](roadmap.md#next-make-the-baseline-rally-fun), mark a miss that felt hittable. Check the release time, ball height and setup gap together. If the game scored a hit but the strings missed visually, save the point and timestamp for animation review.
+For the next [gameplay playtest](roadmap.md#3-is-playing-tennis-satisfying), mark a miss that felt hittable. Check the release time, ball height and setup gap together. If the game scored a hit but the strings missed visually, save the point and timestamp for animation review.
 
 ### Ball and hit feedback after `58ec610`
 
-James likes the movement and strokes. The rally still feels off because of the ball and the hit. The [roadmap](roadmap.md#next-make-the-baseline-rally-fun) has the plan.
+James likes the movement and strokes. The rally still feels off because of the ball and the hit. The [roadmap](roadmap.md#3-is-playing-tennis-satisfying) has the plan.
 
 - **Too late before the ball arrives.** In the last four sessions, 12 releases were scored late. In four the ball hadn't reached the hitting point. In four it was still climbing at 3–4 m/s.
 - **Too safe.** Of 194 logged shots, one went out and none hit the net. All 134 released in the green landed in.

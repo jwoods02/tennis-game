@@ -65,7 +65,21 @@ void ABaselineGameMode::BeginPlay()
     bCourt = GetWorld()->GetMapName().EndsWith(TEXT("California"));
     if (!bCourt) return;
     const TCHAR* Flags=FCommandLine::Get();
-    if (FParse::Param(Flags,TEXT("ContinuousCapture")))
+    bLab=FParse::Param(Flags,TEXT("MovementLab"));
+    if (bLab)
+    {
+        Game.Settings.PlantTurns=true;
+        StartRally(Flags);
+        if (!bCourt) return;
+        if (!Lab.Start(*this,AthleteMesh->GetMaterial(0),Recordings))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement library. Run ./launch.command movement bake"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+    else if (FParse::Param(Flags,TEXT("ContinuousCapture")))
     {
         FString Takes=FPaths::ProjectContentDir()/TEXT("Player/Continuous.opt");
         FParse::Value(Flags,TEXT("CaptureFile="),Takes);
@@ -78,6 +92,17 @@ void ABaselineGameMode::BeginPlay()
         }
     }
     else StartRally(Flags);
+    if (Capture && FParse::Param(Flags,TEXT("CompareMovement")))
+    {
+        Capture->Compare=true;
+        if (!Study.Emplace().Start(*AthleteMesh,*Capture))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Invalid movement assets. Run ./launch.command compare bake"));
+            bCourt=false;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
     if (!bCourt) return;
     if (Capture && FParse::Param(Flags,TEXT("Film")))
     {
@@ -138,7 +163,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     FParse::Value(Flags,TEXT("ReviewSeconds="),ReviewSeconds);
     ReviewSeconds=FMath::Clamp(ReviewSeconds,3.,600.);
 
-    FilmFolder=FPaths::ProjectSavedDir()/TEXT("Recorded/Frames");
+    FilmFolder=FPaths::ProjectSavedDir()/(bLab ? TEXT("Movement/Frames") : TEXT("Recorded/Frames"));
     const FString Logs=FPaths::ProjectSavedDir()/TEXT("Playtests");
     for (const FString& Folder : {FilmFolder,Logs}) IFileManager::Get().MakeDirectory(*Folder,true);
     PlaytestFile=Logs/FString::Printf(TEXT("%s-%s-%s.jsonl"),bDemo || bPracticeCheck ? TEXT("auto") : TEXT("rally"),
@@ -146,7 +171,7 @@ void ABaselineGameMode::StartRally(const TCHAR* Flags)
     UE_LOG(LogTemp,Display,TEXT("Playtest: %s"),*PlaytestFile);
 
     FarMesh->SetRelativeRotation(FRotator(0,180,0));
-    if (bDemo) Match.Start(Game);
+    if (bDemo && !(bLab && FParse::Param(Flags,TEXT("LabCheck")))) Match.Start(Game);
     AdvanceRecordings();
 }
 
@@ -191,6 +216,16 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     if (Capture)
     {
         if (CourtCamera) Capture->Update(*PC,*CourtCamera,*AthleteMesh,DeltaSeconds);
+        if (Study)
+        {
+            Study->Update(*Capture);
+            if (PC->WasInputKeyJustPressed(EKeys::M) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
+            {
+                Study->Mark=Capture->Seconds();
+                UE_LOG(LogTemp,Display,TEXT("Movement mark: %s"),*Capture->Status());
+            }
+            return;
+        }
         FVector Position;
         if (Capture->Ball(Position)) DisplayBall(Position);
         else BallMesh->SetVisibility(false);
@@ -198,6 +233,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     if (bPracticeCheck && !PracticeCheck()) return;
     auto Pressed = [PC](FKey A,FKey B) {return PC->WasInputKeyJustPressed(A)||PC->WasInputKeyJustPressed(B);};
+    if (bLab && PC->WasInputKeyJustPressed(EKeys::C)) Lab.Close=!Lab.Close;
     if (Pressed(EKeys::Gamepad_Special_Right,EKeys::P))
     {
         if (bFrozen) Resume();
@@ -221,6 +257,7 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     Stick.X += int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
     Stick.Y += int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
     Stick = Stick.Size()<.14 ? FVector::ZeroVector : Stick.GetClampedToMaxSize(1.);
+    if (bLab && bDemo && !Match.Started && !Lab.Warmup(Stick)) Match.Start(Game);
     if (bDrills) Stick=DrillInput();
     else
     {
@@ -266,13 +303,17 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
     }
     for (bool Far : {false,true})
     {
-        Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
+        if (bLab && !Far) Lab.Draw(Recorded[0],Game);
+        else Recorded[int(Far)].Draw(Far ? *FarMesh : *AthleteMesh,Far);
         ++Evaluations[int(Far)];
     }
     if (bDrills) AdvanceDrill();
     else
     {
-        if (bDemo) ReviewRally(Steps,DeltaSeconds);
+        if (bDemo && Match.Started) ReviewRally(Steps,DeltaSeconds);
+        if (bLab && bDemo && !Match.Started && bFilm)
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FilmFolder/
+                FString::Printf(TEXT("Turn%d.png"),Evaluations[0])),true,false);
         FollowPlayer(Elapsed);
     }
     if (Match.Started) DisplayBall(Game.B.P+Game.B.V*Accumulator);
@@ -280,6 +321,14 @@ void ABaselineGameMode::Tick(float DeltaSeconds)
 
 void ABaselineGameMode::PlayerStep(FVector Stick)
 {
+    if (bLab && !Match.Started)
+    {
+        Game.RunCap=Tennis::Athletics::For(Game.Settings).Top;
+        Game.PreviousStick=Stick;
+        Game.Move(Stick);
+        AdvanceRecordings();
+        return;
+    }
     FVector Direction=Stick;
     if (!bDemo && Match.Started && Game.State==Tennis::Phase::Incoming)
     {
@@ -304,8 +353,8 @@ void ABaselineGameMode::PlayerStep(FVector Stick)
 
 void ABaselineGameMode::AdvanceRecordings()
 {
-    Recorded[0].Advance(Game,Game.FeedNumber);
-    Recorded[1].Advance(Match.Opponent,Game.FeedNumber);
+    Recorded[0].Advance(Game,Game.FeedNumber,Match.Opponent.ContactIn());
+    Recorded[1].Advance(Match.Opponent,Game.FeedNumber,Game.ContactIn());
 }
 
 void ABaselineGameMode::AdvanceSimulation(FVector Stick)
@@ -359,6 +408,7 @@ void ABaselineGameMode::ReviewRally(int Steps,double DeltaSeconds)
     ++StepsPerFrame[FMath::Min(Steps,8)];
     FrameMs.Add(DeltaSeconds*1000);
     if (Game.Time<=ReviewSeconds) return;
+    if (bLab) Lab.Report(Recorded[0]);
     FrameMs.Sort();
     FString Counts;
     for (int i=0;i<=8;++i)
@@ -382,6 +432,13 @@ void ABaselineGameMode::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 void ABaselineGameMode::FollowPlayer(double Elapsed)
 {
     if (!CourtCamera) return;
+    if (bLab && Lab.Close)
+    {
+        const FVector Eye=Game.Player+FVector(-445,135,180);
+        CourtCamera->GetCameraComponent()->SetFieldOfView(60);
+        CourtCamera->SetActorLocationAndRotation(Eye,(Game.Player+FVector(0,0,85)-Eye).Rotation());
+        return;
+    }
     // A critically damped follow keeps a hard first step from shaking the whole court.
     const double Target=(Game.Player.Y+Game.Velocity.Y*Accumulator)*.38;
     constexpr double Stiffness=9;
@@ -453,6 +510,29 @@ void ABaselineHUD::DrawHUD()
         Item.bCentreX=Center;
         Canvas->DrawItem(Item);
     };
+    if (Mode.Study)
+    {
+        const auto& Study=*Mode.Study;
+        const float Width=FMath::Min(W/3,(H-80*S)*2/3), Height=Width*1.5f;
+        const float X=(W-3*Width)/2, Y=(H-Height)/2;
+        const FLinearColor Dark(.006,.016,.025,1);
+        DrawRect(Dark,0,0,W,H);
+        const TCHAR* Titles[]={TEXT("A    Procedural"),TEXT("B    Unreal skeleton"),TEXT("C    Unreal + foot and hip correction")};
+        for (int I=0;I<3;++I)
+        {
+            float Left=X+Width*I;
+            DrawTexture(Study.Panel(I),Left,Y,Width,Height,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            if (I) DrawRect(Dark,Left-S,Y,2*S,Height);
+            if (Mode.Capture->ShowControls) Caption(Titles[I],Paper,Left+Width*.5,Y-29*S,15,true);
+        }
+        if (!Mode.Capture->ShowControls) return;
+        DrawRect(Lime,X,Y+Height-3*S,Width*3*Study.Progress,3*S);
+        Caption(Mode.Capture->Status(),Lime,X+10*S,Y+Height+11*S,12);
+        Caption(TEXT("Space  Pause     S  Speed     C  View     ← →  Seek     ↑ ↓  Step     R  Restart     M  Mark     H  Hide"),
+            Paper,X+389*S,Y+Height+11*S,12);
+        if (Study.Mark>=0) Caption(FString::Printf(TEXT("Marked  %.2f s"),Study.Mark),Lime,W-X-70*S,Y+Height+11*S,12,true);
+        return;
+    }
     if (Mode.Capture)
     {
         FVector Ball;
@@ -466,6 +546,7 @@ void ABaselineHUD::DrawHUD()
             Paper,W*.5f,H-32*S,13,true);
         return;
     }
+    if (Mode.bLab) Caption(TEXT("MOVEMENT LAB    /    C   Camera"),Lime,42*S,8*S,10);
     if (G.Time<Mode.MarkUntil)
         Caption(TEXT("Playtest marked"),Lime,W*.5f,36*S,14,true);
     const FString Title = Mode.bDrills ? FString(Mode.DrillName()) : Mode.bTrial ?

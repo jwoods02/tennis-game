@@ -1,37 +1,42 @@
-# Roadmap
+# Movement first
 
-Keep [the web prototype](../web-prototype/) playable while we compare engines. The choice depends on whether we can produce convincing tennis and still iterate quickly with AI assistance.
+18 December 2026
 
-## Next: make the baseline rally fun
+Our next milestone is a complete point that feels like playing tennis. Judge movement, stroke preparation and recovery together at game speed. The empty court is a warm-up. Keep [Play Rally](../README.md#rally-against-the-cpu-on-mac) and [baseline rally v2](playtesting.md#baseline-rally-v2) as a playable comparison. Pause work on scoring, CPU difficulty and shot balance. The web prototype remains a reference for net play.
 
-The [playable Unreal rally](../README.md#rally-against-the-cpu-on-mac) has four direct shot buttons, early preparation on the run, three movement settings and an opponent that changes pace and spin. Use the [shot preparation tests](shot-preparation.md#playtest-with-the-hud-off) to check how much the player can read without the guides.
+Keep the animation migration together in [draft PR #8](https://github.com/jwoods02/tennis-game/pull/8). Push each tested milestone as a commit on `codex/native-movement-comparison`. James decides when the migration is ready for review and merge.
 
-1. Compare a tapped crosscourt topspin with a held drive and a flat follow-up. Measure which misses come from a jammed swing, a late release or aiming too close to the line.
-2. Check the size of the ball against both rackets, especially on fast returns, and the height of the shadow on lobs.
-3. Compare the separate slice recordings against labelled slices when available. Add more forehand cuts at different heights.
-4. Test changes to timing, footwork and CPU recovery against the same feeds on Balanced movement.
+## 1. Does movement feel right?
 
-Serves, net play and full matches come after the rally is fun.
+**Play the whole point.** Start [Movement Lab](../README.md#movement-lab-on-mac). Read the opponent, split, chase, prepare the racket, strike, brake and recover under live input. The next ball should find the athlete in a posture they earned. A wrong-footed return, a routine adjustment and a desperate reach need visibly different movement. Compare against the [four filmed examples](footwork-reference.md) and Play Rally. The old rally still looked uncanny. It sets the minimum bar for athleticism.
 
-## Later
+**What we retired.** The [three playback panels](../README.md#compare-movement-in-unreal-on-mac) looked almost identical. Both movement settings slid. A procedural planner then kept one foot down through every sprint. James saw a crab walk, loose limbs and a spinning racket. Keep these findings in the [playtest log](playtesting.md#interactive-movement--18-december-2026). A stable shoe is one check within a point.
 
-The order below is a proposal. The test of tactical variety is whether a player can pull the CPU wide with a controlled topspin angle, then hit a flat winner down the line. Trying to hammer the first ball should be a different bet.
+**Current build.** The [lab](court-capture.md#interactive-movement) uses whole-body tennis captures, including end-of-drill sprints. A hard lateral reversal has a shared braking clock for the controller, captured turn and outside foot. Recovery can flow into a recorded split around the opponent’s hit. Both players use the rally’s selection and contact logic. The near player runs through an Unreal skeletal mesh and animation instance. The racket stays in hand from warm-up onwards.
 
-1. **Show the difference without the HUD.** From behind, look for a deeper leg load, a grounded push through contact and a convincing landing. A balanced full drive can lift the player briefly. A rushed return should stay compact. Check knee and calf twitches, traction and foot slip on reversals. Keep the active recovery. Revisit an opponent-timed split with footage of a real return.
-2. **Play a complete singles match.** Bring over approaches, volleys and overheads from the web reference. Add first and second serves, faults, returns, sets and tiebreaks. Test passing shots and defensive lobs against the CPU.
-3. **Improve presentation.** Revisit court materials, lighting, the ball and sound. Measure sustained frame time and memory on Mac and a physical iPhone before choosing mobile settings.
+**Native animation direction.** Follow the [Game Animation Sample](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) for trajectory prediction, pose history and context-based database selection. Our [Pose Search](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) index feeds a custom selector. Extend its coverage with tennis-specific approach, braking, split and running-shot passages. Compare native Motion Matching and Chooser against the current selector on complete points. Test inertial blending, distance matching and foot placement where transitions break. Keep the physics contact, grip and shot input on the same clock.
 
-## Decide before adding more realism
+**Review before handoff.** Watch at full speed from the gameplay camera, then check marked moments close up. Check for drifting shoes, identical step spacing, a forced turn away from the net, late racket preparation, hand flips or a reset between finish and recovery. Record input, approach speed, foot support and the chosen passage when a transition fails. Use [coverage gaps](animation-review.md#what-the-recordings-lack) to decide which motions need capture or authoring. James judges whether the entire player reads as an athlete and feels good under control.
 
-See the [known limits](physics.md#known-limits) of the ball and the hit too.
+## 2. Does movement flow into a satisfying shot?
 
-1. **Keep checking Competitive.** At [baseline rally v2](playtesting.md#baseline-rally-v2) the scripted player won 24 of 60 points on Balanced movement, with one out-of-reach miss in 426 shots. Compare the same movement and assist settings before changing CPU placement.
-2. **Test a packaged build.** The recorded rally no longer loads the editor-only mannequin. Verify the skin and motion pack on a clean machine before distribution.
+Use repeatable feeds inside the playable rally. Give the player generous contact help so timing difficulty doesn't obscure the transition. Choose an approach, stance, stroke and exit that fit the ball, supporting foot and momentum. A routine forehand can recover during the finish. A running reach may need another stride outwards. Test a ball behind the recovering player as well as one into open court.
 
-## Decide before porting
+Use Control Rig and Sequencer to refine poses. Add tennis controls for planted feet, racket path, contact and synchronised comparisons where the native tools fall short. Try limited IK corrections. Check both the hand on the handle and the strings at contact. Keep the [existing simulation checks](playtesting.md#test-a-change). Test new captured, authored or generated clips through the same import and review process.
 
-If Unreal's workflow or performance gets in the way, try the same experiment in `unity-prototype/`. Keep Godot available if the priorities change. If the stroke itself is poor, fix the source motion before blaming the engine. Don't start three ports in parallel.
+Review backhands, compact blocks, full drives, slices and lobs alongside forehands. With guides off, James should be able to read an early power load, recognise a defensive stroke and feel the difference on recovery. Include a rushed return and an intentional miss.
 
-The final engine choice is still open. Unreal already has scored games, CPU tactics and local telemetry. Sets, complete matches, player styles and surface calibration remain open.
+## 3. Is playing tennis satisfying?
 
-Keep generated caches and builds out of Git. Decide how to store large binary sources before committing them. Each prototype should document its toolchain and run independently.
+Use a ball machine to vary incoming height, pace, spin and angle. Test reach, timing, aim, shot commitment and assists independently. Compare accessible and demanding controls on the same feeds. A beginner should sustain a rally and a skilled player should earn options from anticipation, spacing and release. Tune camera, sound, vibration and ball feedback against clean hits and mishits.
+
+Revisit short angles, CPU recovery, ball visibility and [tactical variety](vision.md). Then add approaches, volleys, overheads, serves, returns, sets and tiebreaks. Check a packaged build and sustained frame time before distribution.
+
+## How we decide together
+
+1. James plays or watches at normal speed first, marks a moment and describes what he felt. Keep the controls and diagnostics out of the way. Include examples worth preserving.
+2. Codex reproduces it and checks the capture, inputs, selected clips and transitions. Use Unreal's Rewind Debugger for pose choices. Extend [practice replay](playtesting.md#repeatable-returns) to save inputs, state, build and settings across launches for interactive trials.
+3. Check the change at game speed before asking James to play. Reject sliding or abrupt turns internally. Use one candidate against the existing rally by default. Reserve A/B playtests for visibly different choices with a clear trade-off. Keep small parameter sweeps internal.
+4. James judges athleticism, control and satisfaction. Codex records the preference, trade-offs and a repeatable test in the [playtest log](playtesting.md). Revisit disagreements between the metrics and the feel in person at game speed.
+
+Keep raw captures and generated caches local. Preserve source credits and modification notes. Only promote a change to the rally after comparison.

@@ -4,6 +4,33 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
 
+## Movement Lab on Mac
+
+Double-click **[Movement Lab.command](unreal-prototype/Movement%20Lab.command)** or run `./unreal-prototype/launch.command movement`. The first launch builds the local Unreal skeletal player and Pose Search database. Look for **MOVEMENT LAB** above the score. [Play Rally](#rally-against-the-cpu-on-mac) stays available as the original comparison.
+
+Move with WASD or the left stick before starting. Run wide, reverse and watch the outside shoe against a line. **Enter or A** starts the point from the baseline. Try to keep a rally going with B held through contact, then chase a wide ball and recover for the next one. Use [the rally controls](#rally-against-the-cpu-on-mac) for every shot, assist and replay.
+
+Press **C** for a close view and again to return to the match camera. **M** or D-pad down marks a moment during a point. **R** retries the last incoming ball and **T** replays your inputs. Look for a change in rhythm between small adjustments and a full sprint, a loaded leg pushing the player back and the free arm helping balance the stroke. The [racket carry and foot contacts](docs/court-capture.md#interactive-movement) are inferred.
+
+## Compare movement in Unreal on Mac
+
+The [roadmap](docs/roadmap.md) starts with movement. Double-click **[Compare Movement.command](unreal-prototype/Compare%20Movement.command)** or run `./unreal-prototype/launch.command compare`. The first run builds the local skeleton, player and two animation sequences. It needs the same Unreal 5.9, Xcode and Metal setup as the rally.
+
+Watch one 12.9-second recording of P07 on three synchronised views of the California court. A uses our procedural player, B plays the recording on an Unreal skeleton with fixed leg lengths and C adds foot and hip corrections. There is no ball, racket or live control of the athlete in this drill. The cut when the clip repeats is intentional.
+
+| Keyboard | Xbox | Action |
+|---|---|---|
+| Space | A | Pause or resume all three |
+| S | B | Toggle half speed |
+| C | Y | Cycle through baseline, three-quarter right, front, footwork close-up and three-quarter left |
+| Left / Right | D-pad left / right | Seek half a second back or forward |
+| Up / Down | D-pad up / down | Pause and step forward or back by 1/60 s |
+| R | X | Restart |
+| M | View | Mark the time and camera in `unreal-prototype/Saved/compare.log` |
+| H | Menu | Hide or show labels and controls |
+
+Watch at normal speed before pausing. Look for a convincing plant, the heel coming up and the hips travelling through a reversal. Mark both favourites and awkward moments. A useful note is “At 4.2 s, B looks light on its feet but C sticks on the turn.” See [how the clips are built](docs/court-capture.md#native-movement-comparison).
+
 ## Rally against the CPU on Mac
 
 Double-click **[Play Rally.command](unreal-prototype/Play%20Rally.command)** and press **A** or **Enter**. You control the blue player. Move towards the ball, hold **B** to prepare topspin and aim with the stick. Keep holding through contact for a controlled rally ball. For a bigger swing, prepare early and release in the green.
@@ -83,6 +110,9 @@ Run these from `unreal-prototype`. See [testing](docs/playtesting.md#test-a-chan
 
 | Command | What it does |
 | --- | --- |
+| `./launch.command compare bake` | Regenerates the local Unreal comparison assets. |
+| `./launch.command movement check` | Drives two reversals, a stop and a 33-second rally. Checks the loaded outside foot, split selection, native pose and grip, and contact events. Append `-Film -FramesTo=8.01` to save turn and rally frames under `Saved/Movement/Frames`. |
+| `./launch.command compare check` | Checks native playback against the capture and saves two views in `Saved/Comparison60.png` and `Saved/Comparison120.png`. |
 | `./launch.command check` | Tests ball flight, shots, movement and scoring, then compares the numbers with the saved baseline. |
 | `./launch.command check accept` | Saves the new numbers as the baseline after a deliberate change. |
 | `./launch.command practicecheck` | Checks input replay, tuning, a manual retry and returning to the point. Add `screens` for rendered menu and review captures in `Saved/Practice/`. |
@@ -118,8 +148,8 @@ The smoke test needs the dev server on port 5173 and Google Chrome. The other ch
 
 ## Project notes
 
-- Start with the [Animation North Star](docs/animation-north-star.md) for the full design and experiment sequence. [Shot preparation and controls](docs/shot-preparation.md) follows a topspin input from the first press through recovery.
-- The [animation plan](docs/animation-plan.md) covers the current replay and the next live playtest.
+- Start with the [roadmap](docs/roadmap.md) for the current experiments. The [Animation North Star](docs/animation-north-star.md) records the original design. [Shot preparation and controls](docs/shot-preparation.md) follows a topspin input from the first press through recovery.
+- The [animation plan](docs/animation-plan.md) describes animation in the existing rally.
 - The [animation review](docs/animation-review.md) measures how much of a logged rally the recordings can play, and why the rest fails.
 - [Vision](docs/vision.md) and [gameplay](docs/gameplay.md): what we're making and what the player controls.
 - [Physics](docs/physics.md) and [animation](docs/animation.md): how a shot works and how to make it look convincing.
