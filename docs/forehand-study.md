@@ -2,6 +2,14 @@
 
 19 December 2026 · [Gate 3 is open](rebuild.md#gates). James decides whether this looks and feels like one stroke. The two-metre approach below is a proposal for gate 4.
 
+## Review checkpoint
+
+James found the step and recovery much improved. Keep `v003_Step` as a playable reference and `v003` as the numbered default. The late contact gap and the delay when steering left remain open. Further tuning against Epic's upright idle could be wasted work once the player starts and finishes in a tennis stance.
+
+The next decision is whether to bring a small movement test forward within gate 3. Try a two-handed ready stance, split, short lateral adjustment and change of direction under stick control, then bring 4F4 back into that test. Compare releasing the stick, reversing and carrying on in the same direction. A stretched player may need another braking step before they can turn. The player's momentum, supporting foot and input should determine the exit.
+
+James reviews motion through side-by-side footage and wants to stay out of the Unreal editor. The proposed first browser Studio would use these existing takes to test one review cycle: compare synchronised films, leave feedback on a frame, launch the drill and review a revised take. Agents would register each version with its source, test inputs and results. Sequencer and Control Rig would remain the editable source. Both this workflow and the change in gate order are proposals.
+
 ## Play the comparison
 
 From `unreal-game` on this Mac, run one at a time:
