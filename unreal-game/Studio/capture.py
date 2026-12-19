@@ -32,7 +32,10 @@ def file_digest(path, stamp):
 
 
 def revision(path):
-    return file_digest(path, path.stat().st_mtime_ns) if path.is_file() else None
+    if not path.is_file():
+        return None
+    stat = path.stat()
+    return file_digest(path, (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size))
 
 
 def package(path):
@@ -41,20 +44,23 @@ def package(path):
     return GAME / "Content" / (path[6:] + ".uasset")
 
 
-def build():
+def game_files():
     paths = [GAME / "Rally.uproject", GAME / "launch.command"]
     for folder in ("Source/Rally", "Config", "Content/Academy"):
         paths.extend(sorted(p for p in (GAME / folder).rglob("*") if p.is_file()))
-    return digest({str(p.relative_to(GAME)): revision(p) for p in paths})
+    return {str(p.relative_to(GAME)): revision(p) for p in paths}
+
+
+def build():
+    return digest(game_files())
 
 
 def assets():
     index = read(INDEX)
     rows = index.get("assets", [])
     for row in rows:
-        p = package(row["path"])
-        stat = p.stat() if p.is_file() else None
-        row["changed"] = not stat or row["stamp"] != f"{stat.st_mtime_ns}:{stat.st_size}"
+        row["fileRevision"] = revision(package(row["path"]))
+        row["changed"] = row["revision"] != row["fileRevision"]
     return rows, index.get("updated")
 
 
@@ -69,7 +75,7 @@ def plans(rows):
         blocked = len(relevant) != len(paths) or any(row["changed"] for row in relevant)
         return slot, dict(slot=slot, kind=kind, camera=camera, path=path, flags=flags, views=views,
                           scenarioRevision=digest([flags, views]), blocked=blocked,
-                          assets={a["path"]: a["revision"] for a in relevant})
+                          assets={a["path"]: a.get("fileRevision", a["revision"]) for a in relevant})
 
     by_path = {a["path"]: a for a in rows}
     result = dict(plan(kind, camera) for camera in CAMERAS for kind in ("swings", "movement"))
@@ -155,10 +161,44 @@ def legacy(plan, rows, game):
         return
 
 
+def changed_files(before, after):
+    return sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
+
+
+def check_recording(record, plan, version, current, files, builds):
+    changes = {}
+    if isinstance(record.get("assets"), dict):
+        paths = changed_files(record["assets"], plan["assets"])
+        if paths:
+            names = ", ".join(path.split("/")[-1] for path in paths)
+            changes["Animation file changed"] = f"{names}. The saved package differs. A metadata edit can also change the file."
+    if plan["blocked"]:
+        changes["Sync needed"] = "An animation is missing or differs from the Unreal index. Sync Unreal to refresh its details."
+    scenario_changed = record.get("scenarioRevision") and record["scenarioRevision"] != plan["scenarioRevision"]
+    same_inputs = record.get("flags") == plan["flags"]
+    if scenario_changed and not same_inputs:
+        changes["Scenario changed"] = "The recording settings differ from this test."
+    record["stale"] = bool(changes)
+    if scenario_changed and same_inputs:
+        changes["View details changed"] = "The recorded views differ, but the game launch options and inputs match."
+    if record.get("build") and record["build"] != current:
+        previous = builds.get(record["build"])
+        paths = changed_files(previous, files) if previous else []
+        detail = ", ".join(paths) + "." if paths else "Rally code, config, launcher, project or court files differ."
+        record["gameNote"] = detail + " The effect on this motion is unknown."
+    if record.get("version") and record["version"] != version:
+        changes["Film timestamp changed"] = "The movie’s modification time differs. Studio has not compared its frames."
+    if not isinstance(record.get("assets"), dict) or not all(record.get(k) for k in ("build", "scenarioRevision", "version")):
+        changes["Unverified recording"] = "Recording data is incomplete. Studio cannot confirm whether all inputs still match."
+    record["changes"] = changes
+
+
 def playback():
     rows, updated = assets()
     saved, game = read(RECORDINGS), read(STUDIO / "game.json")
-    current = build()
+    files = game_files()
+    current = digest(files)
+    builds = read(STUDIO / "builds.json")
     previews = []
     for slot, plan in plans(rows).items():
         record = saved.get(slot)
@@ -171,10 +211,7 @@ def playback():
         if record:
             stat = movie.stat()
             record["recorded"] = record.get("recorded") or datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
-            record["stale"] = (plan["blocked"] or record.get("build") != current or
-                               record.get("assets") != plan["assets"] or
-                               record.get("scenarioRevision") != plan["scenarioRevision"] or
-                               record.get("version") != str(stat.st_mtime_ns))
+            check_recording(record, plan, str(stat.st_mtime_ns), current, files, builds)
         previews.append(dict(slot=slot, kind=plan["kind"], path=plan["path"], views=plan["views"],
                              blocked=plan["blocked"], record=record))
     takes = [a["path"] for a in rows if re.fullmatch(DRILL + r"v\d+", a["path"]) and not a["changed"]]
@@ -246,10 +283,16 @@ def record(plan, rows):
                 build=current, commit=commit, recorded=datetime.now(timezone.utc).isoformat())
 
 
+def update(path, entries):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps({**read(path), **entries}, indent=2) + "\n")
+    temp.replace(path)
+
+
 def publish(updates):
-    temp = RECORDINGS.with_suffix(".tmp")
-    temp.write_text(json.dumps({**read(RECORDINGS), **updates}, indent=2) + "\n")
-    temp.replace(RECORDINGS)
+    files = game_files()
+    update(STUDIO / "builds.json", {digest(files): files})
+    update(RECORDINGS, updates)
 
 
 if __name__ == "__main__":

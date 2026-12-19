@@ -37,7 +37,102 @@ function origin(kind, current) {
   if (kind === 'isolated') return 'Unreal · Isolated animation'
   if (kind === 'swings') return 'Play.command · Mixed feeds'
   if (kind === 'movement') return 'Play.command · Ball feed off'
-  return current ? 'Play Forehands.command · Default' : 'Forehand drill · Override'
+  return current ? 'Forehand drill · Default take' : 'Forehand drill · Selected take'
+}
+
+const drillNames = {centred: 'Forehand drill', input: 'Forehand drill', swings: 'Mixed feeds', movement: 'Movement · No ball'}
+
+function describe(asset, slots, inGame, drillDefault) {
+  if (!asset) return {role: 'In game', action: 'Movement', series: 'Motion Matching'}
+  const {Wing, Family, Action, Movement, Direction, Trial, Source} = asset.labels
+  const trial = Trial || (Source === '3DTennisDS · 4F4' ? '4F4' : '')
+  const early = !Wing && trial === '4F4'
+  const action = Wing || (early ? 'Forehand' : Family || 'Other')
+  const series = [Action || Movement, Direction, trial, early && 'Early imports'].filter(Boolean).join(' · ') || Source || ''
+  const role = inGame ? 'Game default' : drillDefault ? 'Drill default'
+    : slots.some(s => drillNames[s.kind]) ? 'Drill option' : slots.length ? 'Preview only' : 'Asset only'
+  return {role, action, series}
+}
+
+export function home(item) {
+  if (item.inGame) return 'game'
+  return item.asset ? 'library' : 'footage'
+}
+
+export function recordingStatus(view) {
+  return Object.keys(view?.changes ?? {}).join(' · ') || (view?.stale ? 'Check recording' : '')
+}
+
+export function scenarios(item, drillsOnly = false) {
+  const result = new Map()
+  for (const {kind, specs} of item.slots ?? []) {
+    if (!drillsOnly || drillNames[kind]) {
+      for (const spec of specs) result.set(spec.scenario, kind)
+    }
+  }
+  return result
+}
+
+export function inTab(item, tab) {
+  if (tab === 'game') return item.inGame
+  if (tab === 'library') return !!item.asset
+  if (tab === 'drills') return item.slots?.some(s => drillNames[s.kind])
+  return tab === 'footage' && !item.slots
+}
+
+export function viewFor(item, tab, scenario, camera) {
+  const matches = item.views.filter(v => {
+    if (tab === 'game') return v.kind === 'swings' || v.kind === 'movement'
+    return !scenario || v.scenario === scenario
+  })
+  return matches.find(v => v.camera === camera) ?? matches[0] ?? null
+}
+
+export function browse(clips, tab, {query = '', role = '', scenario = ''} = {}) {
+  const groups = new Map()
+  const words = query.toLowerCase().trim().split(/\s+/)
+  function add(group, folder, item, test = '') {
+    if (!groups.has(group)) groups.set(group, new Map())
+    const folders = groups.get(group)
+    if (!folders.has(folder)) folders.set(folder, [])
+    folders.get(folder).push({item, scenario: test})
+  }
+  for (const item of clips) {
+    if (!inTab(item, tab) || (role && role !== item.role)) continue
+    const tests = scenarios(item, tab === 'drills')
+    if (scenario && !tests.has(scenario)) continue
+    const text = [item.action, item.series, item.title, item.version, item.role, item.subtitle,
+      item.asset?.path, item.asset?.sequence, ...Object.values(item.asset?.labels ?? {}),
+      ...item.views.map(v => v.file)].join(' ').toLowerCase()
+    if (tab === 'drills') {
+      for (const [test, kind] of tests) {
+        const group = drillNames[kind]
+        if (words.every(word => `${group} ${test} ${text}`.toLowerCase().includes(word))) {
+          add(group, kind === 'centred' || kind === 'input' ? test : '', item, test)
+        }
+      }
+      continue
+    }
+    const terms = `${text} ${item.group} ${[...tests.keys()].join(' ')}`.toLowerCase()
+    if (!words.every(word => terms.includes(word))) continue
+    if (tab === 'library') add(item.action, item.inGame ? '' : item.series || 'Other takes', item, scenario)
+    if (tab === 'game') add(item.asset ? 'Strokes' : 'Movement examples', '', item)
+    if (tab === 'footage') add(item.group, '', item)
+  }
+  for (const folders of groups.values()) {
+    for (const [folder, rows] of folders) {
+      if (!folder) continue
+      function priority({item, scenario}) {
+        if (item.drillDefault) return 0
+        const view = viewFor(item, tab, scenario)
+        return !view ? 3 : recordingStatus(view) ? 2 : 1
+      }
+      rows.sort((a, b) => priority(a) - priority(b) || b.item.currentViews - a.item.currentViews)
+    }
+  }
+  if (tab === 'drills') return new Map([...groups].sort(([a], [b]) =>
+    Number(b === drillNames.centred) - Number(a === drillNames.centred)))
+  return groups
 }
 
 export function catalogue(files, {assets = [], game = {}, drill, previews = []} = {}) {
@@ -64,7 +159,7 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
       plans.get(path).push(plan)
     }
   }
-  function animation(group, id, title, version, subtitle, description, asset) {
+  function animation(id, title, version, description, asset) {
     const variants = [], slots = []
     const path = asset?.path ?? game[id] ?? id
     for (const plan of plans.get(path) ?? []) {
@@ -73,29 +168,35 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
       const specs = plan.views.filter(matches)
       slots.push({slot, kind, specs, blocked, path: plan.path})
       if (!record) continue
-      const {film, recorded, commit, build, scenarioRevision, flags, stale} = record
+      const {film, recorded, commit, build, scenarioRevision, flags, stale, changes, gameNote} = record
       for (const v of record.views.filter(matches)) {
         const isolated = kind === 'isolated'
         const sync = v.contact == null && !isolated ? null : [asset?.labels.Wing || asset?.labels.Family,
           isolated ? 'isolated' : kind === 'input' ? v.key : 'feed', v.camera, v.contact == null ? 'start' : 'contact'].join(':')
-        variants.push({...v, kind, slot, film, recorded, commit, build, scenarioRevision, flags, stale, isolated,
+        variants.push({...v, kind, slot, film, recorded, commit, build, scenarioRevision, flags, stale, changes, gameNote, isolated,
           revision: record.assets?.[path], sync, origin: origin(kind, path === drill),
           label: game[id] ? `Game ${title.toLowerCase()}` : title,
           movement: kind === 'movement' ? 'Epic Motion Matching · SandboxCharacter_CMC' : null})
       }
     }
-    add(group, id, title, version, subtitle, description, variants, {asset, slots})
+    const inGame = !asset || game[id] === path
+    const drillDefault = path === drill
+    const info = describe(asset, slots, inGame, drillDefault)
+    const group = inGame ? asset ? 'In the game' : 'In-game movement' : info.action
+    const subtitle = asset ? [info.role, inGame ? asset.labels.Source : version].filter(Boolean).join(' · ')
+      : slots[0]?.specs[0]?.scenario
+    const currentViews = variants.filter(v => !recordingStatus(v)).length
+    add(group, id, title, version, subtitle, description, variants, {asset, slots, inGame, drillDefault, currentViews, ...info})
   }
   const byPath = new Map(assets.map(a => [a.path, a]))
   for (const [side, path] of Object.entries(game)) {
     const asset = byPath.get(path)
     if (!asset) continue
-    const scenario = plans.get(path)?.[0].views.find(v => v.id === side)?.scenario
-    animation('In the game', side, side, 'In game', scenario,
-      `The regular game’s ${asset.labels.Source || 'current'} ${side.toLowerCase()}. ${side === 'Forehand' ? 'The captured swing is in a separate drill.' : ''}`, asset)
+    animation(side, asset.labels.Title || side, asset.labels.Version || '',
+      asset.labels.Description || `Play uses this ${asset.labels.Source || ''} ${side.toLowerCase()} when it puts the strings closest to the incoming ball.`, asset)
   }
   for (const move of previews.find(p => p.kind === 'movement')?.views ?? []) {
-    animation('In-game movement', move.id, move.title, 'In game', move.scenario, move.detail)
+    animation(move.id, move.title, '', move.detail)
   }
   for (const asset of [...assets].sort((a, b) => Number(b.path === drill) - Number(a.path === drill))) {
     const {path, labels} = asset
@@ -104,13 +205,8 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
     const version = labels.Version || ''
     const study = path.endsWith('/Forehand/A_4F4_' + version) && version
     const [alias, note] = study && studyNotes[version] || []
-    const current = path === drill
-    const alternative = study && (version === 'v003_Step' || !alias)
-    const prior = alias || /\/Generated\/Takes\/|\/StrokeStudio\/(?:A_4F4_|Forehand\/(?:Preview|A_4F4_Source))/.test(path)
-    const group = current || alternative ? 'Forehand drill' : prior ? 'Earlier takes' : labels.Family || 'Unreal animations'
-    const subtitle = current ? 'Drill default · 4F4' : alternative ? 'Alternative · ' + version : labels.Source || labels.Wing || 'Unreal animation'
     const description = labels.Description || note || [labels.Source, labels.Family, labels.Wing, labels.Stance, labels.Movement].filter(Boolean).join(' · ') || 'Saved Unreal animation.'
-    animation(group, study || path, labels.Title || alias || name, version, subtitle, description, asset)
+    animation(study || path, labels.Title || alias || name, version, description, asset)
   }
   for (const [code, title, offset, poster, markers, description] of references) {
     const source = [1, 4].includes(Number(code.slice(0, 2))) ? 'High Level Play Example.mp4' : 'Semi-Pro Gameplay - Similar Camera Angle.mp4'
@@ -138,6 +234,10 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
         detail: `Left: ${pair[0]}, right: ${pair[1]}. Edited playback including slow motion.`, poster: 95},
     ])
   }
+  add('Comparison films', 'film:Studio-Load-and-Drive', 'Step vs Load & drive', '4F4', 'Edited comparison',
+    'Left: Step & recovery. Right: Load & drive. Full swing, first step at quarter speed and centred feed.', [
+      {key: 'full', film: 'Studio-Load-and-Drive', camera: 'Edited', scenario: 'First step', poster: 134},
+    ])
   for (const file of Object.keys(files)) {
     if (used.has(file)) continue
     const film = file.slice(0, -4)
@@ -172,7 +272,7 @@ export function promptFor(clip, view, selection, other) {
     `Scenario: ${view.scenario} · ${view.camera} view. ${view.detail || clip.description}`,
     view.build && `Game fingerprint: ${view.build} · scenario ${view.scenarioRevision} · ${view.recorded}`,
     view.flags && `Replay: ${view.flags.join(' ')}`,
-    view.stale && 'Earlier recording. Regenerate to check the current Unreal assets and game.',
+    recordingStatus(view),
     `Film: unreal-game/Saved/Film/${view.file} · ${view.fps} fps, zero-based source frames`,
     `Focus: ${frames.map(timing).join(' through ')}`,
     view.contact != null && `${view.isolated ? 'Contact marker' : 'Hit decision'}: F${view.contact} in film. Animation Contact marker: ${view.assetContact} s.`,
@@ -180,7 +280,8 @@ export function promptFor(clip, view, selection, other) {
     view.source && `Original: ${view.source} at ${frames.map(f => stamp(view.offset + f / view.fps)).join(' through ')}. Visual reference only.`,
     other && `Left: ${view.label}. Right: ${other.label} · ${other.origin} · ${other.scenario}, ${other.camera}.`,
     other && `Right: ${other.animation}${other.sequence ? ' (' + other.sequence + ')' : ''}, ${other.file}, ${frames.map(f => 'F' + (f - (view.contact ?? 0) + (other.contact ?? 0))).join(' through ')}. Aligned at ${other.contact == null ? 'start' : other.isolated ? 'marker' : 'hit decision'} F${other.contact ?? 0}.`,
-    other?.revision && `Right revision: ${other.revision} · game ${other.build} · scenario ${other.scenarioRevision} · ${other.recorded}${other.stale ? ' (earlier recording)' : ''}`,
+    other?.revision && `Right revision: ${other.revision} · game ${other.build} · scenario ${other.scenarioRevision} · ${other.recorded}`,
+    recordingStatus(other) && `Right: ${recordingStatus(other)}`,
     other?.flags && `Right replay: ${other.flags.join(' ')}`,
     `\n${text.trim() || 'Please review this moment and describe what you see.'}`,
   ].filter(Boolean).join('\n')

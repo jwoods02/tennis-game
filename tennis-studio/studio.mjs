@@ -1,4 +1,4 @@
-import { catalogue, matchingView, overlap, promptFor, relative, stamp } from './library.mjs'
+import { browse, catalogue, home, inTab, matchingView, overlap, promptFor, recordingStatus, relative, scenarios, stamp, viewFor } from './library.mjs'
 
 const $ = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -73,75 +73,147 @@ async function copy(text) {
 let clips = [], reviews, clip, view, originalView, other, peer
 let job = {}, generation, requested, recordingsOpen = false
 let frame, markIn, markOut, editing, atPoster
-let playing = false, looping = true, saving = false, archive = false
-const collapsed = new Set(['Match footage'])
-const historical = item => ['Earlier takes', 'Comparison films', 'Other films'].includes(item.group)
+let playing = false, looping = true, saving = false
+let tab = 'game', selectedScenario = ''
+const tabs = {game: 'Current game', library: 'All animations', drills: 'Drills', footage: 'Footage'}
+const sections = new Map()
+const limits = new Map()
+const filters = () => ({query: $('query').value, role: $('role').value, scenario: $('scope').value})
 const currentNotes = () => reviews.notes.filter(note => note.clip === clip.id && clip.views.some(v => v.file === note.file))
 const shortDate = value => new Date(value).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})
 
-function renderLibrary() {
-  const query = $('query').value.trim().toLowerCase()
-  const scope = $('scope').value
-  $('filter').querySelector('span').textContent = $('scope').selectedOptions[0]?.textContent
-  pressed($('archive'), archive)
-  $('archive').querySelector('span').textContent = archive || scope ? 'Back to animations' : 'Show older footage'
-  const groups = new Map()
-  for (const item of clips) {
-    const scenarios = item.slots?.flatMap(s => s.specs.map(v => v.scenario)) ?? []
-    const visible = scope === 'all' ? !!item.asset : scope ? scenarios.includes(scope) : historical(item) === archive
-    if (!visible) continue
-    const terms = [item.group, item.title, item.version, item.subtitle, ...scenarios, item.asset?.path, item.asset?.sequence,
-      ...Object.values(item.asset?.labels ?? {}), ...item.views.map(v => v.file)]
-    const searchable = terms.join(' ').toLowerCase()
-    if (!query.split(/\s+/).every(word => searchable.includes(word))) continue
-    if (!groups.has(item.group)) groups.set(item.group, [])
-    groups.get(item.group).push(item)
+function isSelected({item, scenario}) {
+  return item === clip && (!scenario || scenario === selectedScenario)
+}
+
+function libraryRow(entry, folder) {
+  const {item, scenario} = entry
+  const target = viewFor(item, tab, scenario, view?.camera)
+  const test = tab === 'drills' && !folder
+  const title = test ? scenario : item.title
+  const subtitle = test ? item.title : item.subtitle
+  const row = button(title, () => openClip(item, target, {scenario}), null, 'clip')
+  row.setAttribute('aria-current', isSelected(entry))
+  row.title = [subtitle, item.asset?.path || item.description].join('\n')
+  const thumb = element('span', 'thumb')
+  if (target) {
+    const image = element('img')
+    image.alt = ''
+    image.loading = 'lazy'
+    image.src = `/preview/${target.poster}/${target.poster}/${fileURL(target)}`
+    thumb.append(image)
+  } else {
+    thumb.append(icon('camera'))
+    thumb.title = 'No recording yet'
+  }
+  const info = element('span')
+  info.append(element('b', '', title), element('span', 'row', subtitle))
+  row.replaceChildren(thumb, info)
+  if (!target) row.setAttribute('aria-label', `${title} · ${subtitle} · No recording`)
+  return row
+}
+
+function disclosure(key, title, count, open, populate, style) {
+  const list = element('div')
+  const heading = button(title, () => {
+    sections.set(key, list.hidden)
+    toggle(list.hidden)
+  }, 'down', style)
+  heading.append(element('small', '', count))
+  function toggle(show) {
+    heading.setAttribute('aria-expanded', show)
+    list.hidden = !show
+    if (show && !list.childElementCount) populate(list)
+  }
+  toggle(open)
+  return [heading, list]
+}
+
+function renderFolder(list, key, folder, rows, searching, reveal) {
+  const selected = rows.findIndex(isSelected)
+  function populate(container) {
+    function append(start, end) {
+      for (const row of rows.slice(start, end)) container.append(libraryRow(row, folder))
+      if (end >= rows.length) return
+      const next = Math.min(rows.length, end + 40)
+      const more = button(`Show ${next - end} more`, () => {
+        more.remove()
+        if (!searching) limits.set(key, next)
+        append(end, next)
+      }, 'plus', 'more')
+      container.append(more)
+    }
+    const limit = searching ? 40 : limits.get(key) ?? (folder ? 3 : 40)
+    append(0, Math.max(selected + 1, limit))
+  }
+  if (!folder) return populate(list)
+  const defaultFolder = tab === 'library' && rows.some(r => r.item.drillDefault)
+  const open = searching || (reveal && selected >= 0) || (sections.get(key) ?? (selected >= 0 || defaultFolder))
+  list.append(...disclosure(key, folder, rows.length, open, populate, 'folder'))
+}
+
+function renderLibrary(reveal = false) {
+  const {query, role, scenario} = filters()
+  const groups = browse(clips, tab, {query, role, scenario})
+  const searching = !!(query || role || scenario)
+  $('collection').textContent = tabs[tab]
+  $('query').placeholder = `Search ${tabs[tab].toLowerCase()}`
+  $('filters').hidden = tab !== 'library'
+  for (const select of [$('role'), $('scope')]) {
+    select.parentElement.querySelector('span').textContent = select.selectedOptions[0]?.textContent
+    select.parentElement.classList.toggle('active', !!select.value)
   }
   const nodes = []
-  for (const [group, items] of groups) {
-    const list = element('div')
-    list.hidden = !query && collapsed.has(group)
-    const heading = button(group, () => {
-      list.hidden = !list.hidden
-      if (list.hidden) collapsed.add(group)
-      else collapsed.delete(group)
-      heading.setAttribute('aria-expanded', !list.hidden)
-    }, 'down', 'group')
-    heading.setAttribute('aria-expanded', !list.hidden)
-    heading.append(element('small', '', items.length))
-    function appendRows(start) {
-      for (const item of items.slice(start, start + 60)) {
-        const specific = scope && scope !== 'all'
-        const v = specific ? item.views.find(v => v.scenario === scope) : item.views[0]
-        const row = button(item.title, () => {
-          if (openClip(item, v) && specific && !v) showRecordings(true)
-        }, null, 'clip')
-        row.setAttribute('aria-current', item === clip)
-        row.title = item.asset?.path || item.description
-        const thumb = element('span', 'thumb')
-        if (v) {
-          const image = element('img')
-          image.alt = ''
-          image.loading = 'lazy'
-          image.src = `/preview/${v.poster}/${v.poster}/${fileURL(v)}`
-          thumb.append(image)
-        } else thumb.append(icon('camera'))
-        const info = element('span')
-        const missing = item.asset ? `${item.asset.duration}s · No film` : 'No film'
-        info.append(element('b', '', item.title), element('span', 'row', v ? item.subtitle : missing))
-        row.replaceChildren(thumb, info)
-        list.append(row)
+  let count = 0
+  for (const [group, folders] of groups) {
+    const entries = [...folders.values()].flat()
+    count += entries.length
+    const key = `${tab}:${group}`
+    const open = searching || (reveal && entries.some(isSelected)) ||
+      (sections.get(key) ?? (tab === 'game' || !nodes.length || entries.some(isSelected)))
+    const size = tab === 'drills' ? new Set(entries.map(e => e.scenario)).size : entries.length
+    nodes.push(...disclosure(key, group, size, open, list => {
+      for (const [folder, rows] of folders) {
+        renderFolder(list, `${key}:${folder}`, folder, rows, searching, reveal)
       }
-      if (items.length > start + 60) {
-        const more = button('Show more', () => { more.remove(); appendRows(start + 60) }, 'plus', 'outline')
-        list.append(more)
-      }
-    }
-    appendRows(0)
-    nodes.push(heading, list)
+    }, 'group'))
   }
-  if (!nodes.length) nodes.push(element('p', 'empty', 'No matching animations'))
+  if (tab === 'library' || tab === 'footage') $('collection').append(element('small', '', count))
+  if (!nodes.length) nodes.push(element('p', 'empty', 'No matches'))
+  if (tab === 'game' && query) {
+    nodes.push(button('Search all animations', () => switchTab('library', query), 'magnify', 'more'))
+  }
   $('groups').replaceChildren(...nodes)
+  if (reveal) $('groups').querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'})
+}
+
+function renderUsage() {
+  $('usage').hidden = !clip.asset
+  if (!clip.asset) return
+  const related = clips.filter(c => c.asset && c.action === clip.action)
+  const game = related.find(c => c.inGame)
+  const drill = related.find(c => c.drillDefault)
+  $('related').textContent = `All ${related.length} takes`
+  $('related').hidden = related.length < 2
+  $('related').onclick = () => switchTab('library', clip.action)
+  const list = $('defaults')
+  list.replaceChildren()
+  function link(label, item, destination) {
+    const name = item.inGame ? item.asset.labels.Title || item.asset.labels.Source || item.title : item.version || item.title
+    const row = button(`${label}: ${name}`, () => switchTab(destination, '', item))
+    row.replaceChildren(element('span', '', label), element('b', '', name), icon('down'))
+    row.classList.toggle('active', item === clip)
+    list.append(row)
+  }
+  if (game) link('In game', game, 'game')
+  if (drill) link('Drill default', drill, 'drills')
+  const single = game?.asset.contact && !related.some(c => c !== game && c.asset.compatible && c.asset.contact)
+  let note = ''
+  if (clip.inGame && single && related.length > 1) note = `Only this ${clip.action.toLowerCase()} has a contact marker. The others can be previewed in isolation.`
+  else if (clip.drillDefault) note = 'Play Forehands starts with this take. Regular play uses the game default.'
+  else if (!clip.inGame) note = scenarios(clip, true).size ? 'Choose this take for a drill. Regular play never selects it.'
+    : 'This take is outside regular play and the drills.'
+  $('usageNote').textContent = note
 }
 
 function renderDetails() {
@@ -158,10 +230,16 @@ function renderDetails() {
     dd.title = value
     $('details').append(element('dt', '', name), dd)
   }
+  if (view?.kind) {
+    for (const [name, detail] of Object.entries(view.changes ?? {})) field(name, detail)
+    if (!recordingStatus(view)) field('Recording check', asset ? 'Animation file and test inputs match.' : 'Test inputs match.')
+    field('Game files changed', view.gameNote)
+  }
   field('Animation', asset?.path ?? view?.animation, true)
   if (asset) {
     field('Sequence', asset.sequence || 'No source tag', true)
-    field('Saved revision', asset.revision, true)
+    field('Indexed revision', asset.revision, true)
+    if (asset.changed) field('On disk', asset.fileRevision || 'Missing', true)
     field('Duration', `${asset.duration} s`)
     if (asset.contact != null) field('Contact marker', `${asset.contact} s`)
     for (const [name, value] of Object.entries(asset.labels)) {
@@ -203,7 +281,7 @@ function showNotebook(show) {
   $('notebook').hidden = !show
   $('review').hidden = show || !clip
   pressed($('notesTab'), show)
-  pressed($('reviewTab'), !show)
+  for (const node of document.querySelectorAll('[data-tab]')) pressed(node, !show && node.dataset.tab === tab)
   if (show) renderNotes()
 }
 
@@ -220,17 +298,19 @@ function showRecordings(show) {
 function renderSwitcher() {
   const groups = new Map()
   for (const item of clips) {
-    if (historical(item) && item !== clip) continue
-    if (!groups.has(item.group)) {
+    if (!inTab(item, tab) || (tab === 'drills' && !scenarios(item, true).has(selectedScenario))) continue
+    const name = item.asset ? [item.action, item.series].filter(Boolean).join(' · ') : item.group
+    if (!groups.has(name)) {
       const group = element('optgroup')
-      group.label = item.group
-      groups.set(item.group, group)
+      group.label = name
+      groups.set(name, group)
     }
-    const label = item.version && item.version !== 'In game' ? `${item.title} · ${item.version}` : item.title
-    groups.get(item.group).append(new Option(label, item.id))
+    const label = [item.title, item.asset && item.role, item.version].filter(Boolean).join(' · ')
+    groups.get(name).append(new Option(label, item.id))
   }
   $('pickClip').replaceChildren(...groups.values())
   $('pickClip').value = clip.id
+  $('pickClip').disabled = $('pickClip').options.length < 2
 }
 
 function renderRecordings() {
@@ -248,6 +328,7 @@ function renderRecordings() {
     total += specs.length
     if (!first && clip.asset && !blocked) missing.push(slot)
     const row = element('div', 'take')
+    row.classList.toggle('wanted', !view && specs.some(s => s.scenario === selectedScenario))
     const names = element('div', 'takeNames')
     for (const spec of specs) {
       const target = views.find(v => v.key === spec.key)
@@ -257,8 +338,9 @@ function renderRecordings() {
       if (target) pressed(pick, target === originalView)
       names.append(pick)
     }
-    const note = first ? `${first.stale ? 'Outdated · ' : ''}${shortDate(first.recorded)}` : 'Not recorded'
-    const date = element('small', first?.stale ? 'stale' : '', note)
+    const status = recordingStatus(first)
+    const date = element('small', status ? 'stale' : '', status || (first ? shortDate(first.recorded) : 'Not recorded'))
+    date.title = Object.values(first?.changes ?? {}).join('\n')
     const busy = job.running && job.slot === slot
     const action = busy ? 'Working…' : first ? 'Regenerate' : 'Generate'
     const generate = button(action, () => run('record', slot), first ? 'refresh' : 'camera', 'outline')
@@ -273,57 +355,92 @@ function renderRecordings() {
     : !total ? 'This clip needs the game mannequin skeleton to record.'
     : clip.slots[0].kind === 'movement' ? 'Each camera records all six movements together.'
     : clip.slots[0].kind === 'swings' ? 'Each mixed-feed run films both game strokes. Drills use the selected clip.'
-    : 'Each row runs Unreal once. Previous films stay in older footage.'
+    : 'Each row runs Unreal once. Previous films stay in Footage.'
   const owner = clip.slots.find(s => s.path)
   $('missing').hidden = !owner || missing.length < 2 || clip.slots.some(s => s.blocked)
   $('missing').disabled = !!job.running
   $('missing').textContent = `Generate missing (${missing.length})`
   $('missing').onclick = () => run('missing', owner.slot)
   $('showRecordings').querySelector('span').textContent = `Recordings ${clip.views.length}/${total}`
-  $('recordDate').textContent = view?.stale ? 'Outdated' : view?.recorded ? shortDate(view.recorded) : 'No recording yet'
-  $('recordDate').classList.toggle('stale', !!view?.stale)
-  const playable = clip.slots.find(s => s.slot === view?.slot && s.kind !== 'isolated') ?? clip.slots.find(s => s.kind !== 'isolated')
+  const status = recordingStatus(view)
+  $('recordDate').textContent = status || (view?.recorded ? shortDate(view.recorded) : 'No recording yet')
+  $('recordDate').classList.toggle('stale', !!status)
+  $('recordDate').title = [...Object.values(view?.changes ?? {}), view?.gameNote, 'Show animation and recording details'].filter(Boolean).join('\n')
+  const playable = clip.slots.find(s => s.kind !== 'isolated' && (view ? s.slot === view.slot :
+    s.specs.some(v => v.scenario === selectedScenario))) ?? clip.slots.find(s => s.kind !== 'isolated')
   $('native').hidden = !playable
   if (playable) {
     const angle = view?.slot === playable.slot ? view.camera : playable.specs[0].camera
     $('native').disabled = playable.blocked || !!job.running
-    $('native').title = 'Open the native game with this feed and camera. You control the player.'
+    const drill = playable.path
+    $('native').querySelector('span').textContent = drill ? 'Try in drill' : playable.kind === 'movement' ? 'Play without ball' : 'Play mixed feeds'
+    $('native').title = drill ? 'Play this take on a repeated forehand feed for one session. You control the timing.'
+      : 'Open the native game with this camera. You control the player.'
     $('native').onclick = () => run('play', playable.slot, angle)
   }
 }
 
-function openClip(item, target = item.views[0], note) {
+function switchTab(next, query = '', preferred) {
+  const groups = browse(clips, next, {query})
+  const rows = [...groups.values()].flatMap(folders => [...folders.values()].flat())
+  const wanted = preferred ?? (next === 'drills' && clip?.inGame ? null : clip)
+  const entry = rows.find(r => r.item === wanted && r.scenario === selectedScenario)
+    ?? rows.find(r => r.item === wanted) ?? rows[0]
+  if (!entry) {
+    toast(query ? 'No matching animations in the library.' : `No ${tabs[next].toLowerCase()} available.`)
+    return
+  }
+  const {item, scenario} = entry
+  const target = item === clip && next === 'library' ? originalView : viewFor(item, next, scenario, view?.camera)
+  if (!openClip(item, target, {page: next, scenario, query})) return
+  if (!preferred && matchMedia('(max-width: 1080px)').matches) $('review').classList.add('show')
+  return true
+}
+
+function openClip(item, target, {note, page = tab, scenario = '', query} = {}) {
   if (!canLeave()) {
     if (view) $('scenario').value = view.scenario
     return false
   }
   pause()
+  if (page === 'game' && target && !['movement', 'swings'].includes(target.kind)) page = 'drills'
+  if (page === 'drills' && target?.isolated) page = 'library'
+  if (page !== tab || query != null || note) {
+    $('query').value = query || ''
+    $('scope').value = $('role').value = ''
+    $('groups').scrollTop = 0
+  }
+  tab = page
+  selectedScenario = target?.scenario || scenario
+  if ($('scope').value && $('scope').value !== selectedScenario) $('scope').value = ''
   const sameItem = clip === item && !!view && !!target && originalView !== target
   atPoster = !note && (!sameItem || atPoster)
   const start = note?.first ?? (sameItem && !atPoster ? frame - (view.contact ?? 0) + (target.contact ?? 0) : target?.poster)
   if (clip?.id !== item.id || (view && target && view.slot !== target.slot) || (!view && target)) recordingsOpen = false
-  archive = historical(item)
   clip = item
   originalView = view = target
-  const address = new URLSearchParams({animation: item.id})
+  const address = new URLSearchParams({animation: item.id, tab})
   if (view) address.set('view', view.key)
+  else if (selectedScenario) address.set('scenario', selectedScenario)
   history.replaceState(null, '', '#' + address)
   renderSwitcher()
   showNotebook(false)
   $('review').classList.remove('show')
   $('title').textContent = item.title
-  $('version').hidden = !item.version
-  $('version').textContent = item.version
-  $('version').classList.toggle('current', item.version === 'In game')
+  $('roleBadge').textContent = item.role || item.group
+  $('roleBadge').classList.toggle('current', !!item.inGame)
+  $('roleBadge').classList.toggle('drill', !!item.drillDefault)
+  $('path').textContent = [item.action, item.series, item.version, !view && selectedScenario].filter(Boolean).join('  /  ')
   $('composer').hidden = $('viewer').hidden = $('options').hidden = !view
   resetDraft()
+  renderUsage()
   renderRecordings()
   if (!view) {
     other = peer = null
     $('compare').hidden = $('comparison').hidden = true
     $('details').parentElement.open = true
     renderDetails()
-    renderLibrary()
+    renderLibrary(true)
     renderNotes()
     $('desk').scrollTop = $('inspector').scrollTop = 0
     return true
@@ -342,8 +459,8 @@ function openClip(item, target = item.views[0], note) {
     pressed(toggle, angle === originalView)
     $('camera').append(toggle)
   }
-  const compatible = clips.filter(c => c !== clip && (!historical(c) || archive || $('scope').value) && matchingView(view, c))
-    .sort((a, b) => Number(b.group === 'Forehand drill') - Number(a.group === 'Forehand drill'))
+  const compatible = clips.filter(c => c !== clip && matchingView(view, c))
+    .sort((a, b) => Number(b.drillDefault) - Number(a.drillDefault))
   options($('other'), compatible.map(c => [c.id, `${c.title} · ${c.subtitle}`]))
   $('compare').hidden = !compatible.length
   const compareId = note ? note.other : sameItem && other?.id
@@ -355,7 +472,7 @@ function openClip(item, target = item.views[0], note) {
   frame = clamp(start)
   loadFilm(primary, view)
   compare(!!compareId && compatible.some(c => c.id === compareId))
-  renderLibrary()
+  renderLibrary(true)
   renderNotes()
   $('desk').scrollTop = 0
   $('inspector').scrollTop = 0
@@ -384,7 +501,7 @@ function compare(enable) {
   if (markOut != null) markOut = clamp(markOut)
   renderTimeline()
   const against = clips.find(c => c.id === $('other').value)
-  const label = view.kind === 'swings' && against?.group === 'Forehand drill' ? 'Compare with drill' : 'Compare takes'
+  const label = view.kind === 'swings' && against?.drillDefault ? 'Compare with drill' : 'Compare takes'
   $('compare').querySelector('span').textContent = other ? 'Single view' : label
   $('compare').title = other ? 'Show only ' + clip.title : `Compare with ${against?.title}`
   $('comparison').hidden = !other
@@ -398,7 +515,7 @@ function compare(enable) {
     $('comparison').textContent = view.isolated ? view.contact == null ? 'Aligned at the start of each animation.' : 'Aligned at the animations’ Contact markers. Only the shared time range plays.'
       : view.kind !== peer.kind ? `Left: ${view.scenario}. Right: ${peer.scenario}. Aligned at the game’s hit decision.`
       : 'Same scenario, aligned at the game’s hit decision. Watch the feet during the turn and the first step back.'
-    if (peer.stale || view.stale) $('comparison').textContent += ' Includes earlier footage.'
+    if (recordingStatus(peer)) $('comparison').textContent += ` Right: ${recordingStatus(peer)}.`
     $('description').textContent = `Left · ${clip.title}. ${clip.description}`
     $('action').textContent = `Right · ${other.title}. ${other.description}`
     loadFilm(secondary, peer)
@@ -626,7 +743,7 @@ function visit(note, edit = false) {
     toast('The comparison has been re-recorded. The original filenames are in the saved prompt.')
     note = {...note, other: null}
   }
-  if (!openClip(item, target, note)) return
+  if (!openClip(item, target, {note, page: home(item)})) return
   if (edit) {
     editing = note
     $('composeTitle').textContent = 'Edit note'
@@ -717,35 +834,35 @@ function bind() {
   }
   $('keys').onclick = shortcuts
   $('dismiss').onclick = () => dialog.close()
-  $('reviewTab').onclick = () => showNotebook(false)
+  for (const node of document.querySelectorAll('[data-tab]')) {
+    node.onclick = () => {
+      if (tab !== node.dataset.tab) switchTab(node.dataset.tab)
+      else {
+        showNotebook(false)
+        if (matchMedia('(max-width: 1080px)').matches) $('review').classList.add('show')
+      }
+    }
+  }
   $('notesTab').onclick = $('allNotes').onclick = () => showNotebook(true)
   $('findNote').oninput = renderNotes
   $('showLibrary').onclick = () => $('review').classList.add('show')
   $('hideLibrary').onclick = $('shade').onclick = () => $('review').classList.remove('show')
-  $('query').oninput = renderLibrary
+  $('query').oninput = $('scope').onchange = $('role').onchange = () => {
+    renderLibrary()
+    $('groups').scrollTop = 0
+  }
   $('pickClip').onchange = () => {
     const item = clips.find(c => c.id === $('pickClip').value)
-    if (!openClip(item)) {
-      $('pickClip').value = clip.id
-      return
-    }
-    $('scope').value = $('query').value = ''
-    renderLibrary()
-  }
-  $('scope').onchange = () => {
-    archive = false
-    renderLibrary()
-    $('groups').scrollTop = 0
+    const scenario = tab === 'drills' || scenarios(item).has(selectedScenario) ? selectedScenario : ''
+    const target = viewFor(item, tab, scenario, view?.camera)
+    if (!openClip(item, target, {scenario, query: ''})) $('pickClip').value = clip.id
   }
   $('showRecordings').onclick = () => showRecordings(!recordingsOpen)
-  $('sync').onclick = () => run('sync')
-  $('archive').onclick = () => {
-    archive = !$('scope').value && !archive
-    $('scope').value = ''
-    $('query').value = ''
-    renderLibrary()
-    $('groups').scrollTop = 0
+  $('recordDate').onclick = () => {
+    $('details').parentElement.open = true
+    $('details').parentElement.scrollIntoView({block: 'nearest'})
   }
+  $('sync').onclick = () => run('sync')
   $('scenario').onchange = () => openClip(clip, clip.views.find(v => v.scenario === $('scenario').value))
   $('other').onchange = () => compare(true)
   $('compare').onclick = () => compare(!other)
@@ -776,10 +893,7 @@ function bind() {
   document.addEventListener('keydown', keydown)
   window.addEventListener('hashchange', event => {
     const address = new URLSearchParams(location.hash.slice(1))
-    const item = clips.find(c => c.id === address.get('animation'))
-    if (item && !openClip(item, item.views.find(v => v.key === address.get('view')))) {
-      history.replaceState(null, '', event.oldURL)
-    }
+    if (!openAddress(address)) history.replaceState(null, '', event.oldURL)
   })
   window.addEventListener('beforeunload', event => {
     if (saving || $('draft').value.trim()) {
@@ -797,29 +911,40 @@ async function api(path, data) {
   return response.json()
 }
 
+function openAddress(address, preferred) {
+  const item = clips.find(c => c.id === address.get('animation'))
+  const page = address.get('tab')
+  if (!item) return Object.hasOwn(tabs, page) && switchTab(page)
+  const scenario = scenarios(item).has(address.get('scenario')) ? address.get('scenario') : ''
+  const destination = inTab(item, page) ? page : home(item)
+  const target = item.views.find(v => preferred && v.slot === preferred && v.scenario === (scenario || selectedScenario))
+    ?? item.views.find(v => preferred && v.slot === preferred)
+    ?? item.views.find(v => v.key === address.get('view'))
+    ?? viewFor(item, destination, scenario)
+  return openClip(item, target, {page: destination, scenario})
+}
+
 async function reload(preferred) {
   const [films, playback] = await Promise.all([api('/library'), api('/playback')])
   if (saving || $('draft').value.trim()) return false
-  const next = catalogue(films, playback)
-  const address = new URLSearchParams(location.hash.slice(1))
-  const item = next.find(c => c.id === (clip?.id ?? address.get('animation'))) ?? next[0]
-  const target = item?.views.find(v => v.slot === preferred && preferred && v.key === view?.key)
-    ?? item?.views.find(v => preferred && v.slot === preferred)
-    ?? item?.views.find(v => v.key === view?.key && v.slot === view?.slot)
-    ?? item?.views.find(v => v.key === address.get('view'))
-  const scope = $('scope').value
-  const scenarios = [...new Set(playback.previews.flatMap(p => p.views.map(v => v.scenario)))]
-  options($('scope'), [['', 'Current library'], ['all', `All Unreal animations (${playback.assets.length})`],
-    ...scenarios.map(name => [name, name])])
-  if (scope === 'all' || scenarios.includes(scope)) $('scope').value = scope
-  clips = next
+  clips = catalogue(films, playback)
+  const assets = clips.filter(c => c.asset)
+  function fillFilter(select, label, values) {
+    const current = select.value
+    const names = [...new Set(values)]
+    options(select, [['', label], ...names.map(name => [name, name])])
+    if (names.includes(current)) select.value = current
+  }
+  fillFilter($('scope'), 'All scenarios', assets.flatMap(c => [...scenarios(c).keys()]))
+  fillFilter($('role'), 'All roles', assets.map(c => c.role))
   $('sync').title = playback.updated ? `${playback.assets.length} animations · synced ${shortDate(playback.updated)}` : 'Read saved animations from Unreal'
   $('recordingHint').hidden = !!playback.updated && !playback.assets.some(a => a.changed)
   $('recordingHint').textContent = playback.updated ? 'Assets changed. Sync Unreal to update the library.' : 'Click Sync Unreal to index saved animations.'
-  $('loading').hidden = !!item
-  if (item) {
+  $('loading').hidden = !!clips.length
+  if (clips.length) {
     const notebook = !$('notebook').hidden
-    openClip(item, target)
+    const address = new URLSearchParams(location.hash.slice(1))
+    if (!openAddress(address, preferred)) openClip(clips[0], viewFor(clips[0], home(clips[0])), {page: home(clips[0])})
     if (notebook) showNotebook(true)
   } else $('loading').textContent = 'Click Sync Unreal to read saved tennis animations.'
   return true

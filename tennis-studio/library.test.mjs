@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { catalogue, matchingView, overlap, promptFor } from './library.mjs'
+import { browse, catalogue, home, matchingView, overlap, promptFor, recordingStatus, scenarios, viewFor } from './library.mjs'
 
 const film = { fps: 60, frames: 480 }
 const files = {
@@ -21,7 +21,7 @@ from scenarios import GAME_STROKES, DRILL
 rows = [dict(path=path, labels=dict(Wing=side), contact=1.03, duration=4, revision="abc", compatible=True, changed=False)
         for side, path in GAME_STROKES.items()]
 for take in ('v003', 'v003_Step', 'v042'):
-    rows.append(dict(rows[0], path=DRILL+take, labels=dict(Wing="Forehand", Version=take),
+    rows.append(dict(rows[0], path=DRILL+take, labels=dict(Wing="Forehand", Trial="4F4", Version=take),
                      sequence="/Game/LS_4F4_Take001"))
 print(json.dumps(dict(game=GAME_STROKES, drill=DRILL+"v003", assets=rows, previews=list(capture.plans(rows).values()))))
 `], {cwd: new URL('.', import.meta.url)}))
@@ -42,12 +42,75 @@ test('the regular game, local drill and previous films are distinct', () => {
   assert.equal(byId('Backhand').group, 'In the game')
   assert.equal(clips.filter(c => c.group === 'In-game movement').length, 6)
   assert.match(byId('v003').subtitle, /default/)
-  assert.match(byId('v003_Step').subtitle, /Alternative/)
+  assert.match(byId('v003_Step').subtitle, /Drill option/)
   assert.equal(byId('film:Old').group, 'Other films')
   assert.equal(byId('v042').views.length, 0)
   assert.equal(byId('v042').slots.length, 5)
   assert.equal(byId('v042').asset.path, data.assets.at(-1).path)
-  assert.equal(byId('v042').group, 'Forehand drill')
+  assert.equal(byId('v042').role, 'Drill option')
+})
+
+function items(groups) {
+  return [...groups.values()].flatMap(folders => [...folders.values()].flat()).map(r => r.item)
+}
+
+test('the game lists only selected strokes and movement examples, and films have their own tab', () => {
+  const game = items(browse(clips, 'game'))
+  assert.deepEqual(game.map(c => c.id), ['Forehand', 'Backhand', 'idle', 'lateral', 'adjust', 'retreat', 'run', 'sprint'])
+  assert.deepEqual(game.filter(c => c.role === 'Game default').map(c => c.asset.path), Object.values(data.game))
+  assert.deepEqual(items(browse(clips, 'footage')).map(c => c.id), ['01-adjust', 'film:Old'])
+  assert.deepEqual(['Forehand', 'lateral', 'v003', 'film:Old'].map(id => home(byId(id))), ['game', 'game', 'library', 'footage'])
+  assert.equal(viewFor(byId('Forehand'), 'game', '', 'Match').kind, 'swings')
+  assert.equal(viewFor(byId('v003'), 'game'), null)
+})
+
+test('a game file advisory stays in details while a specific recording warning surfaces', () => {
+  const copy = structuredClone(data)
+  const {record} = copy.previews.find(p => p.kind === 'swings')
+  record.gameNote = 'Source/Rally/Stroke.cpp'
+  const current = () => catalogue(files, copy)[0].views[0]
+  assert.equal(current().gameNote, record.gameNote)
+  assert.equal(recordingStatus(current()), '')
+  record.changes = {'Animation file changed': 'Forehand'}
+  assert.equal(recordingStatus(current()), 'Animation file changed')
+})
+
+test('one row per asset includes unfilmed takes and responds to the actual drill choice', () => {
+  const library = browse(clips, 'library')
+  assert.equal(items(library).length, data.assets.length)
+  assert.deepEqual(library.get('Forehand').get('4F4').map(r => r.item.id), ['v003', 'v003_Step', 'v042'])
+  assert.deepEqual(items(browse(clips, 'library', {query: 'step forehand ls_4f4', role: 'Drill option',
+    scenario: 'Late press'})), [byId('v003_Step')])
+  const changed = catalogue(files, {...data, drill: data.assets.at(-1).path})
+  assert.deepEqual(items(browse(changed, 'library', {role: 'Drill default'})).map(c => c.id), ['v042'])
+  assert.equal(changed.find(c => c.id === 'v003').role, 'Drill option')
+})
+
+test('drills group cameras under a test, retain missing views, and exclude isolated previews', () => {
+  const drills = browse(clips, 'drills')
+  const feeds = drills.get('Forehand drill')
+  assert.deepEqual([...feeds.keys()], ['Centred feed', 'Moving entry', 'Late press'])
+  assert.deepEqual(feeds.get('Centred feed').map(r => r.item.id), ['v003', 'v003_Step', 'Forehand', 'v042'])
+  assert.equal(drills.get('Mixed feeds').get('').length, 2)
+  assert.equal(drills.get('Movement · No ball').get('').length, 6)
+  assert.equal(scenarios(byId('Backhand'), true).has('Isolated'), false)
+  assert.equal(viewFor(byId('v003_Step'), 'drills', 'Centred feed', 'Match').contact, 139)
+  assert.equal(viewFor(byId('v003_Step'), 'drills', 'Late press').contact, 395)
+  assert.equal(viewFor(byId('v003'), 'drills', 'Late press'), null)
+  assert.deepEqual(items(browse(clips, 'drills', {query: 'step late'})), [byId('v003_Step')])
+})
+
+test('hundreds of new tagged movement takes stay grouped without changing the game', () => {
+  const assets = Array.from({length: 400}, (_, i) => ({
+    path: `/Game/Tennis/Movement/Step_${i}`, labels: {Family: 'Movement', Action: 'Side step',
+      Direction: i % 2 ? 'Left' : 'Right', Version: 'v' + i, Stance: 'Ready'},
+  }))
+  const expanded = catalogue(files, {...data, assets: [...assets, ...data.assets]})
+  const movement = browse(expanded, 'library').get('Movement')
+  assert.equal(movement.get('Side step · Right').length, 200)
+  assert.equal(movement.get('Side step · Left').length, 200)
+  assert.deepEqual(items(browse(expanded, 'library', {query: 'ready left v399'})).map(c => c.id), [assets[399].path])
+  assert.equal(items(browse(expanded, 'game')).length, 8)
 })
 
 test('a comparison prompt identifies both shots and maps frames around their own hit decisions', () => {

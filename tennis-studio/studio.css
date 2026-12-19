@@ -8,7 +8,7 @@
   --text: #f1f3f4;
   --lime: #d1fa58;
   --mono: "SF Mono", Menlo, Consolas, monospace;
-  --left: clamp(244px, 19vw, 308px);
+  --left: clamp(268px, 20vw, 322px);
   --right: clamp(300px, 23vw, 368px);
   --gutter: clamp(18px, 1.8vw, 32px);
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -45,8 +45,8 @@ button[aria-pressed=true] { color: var(--lime) }
 header { height: 63px; background: #151619; border-bottom: 1px solid var(--line); padding-right: 23px; gap: 0 }
 .brand { width: var(--left); padding-left: 22px; gap: 11px; font-size: 19px; font-weight: 640; letter-spacing: -.65px }
 .brand svg { color: var(--lime); width: 29px; height: 29px }
-nav { height: 100%; margin-left: var(--gutter); gap: 28px }
-nav button { font-size: 14px; color: var(--muted); height: 100%; position: relative; border-radius: 0 }
+nav { height: 100%; margin-left: var(--gutter); gap: clamp(16px, 1.9vw, 32px) }
+nav button { font-size: 14px; color: var(--muted); height: 100%; position: relative; border-radius: 0; white-space: nowrap }
 nav button[aria-pressed=true] { color: var(--text) }
 nav button[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--lime) }
 nav button[aria-pressed=true] .icon { color: var(--lime) }
@@ -68,16 +68,24 @@ aside { background: var(--panel); min-width: 0 }
 ::placeholder { color: #858a92 }
 kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 4px; border: 1px solid #383a3e; color: #b0b4bb; background: #222428; border-radius: 4px }
 #library label.search { margin: 0 16px }
-#filter { margin: 12px 20px 0; font-size: 12px; color: #bfc6cd; justify-content: flex-start }
-#filter .down { margin-left: auto }
-#filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#archive { flex: none; border-top: 1px solid var(--line); border-radius: 0; padding: 15px; margin-top: auto; font-size: 12px }
+#collection small { color: var(--muted); font: 12px var(--mono); margin-left: 9px }
+#filters { margin: 11px 16px 4px; display: flex; gap: 8px }
+#filters .picker { min-width: 0; gap: 5px; padding: 5px 8px; border-radius: 6px; background: var(--raised); font-size: 12px }
+#filters .active { color: var(--lime) }
+#filters span, .context #path, #defaults b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #recordingHint { padding: 12px 16px 0; color: #e8c688; font-size: 12px }
 #groups { padding: 0 10px 20px; overflow: auto; margin-top: 8px }
 .group { justify-content: flex-start; text-transform: uppercase; letter-spacing: 1.12px; font-size: 10.5px; font-weight: 630; color: #a1a6b0; width: 100%; padding: 18px 8px 10px; gap: 7px }
-.group .down { transition: transform .15s; width: 14px; height: 14px }
-.group[aria-expanded=false] svg { transform: rotate(-90deg) }
-.group small { margin-left: auto; color: #92969e; font: 11px var(--mono); letter-spacing: normal }
+.folder { justify-content: flex-start; width: 100%; padding: 9px; font-weight: 550; color: #d0d4db }
+.folder:hover { background: var(--raised) }
+.folder + div { border-left: 1px solid #393c41; margin: 0 0 8px 15px; padding-left: 5px }
+.folder + div .thumb { width: 48px }
+.folder + div .clip { padding: 7px; gap: 9px }
+.group .down, .folder .down { transition: transform .15s; width: 14px; height: 14px }
+.group[aria-expanded=false] svg, .folder[aria-expanded=false] svg { transform: rotate(-90deg) }
+.group small, .folder small { margin-left: auto; color: #92969e; font: 11px var(--mono); letter-spacing: normal }
+.more { color: #b3bbc7; font-size: 12px; margin: 4px 8px; padding: 6px }
+.more svg { width: 13px }
 .clip { display: flex; gap: 12px; width: 100%; padding: 9px; margin: 1px 0; border: 1px solid transparent; border-radius: 8px; text-align: left; justify-content: start; color: #e1e3e9 }
 .clip:hover { background: #ffffff08 }
 .clip[aria-current=true] { background: #d0fa5810; border-color: #d0fa5840; color: var(--lime) }
@@ -87,21 +95,25 @@ kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 
 .clip span.row { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; font-size: 11.5px; color: #abb0b9; font-weight: 400 }
 .clip > span:last-child { min-width: 0 }
 .clip b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; letter-spacing: -.12px; font-weight: 550 }
-.badge.current { font: 500 12px -apple-system, BlinkMacSystemFont, sans-serif; background: #83d59116; color: #91deb3; white-space: nowrap }
+.badge.current { background: #83d59116; color: #91deb3 }
+.badge.drill { background: #aaceed18; color: #b1d7ff }
 #comparison { font-size: 13px; background: var(--raised); color: #dbdfe2; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px }
 #desk { min-width: 0; overflow: auto; padding: 0 var(--gutter) 25px }
-.clipTitle { margin: 22px 0 14px }
+.context { padding-top: 16px; font-size: 12px; color: #acb1ba; gap: 10px; white-space: pre }
+.clipTitle { margin: 8px 0 10px }
 .clipTitle .row { min-width: 0; gap: 11px }
 .clipTitle h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #switcher { min-width: 0; color: var(--text) }
 #switcher .icon { color: var(--muted) }
 #switcher:hover .icon { color: var(--lime) }
-.badge { background: var(--raised); color: #b7bcc4; font: 12px var(--mono); padding: 5px 7px; border-radius: 5px }
+.badge { background: var(--raised); color: #e1e3e7; font-size: 12px; font-weight: 550; padding: 3px 8px; border-radius: 5px }
 #compare[aria-pressed=true] { background: #cfef5812; border-color: #d1fa5850 }
-#desk:has(#screen.split) #screen { max-height: max(245px, 100dvh - 512px) }
+#desk:has(#screen.split) #screen { max-height: max(245px, 100dvh - 542px) }
 .options { margin-bottom: 12px; min-height: 30px; flex-wrap: wrap }
 #recordBar { gap: 10px; margin-bottom: 14px; color: var(--muted); font-size: 12px; flex-wrap: wrap }
 #recordBar button { font-size: 12px; gap: 6px }
+#recordDate:not(.stale) { color: var(--muted) }
+#recordDate:hover { text-decoration: underline }
 #showRecordings { background: #22252a; padding: 6px 9px }
 #showRecordings[aria-expanded=true] { color: var(--lime) }
 #showRecordings[aria-expanded=true] .down { transform: rotate(180deg) }
@@ -109,6 +121,7 @@ kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 
 #native .icon { width: 13px; color: var(--lime) }
 #recordings { background: var(--panel); padding: 4px 15px 12px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px }
 .take { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line) }
+.take.wanted .takeNames { color: var(--lime) }
 .takeNames { display: grid; gap: 6px; font-size: 13px }
 .takeNames button { justify-content: start; text-align: left }
 .takeNames .icon { width: 12px }
@@ -124,7 +137,7 @@ kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 
 #camera > svg { margin-right: 7px; width: 16px }
 #camera button { color: var(--muted); padding: 5px 11px; font-size: 12px; border-radius: 6px }
 #camera button[aria-pressed=true] { background: #2e3035; color: #f2f3f6; box-shadow: 0 0 0 1px #3e4046 }
-#screen { position: relative; display: flex; aspect-ratio: 16/9; max-height: max(245px, 100dvh - 488px); width: 100%; background: black; border-radius: 10px; overflow: hidden; gap: 2px }
+#screen { position: relative; display: flex; aspect-ratio: 16/9; max-height: max(245px, 100dvh - 512px); width: 100%; background: black; border-radius: 10px; overflow: hidden; gap: 2px }
 .pane { flex: 1; min-width: 0; display: grid; place-items: center; position: relative }
 video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer }
 #screen.split video { object-fit: cover }
@@ -176,6 +189,15 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: con
 #inspector { border-left: 1px solid var(--line); overflow: auto }
 #inspector section { padding: 22px; border-bottom: 1px solid var(--line) }
 #inspector section:last-child { border-bottom: 0 }
+#related { font-size: 12px; color: #bac6db }
+#related:hover { color: var(--lime) }
+#defaults:not(:empty) { margin-top: 12px }
+#defaults button { width: 100%; font-size: 12.5px; padding: 6px 0; color: var(--muted); gap: 6px }
+#defaults button span { white-space: nowrap }
+#defaults b { margin-left: auto; font-weight: 540; color: var(--text) }
+#defaults button:hover b, #defaults .active b { color: var(--lime) }
+#defaults svg { transform: rotate(-90deg) }
+#usageNote:not(:empty) { margin-top: 10px; color: #c4c8d0; font-size: 13px; line-height: 1.5 }
 #origin { color: #aaceed; font-size: 12px; margin: 11px 0 }
 #description, #action { color: #ccd0d6; font-size: 13.5px; line-height: 1.55; margin-bottom: 12px }
 #action:empty { display: none }
@@ -223,7 +245,8 @@ dialog::backdrop { background: #000a }
 #toast { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); z-index: 6; color: white; background: #2c2e32; box-shadow: 0 7px 30px #0007; border-radius: 9px; padding: 11px 20px; font-size: 13px; border: 1px solid #43474c }
 .mobile, #shade { display: none }
 @media (max-width: 1230px) {
-  :root { --left: 223px; --right: 284px; --gutter: 16px }
+  :root { --left: 248px; --right: 284px; --gutter: 16px }
+  #storage { display: none }
   #inspector section { padding: 18px 16px }
   .clip { gap: 8px; padding: 7px }
   .thumb { width: 57px }
@@ -239,13 +262,15 @@ dialog::backdrop { background: #000a }
   .show #shade { display: block; position: fixed; inset: 0; background: #0009; z-index: 4 }
   .thumb { width: 74px }
   .tools { gap: 10px }
-  #storage { display: none }
+  nav svg { display: none }
+  #keys span { display: none }
 }
 @media (max-width: 900px) {
   .clipTitle { flex-wrap: wrap; gap: 8px }
   .clipTitle .row { gap: 8px }
   .clipTitle h1 { font-size: 19px }
-  #version { display: none }
+  .brand { width: auto; padding-left: 14px }
+  nav { margin-left: auto }
   .take { grid-template-columns: 1fr auto; gap: 3px 10px }
   .take .outline { grid-column: 2; grid-row: 1/3 }
   #recordings .line { flex-wrap: wrap }
@@ -256,8 +281,9 @@ dialog::backdrop { background: #000a }
   #sync span, #keys span { display: none }
   .brand { width: auto; font-size: 16px; padding-left: 14px; gap: 7px }
   .brand svg { width: 24px }
-  header { padding-right: 12px; height: 54px }
-  nav { gap: 14px; margin-left: 28px }
+  header { padding: 0 12px; height: 94px; flex-wrap: wrap }
+  .brand { padding-left: 0 }
+  nav { order: 3; gap: 10px; justify-content: space-between; margin: 0; height: 36px; width: 100% }
   nav button { font-size: 13px }
   #screen, #desk:has(#screen.split) #screen { max-height: none }
   #desk { padding-bottom: 16px }
@@ -265,7 +291,7 @@ dialog::backdrop { background: #000a }
 @media (max-width: 590px) {
   :root { --gutter: 12px }
   nav { margin-left: auto }
-  nav svg, .time span, #compare svg, .badge, #showLibrary span { display: none }
+  .time span, #compare svg, #showLibrary span { display: none }
   h1, .clipTitle h1 { font-size: 18px }
   .clipTitle { margin-top: 14px }
   .clipTitle .row, .playback, .extras { gap: 3px }

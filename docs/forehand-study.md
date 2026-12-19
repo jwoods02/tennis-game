@@ -4,7 +4,7 @@
 
 ## Review checkpoint
 
-James preferred the start of `v003_Drive` (Load & drive). It and `v003_Step` (Step & recovery) are separate takes of the same forehand. Choose either in Tennis Studio and use **Play in game** to try it for one session. The numbered default remains `v003`. The late contact gap and the delay when steering left remain open.
+James preferred the start of `v003_Drive` (Load & drive). It and `v003_Step` (Step & recovery) are separate takes of the same forehand. Choose either in Tennis Studio under **Library → Forehand → 4F4** and use **Try in drill** to play it for one session. The numbered default remains `v003`. The late contact gap and the delay when steering left remain open.
 
 The next decision is whether to bring a small movement test forward within gate 3. Try a two-handed ready stance, split, short lateral adjustment and change of direction under stick control, then bring 4F4 back into that test. Compare releasing the stick, reversing and carrying on in the same direction. A stretched player may need another braking step before they can turn. The player's momentum, supporting foot and input should determine the exit.
 

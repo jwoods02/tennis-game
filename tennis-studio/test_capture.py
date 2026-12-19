@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,17 +70,64 @@ class RecordingTests(unittest.TestCase):
 
         capture.publish({slot: record})
         self.assertFalse(preview()["record"]["stale"])
-        for key in ("build", "scenarioRevision", "version", "assets"):
-            capture.publish({slot: {**record, key: "old"}})
-            self.assertTrue(preview()["record"]["stale"], key)
+        for key, value, reason in (("scenarioRevision", "old", "Scenario changed"),
+                                   ("assets", {self.path: "old"}, "Animation file changed")):
+            capture.publish({slot: {**record, key: value}})
+            check = preview()["record"]
+            self.assertTrue(check["stale"], key)
+            self.assertIn(reason, check["changes"])
         capture.publish({slot: record})
-        capture.package(self.path).write_bytes(b"changed")
+        package = capture.package(self.path)
+        now = package.stat().st_mtime_ns
+        os.utime(package, ns=(now, now + 1_000_000_000))
+        self.assertFalse(preview()["blocked"])
+        self.assertFalse(preview()["record"]["stale"])
+        package.write_bytes(b"changed")
         self.assertTrue(preview()["blocked"])
         self.assertTrue(preview()["record"]["stale"])
+        self.assertIn("Animation file changed", preview()["record"]["changes"])
         with self.assertRaises(ValueError):
             capture.verify(self.plan)
         movie.unlink()
         self.assertIsNone(preview()["record"])
+
+    def test_game_changes_are_advisory_and_list_the_changed_files(self):
+        movie = capture.FILMS / "test.mp4"
+        movie.touch()
+        slot = self.plan["slot"]
+        capture.publish({slot: dict(film="test", version=str(movie.stat().st_mtime_ns), build=capture.build(),
+                                    scenarioRevision=self.plan["scenarioRevision"], assets=self.plan["assets"])})
+        (capture.GAME / "launch.command").write_text("edit")
+        record = next(p["record"] for p in capture.playback()["previews"] if p["slot"] == slot)
+        self.assertFalse(record["stale"])
+        self.assertEqual(record["changes"], {})
+        self.assertIn("launch.command", record["gameNote"])
+
+    def test_replacing_one_take_only_flags_runs_that_use_it(self):
+        other = DRILL + "v006"
+        capture.package(other).write_bytes(b"second")
+        rows = [self.asset, {**self.asset, "path": other, "revision": capture.revision(capture.package(other))}]
+        capture.INDEX.write_text(json.dumps(dict(assets=rows)))
+        movie = capture.FILMS / "test.mp4"
+        movie.touch()
+        capture.publish({slot: dict(film="test", version=str(movie.stat().st_mtime_ns), build=capture.build(),
+                                    scenarioRevision=plan["scenarioRevision"], assets=plan["assets"])
+                         for slot, plan in capture.plans(rows).items() if plan["path"]})
+        capture.package(other).write_bytes(b"new motion")
+        affected = [p["path"] for p in capture.playback()["previews"] if p["record"] and p["record"]["stale"]]
+        self.assertEqual(affected, [other] * 5)
+
+    def test_missing_evidence_and_timestamp_or_text_edits_do_not_require_a_new_capture(self):
+        current = capture.build()
+        for fields, reason in [({}, "Unverified recording"),
+                               (dict(version="before"), "Film timestamp changed"),
+                               (dict(scenarioRevision="old", flags=self.plan["flags"]), "View details changed")]:
+            record = dict(build=current, version="now", assets=self.plan["assets"],
+                          scenarioRevision=self.plan["scenarioRevision"]) if fields else {}
+            record.update(fields)
+            capture.check_recording(record, self.plan, "now", current, {}, {})
+            self.assertFalse(record["stale"])
+            self.assertEqual(list(record["changes"]), [reason])
 
     def test_only_known_jobs_can_launch_and_capture_is_exclusive(self):
         with patch.object(capture, "launch") as launch:

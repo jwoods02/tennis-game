@@ -17,8 +17,11 @@
       </svg>
       Tennis Studio
     </div>
-    <nav>
-      <button id="reviewTab" aria-pressed="true"><i data-icon="film"></i>Animations</button>
+    <nav aria-label="Studio">
+      <button data-tab="game" aria-pressed="true"><i data-icon="game"></i>In game</button>
+      <button data-tab="library" aria-pressed="false"><i data-icon="layers"></i>Library</button>
+      <button data-tab="drills" aria-pressed="false"><i data-icon="scenario"></i>Drills</button>
+      <button data-tab="footage" aria-pressed="false"><i data-icon="film"></i>Footage</button>
       <button id="notesTab" aria-pressed="false"><i data-icon="book"></i>Notes</button>
     </nav>
     <div class="tools">
@@ -33,21 +36,26 @@
     <button id="shade" aria-label="Hide library"></button>
     <aside id="library">
       <div class="line">
-        <h2>Library</h2>
+        <h2 id="collection"></h2>
         <button class="mobile iconOnly" id="hideLibrary" aria-label="Hide library"><i data-icon="close"></i></button>
       </div>
       <label class="search"><i data-icon="magnify"></i><input id="query" type="search" placeholder="Search library" aria-label="Search library"><kbd>/</kbd></label>
-      <label id="filter" class="picker"><i data-icon="filter"></i><span></span><i data-icon="down"></i><select id="scope" aria-label="Filter animations by scenario"></select></label>
+      <div id="filters" hidden>
+        <label class="picker"><span></span><i data-icon="down"></i><select id="role" aria-label="Filter animations by role"></select></label>
+        <label class="picker"><span></span><i data-icon="down"></i><select id="scope" aria-label="Filter animations by scenario"></select></label>
+      </div>
       <p id="recordingHint" hidden></p>
       <div id="groups"></div>
-      <button id="archive" aria-pressed="false"><i data-icon="film"></i><span>Show older footage</span></button>
     </aside>
     <section id="desk">
+      <div class="row context">
+        <button class="mobile outline" id="showLibrary" aria-label="Browse"><i data-icon="side"></i><span>Browse</span></button>
+        <span id="roleBadge" class="badge"></span>
+        <span id="path"></span>
+      </div>
       <div class="line clipTitle">
         <div class="row">
-          <button class="mobile outline" id="showLibrary" aria-label="Show library"><i data-icon="side"></i><span>Library</span></button>
           <label class="picker" id="switcher"><h1 id="title"></h1><i data-icon="down"></i><select id="pickClip" aria-label="Switch animation"></select></label>
-          <span id="version" class="badge"></span>
         </div>
         <button id="compare" class="outline" aria-pressed="false"><i data-icon="compare"></i><span>Compare</span></button>
       </div>
@@ -57,8 +65,8 @@
       </div>
       <div id="recordBar" class="line">
         <button id="showRecordings" aria-expanded="false"><i data-icon="film"></i><span>Recordings</span><i data-icon="down"></i></button>
-        <span id="recordDate"></span>
-        <button id="native"><i data-icon="play"></i>Play in game</button>
+        <button id="recordDate" aria-controls="details"></button>
+        <button id="native"><i data-icon="play"></i><span></span></button>
       </div>
       <section id="recordings" hidden>
         <div id="takes"></div>
@@ -112,6 +120,11 @@
       </section>
     </section>
     <aside id="inspector">
+      <section id="usage">
+        <div class="line"><h2>Where it plays</h2><button id="related"></button></div>
+        <div id="defaults"></div>
+        <p id="usageNote"></p>
+      </section>
       <section>
         <h2>What you’re seeing</h2>
         <div id="origin"></div>
