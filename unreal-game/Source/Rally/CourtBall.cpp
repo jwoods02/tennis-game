@@ -2,6 +2,9 @@
 #include "Court.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PawnMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -9,6 +12,7 @@ namespace
 {
 constexpr double Pause = .8;
 const FVector Machine(1120, 0, 0);
+const Tennis::FeedShot ForehandFeed{.Depth = 680, .Width = 70, .Pace = 2100};
 
 // Gentle enough to reach at a jog from the ready position, in a fixed order so films repeat.
 const Tennis::FeedShot Feeds[] = {
@@ -45,6 +49,7 @@ void ACourtBall::BeginPlay()
     Court::Shape(*RootComponent, TEXT("Cube"), FTransform(FRotator::ZeroRotator, Machine + FVector(45, 0, 102), FVector(.7, .6, .25)), Hopper);
     Court::Shape(*RootComponent, TEXT("Cylinder"), FTransform(FRotator(80, 0, 0), Machine + FVector(15, 0, 120), FVector(.1, .1, .4)), Body);
     bFeeding = !FParse::Param(FCommandLine::Get(), TEXT("NoFeed"));
+    bForehandDrill = FParse::Param(FCommandLine::Get(), TEXT("ForehandDrill"));
 
     if (FParse::Param(FCommandLine::Get(), TEXT("BallCheck")))
     {
@@ -75,10 +80,10 @@ void ACourtBall::Play(const Tennis::Ball& Shot)
 
 void ACourtBall::Feed()
 {
-    const Tennis::FeedShot& Shot = Feeds[Next];
+    const Tennis::FeedShot& Shot = bForehandDrill ? ForehandFeed : Feeds[Next];
     UE_LOG(LogTemp, Display, TEXT("Rally: feed %d to depth %.0f, width %.0f at %.1f m/s"), Next, Shot.Depth, Shot.Width, Shot.Pace / 100);
     Play(Launch(Shot));
-    Next = (Next + 1) % UE_ARRAY_COUNT(Feeds);
+    if (!bForehandDrill) Next = (Next + 1) % UE_ARRAY_COUNT(Feeds);
 }
 
 void ACourtBall::Advance()
@@ -90,11 +95,17 @@ void ACourtBall::Advance()
     const FVector At = Hit == Tennis::Event::Bounce ? Flight.Bounce : Flight.P;
     UE_LOG(LogTemp, Display, TEXT("Rally: %s at %.1f, %.1f, %.1f, net clearance %.1f"), Names[int(Hit)], At.X, At.Y, At.Z,
         Flight.NetClearance);
-    if (Hit != Tennis::Event::Bounce || Flight.Bounces >= 2)
-    {
-        bInPlay = false;
-        Waiting = 0;
-    }
+    if (Hit == Tennis::Event::Bounce && Flight.Bounces < 2) return;
+    bInPlay = false;
+    Waiting = 0;
+    if (!bForehandDrill) return;
+
+    // The captured step carries the player forward. Reset between feeds at the current floor height.
+    APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+    if (!Player) return;
+    if (auto* Movement = Player->GetMovementComponent()) Movement->StopMovementImmediately();
+    const FVector Ready(Court::Ready.X, Court::Ready.Y, Player->GetActorLocation().Z);
+    Player->SetActorLocationAndRotation(Ready, FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void ACourtBall::Show()

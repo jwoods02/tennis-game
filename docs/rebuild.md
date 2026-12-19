@@ -1,6 +1,6 @@
 # Rebuilding on Epic's character stack
 
-19 December 2026
+19 December 2026 · [Development philosophy](development-philosophy.md) · [Play the forehand](#forehand-playtest)
 
 Every Unreal version so far rebuilt a human from 21 tracked points on a home-made skeleton, then corrected the result in code. None felt like a person playing tennis. [unreal-game](../unreal-game/) starts again on Epic's skeleton, motion data and animation nodes, and keeps the tennis we already trust.
 
@@ -27,7 +27,7 @@ James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
 2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both swings are first Kimodo takes that he has not approved as motion.
-3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine.
+3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** The [4F4 drill](#forehand-playtest) tests the captured part of that stroke.
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
 
@@ -80,6 +80,20 @@ The same site has about 200 forehands and backhands swung without a ball and abo
 
 Gate 3 can use 3DTennisDS. Gate 4 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
 
+## Forehand playtest
+
+Open [Play Forehands.command](../unreal-game/Play%20Forehands.command) or run `./launch.command forehand` from `unreal-game`. On a fresh machine, follow [setup](#run-it), then [open 4F4 in Stroke Studio](#stroke-studio) and click **Bake new animation**. If you baked before the foot target fix, bake again. The drill loads the highest numbered local `A_4F4_vNNN` at launch. Relaunch to try an edit.
+
+1. Start with the stick centred. Tap **Space** or **A on the controller** as the incoming ball crosses the net, before it bounces. The game queues the stroke and times it to the feed.
+2. Watch the step, the racket at contact and the blend back into movement. Toggle **V** or **D-pad up** for a closer view. Then try moving a little before pressing swing and steering the return with the stick.
+3. The machine repeats the same feed to the forehand side. The captured step takes the player forward, so the drill resets the player when the ball dies. That reset is temporary. The capture starts partway through preparation and ends in the follow-through. A tennis ready stance, full turn and recovery are still missing.
+
+The launcher's `-Forehand=` override selects the local clip and `-Backhand=None` disables the other wing. [Play.command](../unreal-game/Play.command) still runs the six mixed feeds and the original Kimodo swings.
+
+Run `./launch.command film 4F4` for two scripted attempts, first with Space, then with the controller button after changing cameras. Inspect `Saved/Film/4F4.mp4`, the CSV and the log together. The game checks the racket after Unreal updates the pose. The [rule 4](#rules) exception remains in both modes. The test still accepts up to 40 cm of horizontal and 60 cm of vertical error between the strings and planned contact. A return alone tells us little about how good the swing looks.
+
+On 19 December, the corrected local bake `A_4F4_v002` returned both feeds at 60 fps. The strings were 1 cm and 5 cm from planned contact horizontally, level on the first shot and 4 cm low on the second. The player moved about 67 cm forward before the reset. These are measurements of two centred attempts. James still decides whether the motion works in play.
+
 ## Stroke Studio
 
 Run `./launch.command studio` from `unreal-game`. In an open Rally editor use **Window → Stroke Studio**. The first import needs the Game Animation Sample, Epic's template mannequin, NumPy and SciPy in Unreal Python and the [3DTennisDS](optical-capture.md) archive at `unreal-prototype/Saved/Optical/raw/tp4_fhb.zip`. No generation or model login is needed.
@@ -96,7 +110,9 @@ All assets below stay local under `/Game/Generated/StrokeStudio/Forehand`.
 | `LS_4F4` | The editable Control Rig sequence. Reopening it preserves saved edits. The preview actor carries the game racket. |
 | `A_4F4_v001` and later | **Bake new animation** writes a new numbered clip with root motion and the Contact marker. It leaves the game forehand alone. |
 
-The mannequin has different proportions from the player. Check the wrist, feet and contact point by eye. This trial starts during preparation and ends in the follow-through. A full ready stance, recovery and ball-machine test are still outstanding for gate 3.
+The mannequin has different proportions from the player. Check the wrist, feet and contact point by eye. The sample's leg solver follows separate foot targets during gameplay. The first export left those targets in the standing pose and lost the step in play. Baking now uses Epic's Copy Bones modifier to match each target to its animated foot. Check the result in the [drill](#forehand-playtest) before promoting a clip.
+
+See [how much of Studio can use Unreal directly](development-philosophy.md#stroke-studio) before expanding the editor.
 
 ## Generating what is missing
 
@@ -110,12 +126,12 @@ Unreal 5.9 already contains the tools. Two experimental engine plugins, AnimGenO
 
 `./launch.command editor` switches both plugins on for that session. The first launch installs their Python packages into `Intermediate/PipInstall`. Kimodo's text encoder is built on Meta's Llama 3, which Hugging Face gates. Accept the licence for `meta-llama/Meta-Llama-3-8B-Instruct`, create a read token and enter it in Editor Preferences, Plugins, Kimodo. Scripts cannot set it. The first generation downloads about 18 GB. This Mac has no CUDA GPU, so Kimodo's model placement is set to `Cpu`.
 
-How each gap gets filled:
+Options for the remaining gaps
 
 | Gap | Route |
 | --- | --- |
 | A first swing for gate 2 | A text prompt on Epic's mannequin. Done, see [what the prompts gave](#what-the-prompts-gave). |
-| Complete strokes | A prompt, with real 3DTennisDS poses as targets where the generated swing is wrong. Getting those poses onto a skeleton needs a small converter from Vicon's files, then Epic's IK Retargeter. Build it only if text alone falls short. |
+| Complete strokes | Start with [4F4 in play](#forehand-playtest). Use its captured poses as targets if we need to generate the missing preparation or recovery. |
 | Tennis footwork | Prompts with paths and strafes for split steps, shuffles and crossovers. The Emmerson capture gives real foot and hip positions to use as targets. |
 | Serve, overhead, slice | Prompts first. NVIDIA's [GEM-X](https://github.com/NVlabs/GEM-X) turns video we film ourselves into motion on Kimodo's skeleton if prompts fail. |
 | Racket and player models | A modelled asset from Fab or Meshy. The racket in the build is a placeholder. |
@@ -186,11 +202,11 @@ James, after playing gate 2: "not an athletic tennis player, it's a weird robot 
 - **Epic's jogging arms carry the racket through the torso and past the face.** That was seen before the racket's angle changed and has not been re-checked.
 - **There is no tennis movement.** No ready stance, split step, shuffle or crossover. The locomotion is Epic's general set.
 
-No agent has watched any of this move. Every judgement of motion so far came from stills and numbers, apart from James's.
+These observations describe the original Kimodo clips. Judge the [captured forehand](#forehand-playtest) separately.
 
-### Where next
+### Earlier Kimodo options
 
-Claude's recommendation, which James has not agreed yet. Gate 3 is one forehand he approves.
+These were suggestions after gate 2. Try the [captured forehand](#forehand-playtest) first.
 
 1. **Judge takes as video, beside real strokes.** The loop so far could not see motion. A quick way to render every take from the side and from behind, without the game, would make each look cheap.
 2. **Place contact with targets.** Capture the generated pose at the contact frame as right-hand and hips keys, move the hand to a real contact point and generate again. Epic's recipe `pose_refine_generated` does this. Epic's guide measures hand and foot keys within about 4.5 cm and full-body keys exactly.
@@ -213,7 +229,10 @@ From `unreal-game`:
 
 | Command | What it does |
 | --- | --- |
-| `./launch.command` | Play on the court. |
+| `./launch.command` | Play the six mixed feeds. |
+| `./launch.command forehand` | Play the latest local 4F4 bake on a repeated feed. |
+| `./launch.command film 4F4` | Record the [forehand playtest](#forehand-playtest) from both cameras. |
+| `./launch.command studio` | Open the Stroke Studio panel in Unreal. |
 | `./launch.command film [name]` | Film the stick routine to `Saved/Film/name.mp4` with no sound, and print the movement numbers. Add `-Close` for the close camera. |
 | `./launch.command editor` | Open the project with Unreal MCP on port 18759. |
 

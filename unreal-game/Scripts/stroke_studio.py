@@ -1,5 +1,7 @@
 """Stroke Studio's local Sequencer workbench for the Lublin 4F4 trial."""
 
+import re
+
 import unreal
 
 FOLDER = "/Game/Generated/StrokeStudio/Forehand"
@@ -224,17 +226,30 @@ def open_studio():
     return "Paused at estimated contact. Toggle rig to edit in Sequencer."
 
 
+def match_foot_targets(clip):
+    modifier = unreal.CopyBonesModifier()
+    pairs = []
+    for foot in ("foot_l", "foot_r"):
+        pair = unreal.BoneReferencePair()
+        pair.get_editor_property("source_bone").set_editor_property("bone_name", foot)
+        pair.get_editor_property("target_bone").set_editor_property("bone_name", "ik_" + foot)
+        pairs.append(pair)
+    modifier.set_editor_property("bone_pairs", pairs)
+    modifier.on_apply(clip)
+
+
 def bake():
     sequence = current()
     editor.pause()
     index = marker(sequence)
-    number = 1
-    while assets.does_asset_exist(f"{FOLDER}/A_4F4_v{number:03}"):
-        number += 1
+    versions = [int(m[1]) for path in assets.list_assets(FOLDER, False) if (m := re.search(r"/A_4F4_v(\d+)\.", path))]
+    number = max(versions, default=0) + 1
     clip = animation(f"A_4F4_v{number:03}", unreal.load_asset(MESH))
     options = unreal.AnimSeqExportOption()
     options.record_in_world_space = False
     if not rigs.export_anim_sequence_from_sequencer(clip, options, binding_for(sequence), False):
         raise RuntimeError("Animation export failed")
+    # The sample's Leg IK pins the visible feet to these targets after the montage plays.
+    match_foot_targets(clip)
     finish(clip, index)
     return f"Saved {clip.get_name()} in StrokeStudio/Forehand"

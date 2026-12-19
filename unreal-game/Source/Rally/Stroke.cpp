@@ -35,13 +35,16 @@ void UStrokeComponent::BeginPlay()
 {
     Super::BeginPlay();
     if (const auto* Mode = GetWorld()->GetAuthGameMode<ACourtGameMode>()) Ball = Mode->Ball;
-    if (!Ball || !Cast<ACharacter>(GetOwner())) return;
+    auto* Player = Cast<ACharacter>(GetOwner());
+    if (!Ball || !Player) return;
+    // Resolve against the same frame's socket after parallel pose evaluation.
+    AddTickPrerequisiteComponent(Player->GetMesh());
     for (int32 Side = 0; Side < 2; ++Side)
     {
         // -Forehand= and -Backhand= try another clip without touching the project.
         FString Path = FString(TEXT("/Game/Tennis/Strokes/")) + Sides[Side];
         FParse::Value(FCommandLine::Get(), *(FString(Sides[Side]) + TEXT("=")), Path);
-        if (!FPackageName::DoesPackageExist(Path)) continue;
+        if (Path == TEXT("None") || !FPackageName::DoesPackageExist(Path)) continue;
         Clips[Side] = LoadObject<UAnimSequence>(nullptr, *Path);
         if (!Clips[Side]) continue;
         for (const FAnimSyncMarker& Authored : Clips[Side]->AuthoredSyncMarkers)
@@ -171,7 +174,8 @@ void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorCom
     if (Playing)
     {
         UAnimInstance* Body = CastChecked<ACharacter>(GetOwner())->GetMesh()->GetAnimInstance();
-        if (!bResolved && Clock >= ContactAt)
+        // Sample the frame nearest contact. A full frame late can put the racket past the ball.
+        if (!bResolved && Clock + .5 * DeltaTime >= ContactAt)
         {
             bResolved = true;
             Resolve();

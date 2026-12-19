@@ -1,12 +1,17 @@
 # Baseline
 
-A singles tennis game. The [native Unreal prototype](unreal-prototype/) has baseline rallies against the CPU. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads.
+A singles tennis game. The active project is [unreal-game](unreal-game/), built on Epic's character stack in Unreal Engine 5.9. See the [development philosophy](docs/development-philosophy.md) and [rebuild plan](docs/rebuild.md).
 
-The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
+## Play the current build on Mac
 
-## Rebuild on Epic's character stack
+Install Xcode, Unreal Engine 5.9 and Epic's Game Animation Sample using the [setup notes](docs/rebuild.md#run-it).
 
-[unreal-game](unreal-game/) starts the Unreal game again on Epic's skeleton, motion data and animation nodes. Read [the rebuild plan](docs/rebuild.md) for the rules, the four gates and what carries over. Run `./unreal-game/launch.command` or open [Play.command](unreal-game/Play.command). It needs Unreal Engine 5.9, Xcode and a project made from Epic's Game Animation Sample, as [the plan explains](docs/rebuild.md#run-it). The versions below stay as a record of what we tried.
+- [Play Forehands.command](unreal-game/Play%20Forehands.command) repeats one feed with the latest local 4F4 bake. See the [forehand playtest](docs/rebuild.md#forehand-playtest) for first-time setup and what to judge.
+- [Play.command](unreal-game/Play.command) runs the six-feed baseline with both wings.
+
+## Earlier prototypes
+
+The [native Unreal prototype](unreal-prototype/) has rallies against the CPU. Its [playtest log](docs/playtesting.md#baseline-rally-v2) and [physics notes](docs/physics.md#design-decisions) describe that version. The [Three.js prototype](web-prototype/) remains the reference for net play and overheads. The launchers below are for these older builds.
 
 ## Tennis Athlete Engine on Mac
 

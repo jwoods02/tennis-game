@@ -30,7 +30,7 @@ private:
     double Clock = 0, Waiting = 0;
     int64 Steps = 0;
     int32 Next = 0;
-    bool bInPlay = false, bFeeding = true;
+    bool bInPlay = false, bFeeding = true, bForehandDrill = false;
 
     void Advance();
     void Feed();

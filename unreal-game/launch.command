@@ -15,8 +15,8 @@ footwork+=',1.5:0:-1:Gamepad_LeftShoulder,1.5:0:1:Gamepad_LeftShoulder,1.3:0:0'
 mode="${1:-play}"
 if (( $# )); then shift; fi
 
-[[ $mode == (play|film|editor|studio) ]] || {
-  print -u2 'Usage: launch.command [play | film [name] | editor | studio] [engine flags]'
+[[ $mode == (play|forehand|film|editor|studio) ]] || {
+  print -u2 'Usage: launch.command [play | forehand | film [name] | editor | studio] [engine flags]'
   exit 1
 }
 
@@ -33,10 +33,29 @@ if [[ ( $mode == studio || ! -e Content/Blueprints/SandboxCharacter_CMC.uasset )
   cp -R "$root/Templates/TemplateResources/High/Characters/Content/Mannequins" Content/Characters/
 fi
 
+if [[ $mode == forehand || ( $mode == film && ${1:-} == 4F4 ) ]]; then
+  takes=(Content/Generated/StrokeStudio/Forehand/A_4F4_v<->.uasset(NnOn))
+  [[ -f Content/Blueprints/SandboxCharacter_CMC.uasset ]] || {
+    print -u2 'The forehand drill needs Epic’s Game Animation Sample. See docs/rebuild.md.'
+    exit 1
+  }
+  (( ${#takes} )) || {
+    print -u2 'Run ./launch.command studio and click Bake new animation first.'
+    exit 1
+  }
+  clip=${takes[1]:r}
+  print "Forehand drill with ${clip:t}"
+  court+=(-ForehandDrill "-Forehand=/Game/${clip#Content/}" -Backhand=None)
+  if [[ $mode == film ]]; then
+    footwork='1.35:0:0,0.1:0:0:SpaceBar,2.45:0:0,0.1:0:0:V,1.45:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.45:0:0'
+    court+=(-FilmSettle=0)
+  fi
+fi
+
 "$engine/Build/BatchFiles/Mac/Build.sh" RallyEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
 mkdir -p Saved
 case $mode in
-  play)
+  play|forehand)
     open -n "${editor%/Contents/*}" --args $court -windowed -ResX=1920 -ResY=1080 \
       "-ExecCmds=t.MaxFPS 60,$sharp" "-abslog=$PWD/Saved/play.log" "$@" ;;
   editor|studio)
@@ -57,6 +76,10 @@ case $mode in
       -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "Saved/Film/$name.mp4"
     rm -rf Saved/Film/Frames
     mv Saved/Film/trace.csv "Saved/Film/$name.csv"
-    python3 -B Scripts/envelope.py "Saved/Film/$name.csv"
+    if [[ $name == 4F4 ]]; then
+      grep 'Rally:' "Saved/Film/$name.log"
+    else
+      python3 -B Scripts/envelope.py "Saved/Film/$name.csv"
+    fi
     print "Film: $PWD/Saved/Film/$name.mp4" ;;
 esac
