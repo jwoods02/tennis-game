@@ -80,6 +80,24 @@ The same site has about 200 forehands and backhands swung without a ball and abo
 
 Gate 3 can use 3DTennisDS. Gate 4 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
 
+## Stroke Studio
+
+Run `./launch.command studio` from `unreal-game`. In an open Rally editor use **Window → Stroke Studio**. The first import needs the Game Animation Sample, Epic's template mannequin, NumPy and SciPy in Unreal Python and the [3DTennisDS](optical-capture.md) archive at `unreal-prototype/Saved/Optical/raw/tp4_fhb.zip`. No generation or model login is needed.
+
+The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
+
+Open **4F4** to inspect the step into the forehand, strike and follow-through. Sequencer has 85 samples at 100 Hz. **Contact** jumps to frame 49, the nearest sample to the estimated strike. Use **Play ¼×** and the three views to judge the swing. **Toggle rig** shows Epic's body controls. Select a control in Animation Mode, scrub, change its pose, key it in Sequencer and save the sequence. Move the Contact mark if you change the timing.
+
+All assets below stay local under `/Game/Generated/StrokeStudio/Forehand`.
+
+| Asset | Purpose |
+| --- | --- |
+| `A_4F4_Source` | The original import on the UEFN mannequin. It uses the trial's segment frames, root travel and racket markers. The hand grip is posed because there are no finger tracks. |
+| `LS_4F4` | The editable Control Rig sequence. Reopening it preserves saved edits. The preview actor carries the game racket. |
+| `A_4F4_v001` and later | **Bake new animation** writes a new numbered clip with root motion and the Contact marker. It leaves the game forehand alone. |
+
+The mannequin has different proportions from the player. Check the wrist, feet and contact point by eye. This trial starts during preparation and ends in the follow-through. A full ready stance, recovery and ball-machine test are still outstanding for gate 3.
+
 ## Generating what is missing
 
 James's direction on 19 December: Unreal now gives us a body that moves like a person, so generate the motion we lack before paying for a capture. Every generated clip is an offline asset that James approves like any other. Nothing generates poses at runtime.
