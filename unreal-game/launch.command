@@ -1,0 +1,60 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+root="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
+engine="$root/Engine"
+editor="$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+project="$PWD/Rally.uproject"
+court=("$project" /Game/Academy/California -game -nosplash)
+sharp='r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5'
+# seconds:forward:right[:keys held]. Facing the net: wide, reverse, stop, half-stick adjust, retreat, return.
+# Then Epic's free-turning mode: run wide, reverse, stop, sprint wide, reverse, stop.
+footwork='1:0:0,1.3:0:1,1.3:0:-1,0.9:0:0,0.6:0:0.5,0.6:0:0,1:-1:0,1:1:0,1:0:0'
+footwork+=',0.1:0:0:Gamepad_RightThumbstick,1.3:0:1,1.3:0:-1,1:0:0'
+footwork+=',1.5:0:-1:Gamepad_LeftShoulder,1.5:0:1:Gamepad_LeftShoulder,1.3:0:0'
+mode="${1:-play}"
+if (( $# )); then shift; fi
+
+[[ $mode == (play|film|editor) ]] || {
+  print -u2 'Usage: launch.command [play | film [name] | editor] [engine flags]'
+  exit 1
+}
+
+# Epic's content stays out of Git. Clone it from a Game Animation Sample project made in the Launcher,
+# or borrow the engine's template mannequin until one exists.
+sample="${GAME_ANIMATION_SAMPLE:-$HOME/Documents/Unreal Projects/GameAnimationSample}"
+if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && -d $sample/Content/Blueprints ]]; then
+  for folder in Audio Blueprints Characters Input Levels MetaHumans Misc Widgets; do
+    cp -cR "$sample/Content/$folder" Content/
+  done
+fi
+if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && ! -d Content/Characters/Mannequins ]]; then
+  mkdir -p Content/Characters
+  cp -R "$root/Templates/TemplateResources/High/Characters/Content/Mannequins" Content/Characters/
+fi
+
+"$engine/Build/BatchFiles/Mac/Build.sh" RallyEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+mkdir -p Saved
+case $mode in
+  play)
+    open -n "${editor%/Contents/*}" --args $court -windowed -ResX=1920 -ResY=1080 \
+      "-ExecCmds=t.MaxFPS 60,$sharp" "-abslog=$PWD/Saved/play.log" "$@" ;;
+  editor)
+    open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
+  film)
+    name=Footwork
+    if [[ -n ${1:-} && ${1:-} != -* ]]; then name=$1; shift; fi
+    command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
+    rm -rf Saved/Film/Frames
+    mkdir -p Saved/Film
+    # Tests and captures never play through the speakers.
+    "$editor" $court -RenderOffscreen -windowed -ResX=1280 -ResY=720 -unattended -nosound -NoSaveConfig \
+      "-ExecCmds=$sharp" -Film -Trace "$@" "-Stick=$footwork" "-abslog=$PWD/Saved/Film/$name.log" \
+      > "Saved/Film/$name-console.log" 2>&1
+    ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Film/Frames/Frame%d.png -an \
+      -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "Saved/Film/$name.mp4"
+    rm -rf Saved/Film/Frames
+    mv Saved/Film/trace.csv "Saved/Film/$name.csv"
+    python3 -B Scripts/envelope.py "Saved/Film/$name.csv"
+    print "Film: $PWD/Saved/Film/$name.mp4" ;;
+esac

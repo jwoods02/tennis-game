@@ -1,0 +1,137 @@
+#include "CourtController.h"
+#include "Court.h"
+#include "CourtCameraManager.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/FileManager.h"
+#include "InputAction.h"
+#include "InputKeyEventArgs.h"
+#include "InputMappingContext.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+ACourtController::ACourtController()
+{
+    PlayerCameraManagerClass = ACourtCameraManager::StaticClass();
+}
+
+void ACourtController::BeginPlay()
+{
+    Super::BeginPlay();
+    SetIgnoreLookInput(true);
+    SetInputMode(FInputModeGameOnly());
+
+    // Epic's sample switches between facing the net and turning freely on a middle click, which a laptop lacks.
+    const TCHAR* Facing = TEXT("/Game/Input/IA_Strafe");
+    auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+    if (Input && FPackageName::DoesPackageExist(Facing))
+    {
+        LaptopKeys = NewObject<UInputMappingContext>(this);
+        LaptopKeys->MapKey(LoadObject<UInputAction>(nullptr, Facing), EKeys::F);
+        Input->AddMappingContext(LaptopKeys, 1);
+    }
+
+    const TCHAR* Flags = FCommandLine::Get();
+    bFilm = FParse::Param(Flags, TEXT("Film"));
+    bTrace = FParse::Param(Flags, TEXT("Trace"));
+    if (auto* Camera = Cast<ACourtCameraManager>(PlayerCameraManager)) Camera->bClose = FParse::Param(Flags, TEXT("Close"));
+
+    // -Stick=seconds:forward:right[:Key+Key],... holds each stick position in turn, with any named keys down.
+    FString Script;
+    FParse::Value(Flags, TEXT("Stick="), Script, false);
+    TArray<FString> Holds;
+    Script.ParseIntoArray(Holds, TEXT(","));
+    for (const FString& Hold : Holds)
+    {
+        TArray<FString> Parts, Names;
+        if (Hold.ParseIntoArray(Parts, TEXT(":")) < 3) continue;
+        Duration += FCString::Atod(*Parts[0]);
+        FStickHold& Added = Stick.Add_GetRef({Duration, FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2])});
+        if (Parts.IsValidIndex(3)) Parts[3].ParseIntoArray(Names, TEXT("+"));
+        for (const FString& Name : Names) Added.Held.Add(FKey(*Name));
+    }
+    FParse::Value(Flags, TEXT("FilmSeconds="), Duration);
+
+    Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Film"));
+    if (!bFilm) return;
+    IFileManager::Get().MakeDirectory(*(Folder / TEXT("Frames")), true);
+    // One rendered frame is one sixtieth of a second however long it takes to draw.
+    FApp::SetUseFixedTimeStep(true);
+    FApp::SetFixedDeltaTime(1. / 60);
+    Settle = 120;
+    FParse::Value(Flags, TEXT("FilmSettle="), Settle);
+}
+
+void ACourtController::Replay()
+{
+    float Forward = 0, Right = 0;
+    TArray<FKey> Wanted;
+    for (const FStickHold& Hold : Stick)
+    {
+        if (Clock >= Hold.Until) continue;
+        Forward = Hold.Forward;
+        Right = Hold.Right;
+        Wanted = Hold.Held;
+        break;
+    }
+    // Axis samples are consumed every frame, like a real pad's.
+    InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Gamepad_LeftX, IE_Axis, Right));
+    InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Gamepad_LeftY, IE_Axis, Forward));
+    for (const FKey& Key : Held)
+        if (!Wanted.Contains(Key)) InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0));
+    for (const FKey& Key : Wanted)
+        if (!Held.Contains(Key)) InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1));
+    Held = MoveTemp(Wanted);
+}
+
+void ACourtController::Record()
+{
+    ++Frame;
+    if (bFilm)
+        FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("Frames/Frame%d.png"), Frame), false, false);
+    if (const APawn* Body = GetPawn(); Body && bTrace)
+    {
+        const FVector At = Body->GetActorLocation(), Speed = Body->GetVelocity();
+        const FVector2D Input = Court::Stick(*this);
+        // Epic's sample character keeps its walk, run or sprint state in a Blueprint variable.
+        const auto* Gait = CastField<FByteProperty>(Body->GetClass()->FindPropertyByName(TEXT("Gait")));
+        Trace.Add(FString::Printf(TEXT("%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%d"), Clock, At.X, At.Y, Speed.X, Speed.Y,
+            Body->GetActorRotation().Yaw, Input.X, Input.Y, Gait ? int32(Gait->GetPropertyValue_InContainer(Body)) : -1));
+    }
+}
+
+void ACourtController::PlayerTick(float DeltaTime)
+{
+    SetControlRotation(FRotator::ZeroRotator);
+    const bool bRunning = Settle <= 0;
+    if (bRunning && !Stick.IsEmpty()) Replay();
+    Super::PlayerTick(DeltaTime);
+
+    if (WasInputKeyJustPressed(EKeys::V) || WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up))
+        if (auto* Camera = Cast<ACourtCameraManager>(PlayerCameraManager)) Camera->bClose = !Camera->bClose;
+
+    if (!bRunning) { --Settle; return; }
+    if (Duration > 0 && Clock >= Duration)
+    {
+        ConsoleCommand(TEXT("quit"));
+        return;
+    }
+    if (bFilm || bTrace) Record();
+    Clock += DeltaTime;
+}
+
+void ACourtController::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (!Trace.IsEmpty())
+    {
+        Trace.Insert(TEXT("seconds,x,y,vx,vy,yaw,forward,right,gait"), 0);
+        FFileHelper::SaveStringArrayToFile(Trace, *(Folder / TEXT("trace.csv")));
+    }
+    Super::EndPlay(Reason);
+}

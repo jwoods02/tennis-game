@@ -2,6 +2,8 @@
 
 18 December 2026
 
+**Superseded on 19 December by [the rebuild plan](rebuild.md).** The approach below kept the custom skeleton and capture data. Read it as a record of what we tried.
+
 Our next milestone is a complete point that feels like playing tennis. Judge movement, stroke preparation and recovery together at game speed. The empty court is a warm-up. Keep [Play Rally](../README.md#rally-against-the-cpu-on-mac) and [baseline rally v2](playtesting.md#baseline-rally-v2) as a playable comparison. In the [Tennis Athlete Engine](tennis-athlete.md), keep scoring stable and use the CPU to test the choices made on each side of the net. The web prototype remains a reference for net play.
 
 Preserve [PR #8](https://github.com/jwoods02/tennis-game/pull/8) at `e6f84b4` as the Movement Lab baseline. James found this much better than the earlier experiments, and similar to the original rally. Keep [PR #9](https://github.com/jwoods02/tennis-game/pull/9) on `codex/tennis-motion-matching` stacked above it. The [athlete draft](https://github.com/jwoods02/tennis-game/pull/11) builds directly on #9 in `codex/tennis-athlete-engine`. Keep small iterations as commits in the same layer. Leave a weaker experiment behind and branch from the last preferred version. James decides what gets marked ready and merged.
