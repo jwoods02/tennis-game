@@ -201,7 +201,7 @@ bool RouteChecks(const AthleteBank& Bank)
         UE_LOG(LogTemp,Display,TEXT("Athlete routes: %d read %s %.0f cm/s %.2f, wrong %s %.0f cm/s %.2f, stationary %s %.1f cm"),
             Side,*Good.Outcome,Read.SpeedAtHit,Read.Motion.Plan.Demand,*Bad.Outcome,Wrong.SpeedAtHit,
             Wrong.Motion.Plan.Demand,*Static.Outcome,FVector::Dist2D(Stand.Player,Stand.LoadPosition));
-        Passed&=Good.Hit && Read.Side==Side && Read.Motion.Plan.Stride!=INDEX_NONE && Read.SpeedAtHit>120;
+        Passed&=Good.Hit && Read.Side==Side && Read.Motion.Plan.Valid() && Read.Motion.Plan.Pressure>.25 && Read.SpeedAtHit>120;
         Passed&=Wrong.Motion.Plan.Demand>Read.Motion.Plan.Demand+.18 && (!Bad.Hit || Wrong.Quality+.12<Read.Quality);
         Passed&=!Static.Hit && FVector::Dist2D(Stand.Player,Stand.LoadPosition)<=Stand.Help().Steps+3;
     }
@@ -348,6 +348,17 @@ int PlayerRallies(const AthleteBank& Bank,Strategy Choice,FString& Outcomes)
             if (Before!=Game.Played)
             {
                 const bool Won=P.Feedback.StartsWith(TEXT("Your point"));
+                if (FParse::Param(FCommandLine::Get(),TEXT("ShotDetails")))
+                {
+                    const auto& CPU=Game.Opponent;
+                    const auto& Hitter=Game.FarReceiving ? CPU : P;
+                    UE_LOG(LogTemp,Log,TEXT("PointDetail %d %d %d %d %d %d %d %d %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %s [%s]"),
+                        int(Choice),P.FeedNumber,Game.Hits,int(Won),int(Game.FarReceiving),int(Hitter.Return),Hitter.Side,Hitter.Motion.Plan.Shot,
+                        int(Hitter.Motion.Plan.Form),Hitter.Motion.Plan.Demand,Hitter.Motion.Arc.Error,Hitter.Motion.Arc.SpeedError,
+                        Hitter.Contact.X,Hitter.Contact.Y,Hitter.Contact.Z,Hitter.Motion.Plan.PredictedReach.X,Hitter.Motion.Plan.PredictedReach.Y,
+                        Hitter.Contact.X-Hitter.Player.X,Hitter.Contact.Y-Hitter.Player.Y,Hitter.Velocity.X,Hitter.Velocity.Y,
+                        Hitter.Racket.Offset,*P.Feedback,*CPU.MissReason);
+                }
                 Wins+=Won;
                 Faults+=!Won && Game.FarReceiving;
             }
@@ -411,7 +422,7 @@ bool Points(const AthleteBank& Bank,int Count,int Level,FString& Rows)
             const FVector Gap=P.Contact-P.Player;
             Rows+=FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%s,%s,%.2f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f,%s,%s\n"),
                 Level,Near.FeedNumber,Game.Hits,int(Far),int(P.Return),P.Side,Name(M.Plan.Form),*Game.Decision,
-                M.Plan.Demand,M.Plan.TravelWeight,P.Player.X,P.Player.Y,P.Velocity.X,P.Velocity.Y,Gap.X,Gap.Y,
+                M.Plan.Demand,M.Plan.Pressure,P.Player.X,P.Player.Y,P.Velocity.X,P.Velocity.Y,Gap.X,Gap.Y,
                 Gap.Z,P.Pace,P.Quality,Report.Landing.X,Report.Landing.Y,Report.Net,Report.Spin,Report.Raw,
                 P.Charge,M.Plan.Carry.Size2D(),FVector::Dist2D(P.Setup,P.Player),P.Racket.Offset,*Report.Outcome,
                 E==Event::Hit ? *P.Feedback : *P.MissReason);
@@ -456,7 +467,7 @@ bool CheckAthletes()
     }
     FString Rows;
     if (Trace)
-        Rows=TEXT("level,point,hit,far,type,side,form,decision,demand,stride,x,y,vx,vy,rx,ry,z,pace,quality,depth,width,net,spin,ms,charge,carry,gap,offset,outcome,feedback\n");
+        Rows=TEXT("level,point,hit,far,type,side,form,decision,demand,pressure,x,y,vx,vy,rx,ry,z,pace,quality,depth,width,net,spin,ms,charge,carry,gap,offset,outcome,feedback\n");
     for (int Level : {0,1}) Good&=Points(Bank,Count,Level,Rows);
     if (Trace) Good&=FFileHelper::SaveStringToFile(Rows,*(Folder/TEXT("points.csv")));
     if (Good) { UE_LOG(LogTemp,Display,TEXT("Athlete simulation passed")); }

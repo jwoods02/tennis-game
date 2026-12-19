@@ -134,10 +134,56 @@ GrippingHand::GrippingHand(FVector Shoulder,FVector WristGuide,FVector Handle,FV
     Wrist=Handle-Rotation.GetAxisY()*(Side*10.35)+Rotation.GetAxisZ()*2.8+Axis*.65;
 }
 
-void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
+namespace
+{
+struct StrokeGrip
+{
+    FVector Offset[2], Handle;
+    FQuat Swing[2]{FQuat::Identity,FQuat::Identity};
+
+    StrokeGrip(const HumanPose& Body,FVector Axis,double Support)
+    {
+        for (int I : {0,1})
+        {
+            const GrippingHand Grip(Body.Shoulder[I],Body.Wrist[I],FVector::ZeroVector,Axis,Body.Torso.GetAxisX(),I);
+            Offset[I]=-Grip.Wrist-Axis*(I ? 0. : 9.5);
+        }
+        Handle=Body.Wrist[1]+Offset[1];
+        if (Support<=0.) return;
+
+        // With each elbow's recorded bend fixed, the handle lies on the intersection of two spheres.
+        const FVector A=Body.Shoulder[0]+Offset[0], B=Body.Shoulder[1]+Offset[1];
+        const FVector Left=Body.Wrist[0]-Body.Shoulder[0], Right=Body.Wrist[1]-Body.Shoulder[1];
+        const double Distance=FVector::Dist(A,B);
+        if (Distance<UE_SMALL_NUMBER) return;
+        const FVector Along=(B-A)/Distance;
+        const double X=(Left.SizeSquared()-Right.SizeSquared()+Distance*Distance)/(2.*Distance);
+        const double Radius=FMath::Sqrt(FMath::Max(0.,Left.SizeSquared()-X*X));
+        const FVector Centre=A+Along*X;
+        const auto Aim=FVector::VectorPlaneProject(Left+Right,Along).GetSafeNormal(UE_SMALL_NUMBER,Body.Torso.GetAxisX());
+        const FVector Shared=Centre+Aim*Radius;
+        for (int I : {0,1})
+        {
+            const FVector From=Body.Wrist[I]-Body.Shoulder[I];
+            const FVector To=Shared-Offset[I]-Body.Shoulder[I];
+            Swing[I]=FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenVectors(From,To),Support);
+        }
+        Handle=B+Swing[1].RotateVector(Right);
+    }
+};
+}
+
+FVector RecordedHandle(const HumanPose& Body,FVector Axis,double Support)
+{
+    return StrokeGrip(Body,Axis,Support).Handle;
+}
+
+void HoldRecordedRacket(HumanPose& Body,Pose& Racket,bool FollowWrist)
 {
     using namespace PlayerSkin;
-    Racket.Hand=Body.Wrist[1]+Body.HandDirection[1]*8.5;
+    TOptional<StrokeGrip> StrokeHands;
+    if (FollowWrist) StrokeHands.Emplace(Body,Racket.Axis,Racket.SupportGrip);
+    Racket.Hand=StrokeHands ? StrokeHands->Handle : Body.Wrist[1]+Body.HandDirection[1]*8.5;
     Racket.Racket=Racket.Hand+Racket.Axis*Racquet::PalmToCenter;
     Body.ArticulatedHands=true;
     const V Axis=Racket.Axis;
@@ -146,13 +192,22 @@ void HoldRecordedRacket(HumanPose& Body,Pose& Racket)
         const double Side=I ? 1. : -1.;
         const V Palm=Body.Wrist[I]+Body.HandDirection[I]*8.5;
         const V Handle=Racket.Hand+Axis*(I ? 0. : 9.5);
-        const double Grip=I ? 1. : FMath::Max(Racket.SupportGrip,1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle)));
-        const GrippingHand Closed(Body.Shoulder[I],Body.Wrist[I],Handle,Axis,Racket.Face,I);
+        const double Grip=I ? 1. : FollowWrist ? Racket.SupportGrip :
+            FMath::Max(Racket.SupportGrip,1.-FMath::SmoothStep(16.,32.,V::Dist(Palm,Handle)));
+        const GrippingHand Closed(Body.Shoulder[I],Body.Wrist[I],Handle,Axis,FollowWrist ? Body.Torso.GetAxisX() : Racket.Face,I);
         const Q Free=FRotationMatrix::MakeFromYZ(Body.HandDirection[I]*Side,Body.Torso.GetAxisZ()).ToQuat();
         const Q Hand=Q::Slerp(Free,Closed.Rotation,Grip);
         const V Ahead=Hand.GetAxisY()*Side;
-        const V Wrist=FMath::Lerp(Body.Wrist[I],Closed.Wrist,Grip);
-        if (Grip>0)
+        V Wrist=FMath::Lerp(Body.Wrist[I],Closed.Wrist,Grip);
+        if (StrokeHands)
+        {
+            const auto& Turn=StrokeHands->Swing[I];
+            const V Shoulder=Body.Shoulder[I];
+            Body.Elbow[I]=Shoulder+Turn.RotateVector(Body.Elbow[I]-Shoulder);
+            Wrist=Shoulder+Turn.RotateVector(Body.Wrist[I]-Shoulder);
+            Body.Wrist[I]=Wrist;
+        }
+        else if (Grip>0)
         {
             const V Extension=Wrist-Body.Shoulder[I];
             Body.Shoulder[I]+=Extension.GetSafeNormal()*FMath::Max(0.,Extension.Size()-57.3);

@@ -1,4 +1,5 @@
 #include "TennisAthlete.h"
+#include "Athlete.h"
 #include "ContinuousCapture.h"
 #include "Skin.h"
 #include "Misc/Compression.h"
@@ -30,6 +31,15 @@ int AthleteFrame::Support() const
 const AthleteFrame& MotionClip::At(double Time) const
 {
     return Frames[FMath::Clamp(Center+FMath::RoundToInt(Time*Hz),0,Count-1)];
+}
+
+FQuat MotionClip::Sample(double Time,FVector* Markers) const
+{
+    const double Frame=FMath::Clamp(Center+Time*Hz,0.,double(Count-1));
+    const int I=FMath::Min(FMath::FloorToInt(Frame),Count-2);
+    const double T=Frame-I;
+    for (int K=0;K<21;++K) Markers[K]=FMath::Lerp(Frames[I].Joint(K),Frames[I+1].Joint(K),T);
+    return FQuat::Slerp(Frames[I].Racket(),Frames[I+1].Racket(),T);
 }
 
 FVector MotionClip::Position(double Time) const
@@ -65,8 +75,37 @@ void MotionClip::Index()
     FVector Markers[21];
     for (int I=0;I<21;++I) Markers[I]=Hit.Joint(I);
     const HumanPose Body=PoseFromJoints(Markers,-9.);
-    Palm=Body.Wrist[1]+Body.HandDirection[1]*8.5;
     Shaft=Hit.Racket().GetAxisX();
+    const double Support=Side<0 && Kind==MotionKind::Drive ? 1. : 0.;
+    Palm=RecordedHandle(Body,Shaft,Support);
+    Strings=Palm+Shaft*Racquet::PalmToCenter;
+    Carry=(Position(.085)-Position(-.085))/.17;
+    auto SweetSpot=[&](double Time)
+    {
+        const auto Axis=Sample(Time,Markers).GetAxisX();
+        return RecordedHandle(PoseFromJoints(Markers,-9.),Axis,Support)+Axis*Racquet::PalmToCenter;
+    };
+    StrikeSpeed=(SweetSpot(.01)-SweetSpot(-.01))/.02;
+    QualityCost=FMath::Max(0.,18.-Strings.X)+FMath::Max(0.,FMath::Abs(Shaft.X)-.15)*80.;
+    for (int I=Center-53;I<=Center+41;++I)
+    {
+        const auto& Current=Frames[I];
+        const auto& Before=Frames[I-1];
+        const double Change=Current.Racket().AngularDistance(Before.Racket());
+        QualityCost+=FMath::Max(0.,Change-.48)*24.;
+        for (int Arm : {0,1})
+        {
+            auto Bend=[Arm](const AthleteFrame& F)
+            {
+                const auto Upper=F.Joint(5+Arm)-F.Joint(3+Arm);
+                const auto Lower=F.Joint(7+Arm)-F.Joint(5+Arm);
+                return FMath::Acos(Upper.GetSafeNormal()|Lower.GetSafeNormal());
+            };
+            QualityCost+=150.*FMath::Max(0.,FMath::Abs(Bend(Before)-Bend(Current))-.21);
+        }
+        for (int JointIndex : {5,6,11,12,13,14})
+            QualityCost+=FMath::Max(0.,FVector::Dist(Current.Joint(JointIndex),Before.Joint(JointIndex))-12.);
+    }
     const double HandSpeed=(At(.04).Joint(8)-At(-.04).Joint(8)).Size()/.08;
     // The 5th to 95th percentile of wrist speeds differs by wing in the court trials.
     Effort=Side>0 ? FMath::SmoothStep(500.,800.,HandSpeed) : FMath::SmoothStep(345.,605.,HandSpeed);
@@ -131,7 +170,7 @@ bool AthleteBank::Load()
         switch (Clip.Kind)
         {
         case MotionKind::Drive:
-        case MotionKind::Cut: Arms[Clip.Side>0].Add(I); break;
+        case MotionKind::Cut: Strokes[Clip.Side>0].Add(I); break;
         case MotionKind::Turn: Turns[Clip.Side>0].Add(I); break;
         case MotionKind::Split: Splits.Add(I); break;
         case MotionKind::Stride: Strides.Add(I); break;
@@ -141,8 +180,8 @@ bool AthleteBank::Load()
     UE_LOG(LogTemp,Display,TEXT("Motion adapted from Emmerson, Needham, Williams and Colyer (2026), https://doi.org/10.6084/m9.figshare.32085123.v1 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"));
     UE_LOG(LogTemp,Display,TEXT("The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology."));
     UE_LOG(LogTemp,Display,TEXT("Athlete bank: %d forehands, %d backhands, %d left and %d right plants, %d splits, %d running passages and %d recoveries"),
-        Arms[1].Num(),Arms[0].Num(),Turns[0].Num(),Turns[1].Num(),Splits.Num(),Strides.Num(),Gathers.Num());
-    for (const auto& Wing : Arms)
+        Strokes[1].Num(),Strokes[0].Num(),Turns[0].Num(),Turns[1].Num(),Splits.Num(),Strides.Num(),Gathers.Num());
+    for (const auto& Wing : Strokes)
         for (auto StrokeKind : {MotionKind::Drive,MotionKind::Cut})
             if (!Wing.ContainsByPredicate([&](int I) { return Clips[I].Kind==StrokeKind; })) return false;
     return !Reader.IsError() && Reader.AtEnd() && Turns[0].Num() && Turns[1].Num() &&

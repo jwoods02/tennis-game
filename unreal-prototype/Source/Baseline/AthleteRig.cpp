@@ -30,6 +30,11 @@ void AthleteRig::Follow(const Skeleton& Rig,TArray<FTransform>& Bones)
         Target=Target*Bones[Joint.Parent];
         if (Part>=SpineCount && Limb>=Fingers) continue;
         const auto& Last=Previous[I];
+        if (Part==Pelvis)
+        {
+            const double Weight=(1.-Shot)*FMath::Exp(-Delta*42.);
+            Target.SetLocation(FMath::Lerp(Target.GetLocation(),Last.GetLocation(),Weight));
+        }
         auto From=Last.GetRotation();
         FQuat To=Target.GetRotation();
         if (Part==SpineCount+LimbCount+Hand && Shot<1.)
@@ -66,120 +71,204 @@ void AthleteRig::Follow(const Skeleton& Rig,TArray<FTransform>& Bones)
     Previous=Bones;
 }
 
-void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Side)
+namespace
+{
+using namespace PlayerSkin;
+double LengthAt(double Flexion)
+{
+    return FMath::Sqrt(UpperLeg*UpperLeg+LowerLeg*LowerLeg+2.*UpperLeg*LowerLeg*FMath::Cos(Flexion));
+}
+
+double BendAt(double Distance)
+{
+    return FMath::Acos(FMath::Clamp((Distance*Distance-UpperLeg*UpperLeg-LowerLeg*LowerLeg)/(2.*UpperLeg*LowerLeg),-1.,1.));
+}
+
+FVector TurnBend(FVector From,FVector To,FVector Axis,double MaxTurn)
+{
+    const double Angle=FMath::Atan2(Axis|(From^To),From|To);
+    return FQuat(Axis,FMath::Clamp(Angle,-MaxTurn,MaxTurn)).RotateVector(From);
+}
+}
+
+AthleteRig::Contact AthleteRig::Track(const Skeleton& Rig,TArray<FTransform>& Bones,int Side,bool Supporting)
 {
     using namespace PlayerSkin;
     const int Base=SpineCount+Side*LimbCount;
-    const int Hip=Rig.Map[Base+Thigh], Shin=Rig.Map[Base+Calf], Foot=Rig.Map[Base+PlayerSkin::Shoe];
-    auto& Boot=Bones[Foot];
+    auto& Boot=Bones[Rig.Map[Base+PlayerSkin::Shoe]];
+    const auto Hip=Bones[Rig.Map[Base+Thigh]].GetLocation();
     auto& State=Feet[Side];
-    const double Weight=Side==Outside ? Load : 0.;
-    const bool Landing=Weight>State.Load;
-    State.Load=Weight;
-    if (Weight>0.)
+    const double Brace=Side==Outside ? Load : 0.;
+    if (Brace>0.)
     {
         auto Flat=Boot.Rotator();
         Flat.Pitch=FMath::Min(Flat.Pitch,0.);
-        Boot.SetRotation(FQuat::Slerp(Boot.GetRotation(),Flat.Quaternion(),Weight));
+        Boot.SetRotation(FQuat::Slerp(Boot.GetRotation(),Flat.Quaternion(),Brace));
     }
-    const FVector Toe=Boot.TransformVector(FVector(15,0,-13.4657));
-    const FVector Heel=Boot.TransformVector(FVector(-6,0,-13.4657));
-    const double Floor=-FMath::Min(Toe.Z,Heel.Z);
-    const double Height=Boot.GetLocation().Z-Floor;
-    const FVector Raw=Boot.GetLocation()+Position+Toe;
-    const double Travel=State.Previous.IsNearlyZero() ? 0. : FVector::Dist2D(Raw,State.Previous)/Delta;
+
+    Contact Sole;
+    Sole.Toe=Boot.TransformVector(FVector(15,0,-13.4657));
+    Sole.Floor=-FMath::Min(Sole.Toe.Z,Boot.TransformVector(FVector(-6,0,-13.4657)).Z);
+    const auto Raw=Boot.GetLocation()+Position+Sole.Toe;
+    const double Height=Boot.GetLocation().Z-Sole.Floor;
+    const double SpeedLimit=FMath::Lerp(103.,285.,FMath::SmoothStep(55.,520.,Speed));
+    const bool First=State.Previous.IsNearlyZero();
+    const double Travel=First ? 0. : FVector::Dist2D(Raw,State.Previous)/Delta;
     State.Previous=Raw;
-    const double Slip=FVector::Dist2D(Raw,State.Fixed);
-    const bool Bearing=ContactFoot==Side;
-    const double LockSpeed=FMath::Lerp(135.,310.,FMath::SmoothStep(35.,525.,Speed));
-    const double Range=(Bearing ? 6. : 0.)+FMath::Lerp(13.,21.,FMath::SmoothStep(80.,520.,Speed));
-    const auto Top=Bones[Hip].GetLocation();
-    const FVector FloorPoint=State.Fixed-Position-Toe;
-    const double LegLength=FVector::Dist(Top,FVector(FloorPoint.X,FloorPoint.Y,Floor));
+    const FVector Standing=State.Fixed-Position-Sole.Toe;
+    const double Distance=FVector::Dist(Hip,FVector(Standing.X,Standing.Y,Sole.Floor));
+    const double Separation=FVector::Dist2D(Raw,State.Fixed);
     State.Release=FMath::Max(0.,State.Release-Delta);
-    if (State.Planted && (Height>5.5 || Slip>Range || (!Bearing && Travel>LockSpeed*2.15) ||
-        LegLength>UpperLeg+LowerLeg+2. || Weight>.04))
+    State.Bearing=State.Planted ? State.Bearing+Delta : 0.;
+    const bool PushOff=Height>5. || Travel>SpeedLimit*1.8 || Separation>17.;
+    if (State.Planted && ((PushOff && State.Bearing>.073) || Separation>29. ||
+        Distance>LengthAt(.24) || Brace>0.))
     {
         State.Planted=false;
-        State.Release=.07;
+        State.Release=.085;
     }
-    if (!State.Planted && State.Release<=0 && Height<3.35 && (Travel<LockSpeed || Bearing) && Weight==0.)
+    const bool Settle=Supporting && Height<4.+FMath::Min(7.,490.5*Flight*Flight);
+    if (!State.Planted && State.Release==0. && ((Height<3. && Travel<SpeedLimit) || Settle) && Brace==0.)
     {
-        State.Planted=true;
-        State.Fixed=Raw+State.Offset;
+        const FVector Pin=First ? Raw : State.ToePosition;
+        const auto Floor=Pin-Position-Sole.Toe;
+        if (FVector::Dist(Hip,FVector(Floor.X,Floor.Y,Sole.Floor))<LengthAt(.21)+3. &&
+            FVector::Dist2D(Pin,Raw)<21.)
+        {
+            State.Planted=true;
+            State.Fixed=Pin;
+        }
     }
-    if (State.Planted) State.Offset=State.Fixed-Raw;
-    else State.Offset*=FMath::Exp(-Delta*22.);
-    const double Free=FMath::SmoothStep(125.,525.,Travel);
-    const double Clearance=State.Planted ? 0. : FMath::Max(Free*(Bearing ? 3.3 : 6.4),State.Release*63.);
-    State.Air=FMath::Lerp(State.Air,Clearance,1.-FMath::Exp(-Delta*(State.Planted ? 55. : 28.)));
-    FVector Goal=Boot.GetLocation()+State.Offset;
-    Goal.Z=Floor+FMath::Max(State.Air,Height*FMath::SmoothStep(1.,5.5,Height));
-    Goal=FMath::Lerp(Goal,Anchor-Position-Toe,Weight);
-    Goal.Z=FMath::Max(Floor,Goal.Z);
-    if (!State.ToePosition.IsNearlyZero())
+    const double Clearance=State.Planted ? 0. : 6.*FMath::SmoothStep(124.,515.,Travel);
+    State.Air+=(Clearance-State.Air)*(1.-FMath::Exp(-Delta*32.));
+    FVector Target=State.Planted ? State.Fixed : Raw;
+    Target=FMath::Lerp(Target,Anchor,Brace);
+    Sole.Weight=State.Planted ? 1. : Brace;
+    const double Lift=FMath::Max(State.Air,Height*FMath::SmoothStep(1.,5.,Height))*(1.-Sole.Weight);
+    if (!First)
     {
-        const FVector Wanted=Goal+Toe+Position;
-        const FVector Advance=Wanted-State.ToePosition;
-        const double ToPlant=Landing ? FMath::SmoothStep(6.,18.,Advance.Size2D()) : 0.;
-        const double Lift=FMath::Max3(Goal.Z-Floor,State.ToePosition.Z,ToPlant*6.);
-        const double Swing=FMath::SmoothStep(1.55,5.8,Lift);
-        const double MaxSpeed=FMath::Lerp(46.,942.+Speed*.82,Swing);
-        const FVector Move=Advance.GetClampedToMaxSize2D(MaxSpeed*Delta);
-        Goal=State.ToePosition+Move-Position-Toe;
-        const double Behind=FVector::Dist2D(Advance,Move);
-        const double Airborne=FMath::SmoothStep(118.,540.,Move.Size2D()/Delta);
-        if (Behind>4. && State.Release>0.) Goal.Z=FMath::Max(Goal.Z,Floor+4.2);
-        Goal.Z=FMath::Max(Goal.Z,Floor+6.8*Airborne);
+        const FVector Gap=Target-State.ToePosition;
+        const double Swing=FMath::SmoothStep(1.1,5.4,FMath::Max(Lift,State.ToePosition.Z));
+        const double Free=FMath::Max(Swing,FMath::SmoothStep(.02,.78,Brace));
+        const double MaxTravel=FMath::Lerp(42.,780.+Speed*.72,Free)*Delta;
+        const FVector Advance=Gap.GetClampedToMaxSize2D(MaxTravel);
+        Target=State.ToePosition+Advance;
+        Sole.Clearance=FMath::SmoothStep(69.,169.,Advance.Size2D()/Delta)*4.5;
     }
+    Sole.Goal=Target-Position-Sole.Toe;
+    Sole.Goal.Z=Sole.Floor+FMath::Max(Lift,Sole.Clearance);
+    // Near extension an ankle target alone can flip a knee in one frame.
+    const double Limit=First ? PI : Delta*FMath::Lerp(12.,14.,FMath::SmoothStep(60.,420.,Speed));
+    Sole.Shortest=LengthAt(FMath::Min(2.45,State.Flexion+Limit));
+    Sole.Longest=LengthAt(FMath::Max(.17,State.Flexion-Limit));
+    return Sole;
+}
+
+void AthleteRig::PlaceFoot(const Skeleton& Rig,TArray<FTransform>& Bones,int Side,const Contact& Sole)
+{
+    using namespace PlayerSkin;
+    auto& State=Feet[Side];
+    const int Base=SpineCount+Side*LimbCount;
+    const int Hip=Rig.Map[Base+Thigh], Shin=Rig.Map[Base+Calf], Foot=Rig.Map[Base+PlayerSkin::Shoe];
+    auto& Boot=Bones[Foot];
+    const auto Top=Bones[Hip].GetLocation();
+    FVector Span=Sole.Goal-Top;
+    const double Reach=FMath::Clamp(Span.Size(),Sole.Shortest,Sole.Longest);
+    if (Reach<Span.Size())
+    {
+        const double Holding=FMath::SmoothStep(0.,6.,Sole.Goal.Z-Sole.Floor);
+        Span=FMath::Lerp(Span.GetClampedToMaxSize2D(.90*Reach),Span.GetSafeNormal()*Reach,Holding);
+        Span.Z=-FMath::Sqrt(FMath::Max(0.,Reach*Reach-Span.SizeSquared2D()));
+    }
+    else if (Reach>Span.Size())
+    {
+        Span.Z=FMath::Max(Sole.Floor+Sole.Clearance-Top.Z,
+            -FMath::Sqrt(FMath::Max(0.,Reach*Reach-Span.SizeSquared2D())));
+    }
+    FVector Axis=Span.GetSafeNormal();
+    const double Vertical=FMath::Clamp((Sole.Floor+Sole.Clearance-Top.Z)/Reach,-1.,1.);
+    if (Axis.Z<Vertical)
+    {
+        const auto Direction=Axis.GetSafeNormal2D(UE_SMALL_NUMBER,Boot.GetRotation().GetAxisX().GetSafeNormal2D());
+        Axis=Direction*FMath::Sqrt(1.-Vertical*Vertical)+FVector::UpVector*Vertical;
+    }
+    State.Flexion=BendAt(Reach);
+    const FVector Ankle=Top+Axis*Reach;
+    const auto RawAxis=(Boot.GetLocation()-Top).GetSafeNormal();
     const auto Pole=Bones[Shin].GetLocation();
-    const auto Leg=BendPoint(Top,Goal,Pole,UpperLeg,LowerLeg);
+    const auto RawBend=FVector::VectorPlaneProject(Pole-Top,RawAxis);
+    const auto Transport=FQuat::FindBetweenNormals(RawAxis,Axis);
+    const auto Forward=FVector::VectorPlaneProject(Boot.GetRotation().GetAxisX(),Axis).GetSafeNormal();
+    auto Bend=Transport.RotateVector(RawBend).GetSafeNormal(UE_SMALL_NUMBER,Forward);
+    if (!State.Axis.IsNearlyZero())
+    {
+        const auto Last=FQuat::FindBetweenNormals(State.Axis,Axis).RotateVector(State.Bend);
+        const double Confidence=FMath::SmoothStep(1.,7.,RawBend.Size());
+        Bend=TurnBend(Last,Bend,Axis,Delta*(4.+Confidence*9.));
+    }
+    State.Axis=Axis;
+    State.Bend=Bend;
+    const double Along=(Reach*Reach+UpperLeg*UpperLeg-LowerLeg*LowerLeg)/(2.*Reach);
+    const double Out=FMath::Sqrt(FMath::Max(0.,UpperLeg*UpperLeg-Along*Along));
+    const FVector KneePoint=Top+Axis*Along+Bend*Out;
     auto Align=[&](int Index,FVector From,FVector To)
     {
         auto& Link=Bones[Index];
         Link.SetRotation((FQuat::FindBetweenVectors(From,To)*Link.GetRotation()).GetNormalized());
     };
-    Align(Hip,Pole-Top,Leg.Key-Top);
-    Align(Shin,Boot.GetLocation()-Pole,Leg.Value-Leg.Key);
-    Bones[Shin].SetLocation(Leg.Key);
-    Bones[Rig.Map[Base+Knee]].SetLocation(Leg.Key);
-    Boot.SetLocation(Leg.Value);
-    State.ToePosition=Leg.Value+Position+Toe;
+    Align(Hip,Pole-Top,KneePoint-Top);
+    Align(Shin,Boot.GetLocation()-Pole,Ankle-KneePoint);
+    Bones[Shin].SetLocation(KneePoint);
+    auto& Patella=Bones[Rig.Map[Base+Knee]];
+    Patella.SetLocation(KneePoint);
+    Patella.SetRotation(FQuat::Slerp(Bones[Hip].GetRotation(),Bones[Shin].GetRotation(),.5));
+    Bones[Rig.Map[Base+Fold]].SetRotation(FQuat::Slerp(Bones[Rig.Map[Pelvis]].GetRotation(),Bones[Hip].GetRotation(),.5));
+    Boot.SetLocation(Ankle);
+    State.ToePosition=Ankle+Position+Sole.Toe;
 }
 
 void AthleteRig::Fit(const Skeleton& Rig,TArray<FTransform>& Bones)
 {
+    using namespace PlayerSkin;
     Follow(Rig,Bones);
-    double Best=BIG_NUMBER, Clearance=BIG_NUMBER;
-    int Closest=INDEX_NONE;
+    double Best=BIG_NUMBER;
+    int Supporting=INDEX_NONE;
     for (int I : {0,1})
     {
-        const auto& Boot=Bones[Rig.Map[PlayerSkin::SpineCount+I*PlayerSkin::LimbCount+PlayerSkin::Shoe]];
-        const auto Raw=Boot.TransformPosition(FVector(15,0,-13.4657))+Position;
-        const auto Heel=Boot.TransformPosition(FVector(-6,0,-13.4657));
-        const double Height=FMath::Min(Raw.Z,Heel.Z);
-        const auto& State=Feet[I];
-        const double SpeedCost=FVector::Dist2D(Raw,State.Previous)*.006/Delta;
-        const double Cost=Height+SpeedCost+(State.Planted ? -4. : State.Release*62.);
-        if (Cost<Best)
-        {
-            Closest=I;
-            Clearance=Height;
-            Best=Cost;
-        }
+        const auto& Boot=Bones[Rig.Map[SpineCount+I*LimbCount+PlayerSkin::Shoe]];
+        const FVector Toe=Boot.TransformPosition(FVector(15,0,-13.4657))+Position;
+        const double Floor=FMath::Min(Toe.Z,Boot.TransformPosition(FVector(-6,0,-13.4657)).Z);
+        const double Pace=FVector::Dist2D(Toe,Feet[I].Previous)/Delta;
+        const double Cost=Floor+.009*Pace+(Feet[I].Planted ? -5. : Feet[I].Release*100.);
+        if (Cost>=Best) continue;
+        Best=Cost;
+        Supporting=I;
     }
-    const double Descent=490.5*FMath::Square(FMath::Max(0.,Flight-.045));
-    const double Lower=FMath::Clamp(Descent,0.,FMath::Clamp(Clearance,0.,10.));
-    Drop+=FMath::Clamp(Lower-Drop,-Delta*85.,Delta*124.);
+    const Contact Targets[]={Track(Rig,Bones,0,Supporting==0),Track(Rig,Bones,1,Supporting==1)};
+    double Lower=0., Lift=0., Clearance=BIG_NUMBER;
+    for (int I : {0,1})
+    {
+        const auto& Sole=Targets[I];
+        const auto Hip=Bones[Rig.Map[SpineCount+I*LimbCount+Thigh]].GetLocation();
+        const double Squared=FVector::DistSquared2D(Hip,Sole.Goal);
+        const double High=FMath::Sqrt(FMath::Max(0.,Sole.Longest*Sole.Longest-Squared));
+        const double Low=FMath::Sqrt(FMath::Max(0.,Sole.Shortest*Sole.Shortest-Squared));
+        const double Weight=FMath::Max(Sole.Weight,1.-FMath::SmoothStep(.5,5.,Sole.Goal.Z-Sole.Floor));
+        Lower=FMath::Max(Lower,(Hip.Z-Sole.Goal.Z-High)*Weight);
+        Lift=FMath::Max(Lift,Sole.Floor+Sole.Clearance+Low-Hip.Z);
+        Clearance=FMath::Min(Clearance,Sole.Goal.Z-Sole.Floor);
+    }
+    const double Fall=490.5*FMath::Square(FMath::Max(0.,Flight-.045));
+    const double Desired=FMath::Clamp(Lift>0. ? -Lift : Lower+FMath::Min(Clearance,Fall),-6.,10.);
+    Drop+=FMath::Clamp(Desired-Drop,-Delta*145.,Delta*120.);
     const double Travel=Drop*(1.-Shot);
     for (int I=1;I<Bones.Num();++I) Bones[I].AddToTranslation(-FVector::UpVector*Travel);
-    ContactFoot=Clearance-Travel<4. ? Closest : INDEX_NONE;
     double Lowest=BIG_NUMBER;
     for (int I : {0,1})
     {
-        PlaceFoot(Rig,Bones,I);
-        const auto& Foot=Bones[Rig.Map[PlayerSkin::SpineCount+I*PlayerSkin::LimbCount+PlayerSkin::Shoe]];
-        Lowest=FMath::Min3(Lowest,Feet[I].ToePosition.Z,Foot.TransformPosition(FVector(-6,0,-13.4657)).Z);
+        PlaceFoot(Rig,Bones,I,Targets[I]);
+        const auto& Boot=Bones[Rig.Map[SpineCount+I*LimbCount+PlayerSkin::Shoe]];
+        Lowest=FMath::Min(Lowest,Boot.GetLocation().Z-Targets[I].Floor);
     }
     Flight=Lowest>3. ? Flight+Delta : 0.;
 }

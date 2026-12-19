@@ -6,6 +6,7 @@
 namespace Tennis
 {
 struct Practice;
+struct RacketImpact;
 enum class Event;
 
 struct AthleteLimits
@@ -38,11 +39,12 @@ struct MotionClip
     uint32 SourceFrame=0;
     AthleteFrame Frames[Count];
     FVector2f Track[Count];
-    FVector Palm{}, Shaft{}, Entry{}, Exit{};
-    double Release=0, Effort=0, Plant=0;
+    FVector Palm{}, Shaft{}, Entry{}, Exit{}, Carry{}, Strings{}, StrikeSpeed{};
+    double Release=0, Effort=0, Plant=0, QualityCost=0;
     int Foot=0;
 
     const AthleteFrame& At(double Time) const;
+    FQuat Sample(double Time,FVector* Markers) const;
     FVector Position(double Time) const;
     FVector Velocity(double Time) const;
     void Index();
@@ -52,7 +54,7 @@ struct MotionClip
 struct AthleteBank
 {
     TArray<MotionClip> Clips;
-    TArray<int> Arms[2], Turns[2], Splits, Strides, Gathers;
+    TArray<int> Strokes[2], Turns[2], Splits, Strides, Gathers;
     bool Load();
 };
 
@@ -63,25 +65,36 @@ void CarryRacket(HumanPose& Body,Pose& Grip,double Speed);
 
 struct StrokePlan
 {
-    int Shot=INDEX_NONE, Stride=INDEX_NONE;
+    int Shot=INDEX_NONE;
     StrokeForm Form=StrokeForm::Rally;
     FVector Target{}, Carry{}, PredictedReach{};
-    double Lead=0, Exit=0, Rate=1, StrideRate=1, StrideYaw=0, PathScale=1;
-    double Load=0, Demand=0, TravelWeight=0, Cost=0;
+    double Lead=0, Exit=0, Rate=1, PathScale=1;
+    double Load=0, Demand=0, Pressure=0, Cost=0;
     bool Valid() const { return Shot!=INDEX_NONE; }
     FVector Path(const AthleteBank& Bank,double Phase) const;
     FVector Pace(const AthleteBank& Bank,double Phase) const;
+};
+
+struct SwingPath
+{
+    FQuat RacketTurn=FQuat::Identity;
+    FVector Spine{}, Arm{}, Shift{}, Drive{}, Sweep{}, Whip{};
+    double Lead=0., Error=0., SpeedError=0.;
+    void Fit(const StrokePlan& Plan,const MotionClip& Clip,double Preparation,FVector Root,FVector Velocity,
+        RacketImpact& Racket);
+    void Apply(double Time,HumanPose& Body,FQuat& Shaft) const;
 };
 
 struct TennisAthlete
 {
     Footwork Action=Footwork::Ready;
     StrokePlan Plan;
+    SwingPath Arc;
     int Support=3, Pivot=INDEX_NONE, Split=INDEX_NONE, Preview=INDEX_NONE;
     double FeetPhase=0, Moving=0, StepTime=0, SplitTime=1, TurnRate=1;
     double Hips=0, Shoulders=0, Load=0, Momentum=0;
     double SplitCooldown=0, TurnScale=1, ShotLead=.275, Held=0, RecoveryTime=0;
-    FVector Recovery{}, LastIntent{}, FirstStep{}, ContactRoot{};
+    FVector Recovery{}, LastIntent{}, FirstStep{};
     bool Reversing=false, Forecast=false;
     FVector LastAim{}, Direction{};
     bool AimHeld=false;

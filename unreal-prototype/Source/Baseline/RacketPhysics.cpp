@@ -185,7 +185,7 @@ void Practice::ForecastRacket()
     }
     if (Future.B.Bounces!=1 || OutsideStrikeZone(Future.B.P-Future.Player)) return;
     Future.PlanRacket();
-    if (Settings.Athletes) Motion.ContactRoot=Future.Player;
+    if (Settings.Athletes) Motion.Arc=Future.Motion.Arc;
     Racket=Future.Racket;
     Delivery=Future.Delivery;
     Feedback=Future.Feedback;

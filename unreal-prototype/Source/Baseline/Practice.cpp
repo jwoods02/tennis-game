@@ -315,11 +315,7 @@ Event Practice::Strike()
     SpeedAtHit=Velocity.Size2D();
     RunOut=FMath::SmoothStep(85.,210.,FMath::Abs(Velocity.Y))*FMath::Sign(Velocity.Y);
     ContactHeight=Reach.Z;
-    if (Racket.Normal.IsNearlyZero())
-    {
-        if (Settings.Athletes) Motion.ContactRoot=Player;
-        PlanRacket();
-    }
+    if (Racket.Normal.IsNearlyZero()) PlanRacket();
     if (!Racket.Apply(B))
     {
         MissReason=TEXT("Missed the strings");

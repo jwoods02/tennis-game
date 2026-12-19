@@ -9,7 +9,7 @@ if revision=$(git rev-parse --short=12 HEAD 2>/dev/null); then
   git diff --quiet HEAD -- . || revision+="-dirty"
   court+=("-PlaytestRevision=$revision")
 fi
-headless=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0' -ModelContextProtocolPort=18761)
+headless=(-nullrhi -unattended -nosound '-ExecCmds=t.MaxFPS 0' -ModelContextProtocolPort=18761)
 sharp='r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5'
 screen=(-windowed -ResX=1920 -ResY=1080 "-ExecCmds=t.MaxFPS 60,$sharp")
 mode="${1:-rally}"
@@ -31,7 +31,7 @@ replay() {
   if [[ ${1:-} == film ]]; then
     shift; film=1
     command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
-    view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
+    view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -nosound -Film)
     rm -rf "$folder/Frames"
   fi
   mkdir -p "$folder"
@@ -55,7 +55,7 @@ film_capture() {
   command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
   rm -rf "$folder/Frames" "$folder"/Take*.mp4(N)
   mkdir -p "$folder"
-  "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -ContinuousCapture -Film $takes \
+  "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -nosound -ContinuousCapture -Film $takes \
     "-abslog=$folder/run.log" "$@" > "$folder/console.log" 2>&1
   grep 'Capture film:' "$folder/run.log" || { print -u2 "Incomplete run. See $folder/run.log"; exit 1; }
   for frames in "$folder"/Frames/Take*(/N); do
@@ -86,20 +86,20 @@ case $mode in
     if (( rebuild )) || [[ ${1:-} == bake ]]; then
       mkdir -p "$assets"
       "$editor" "$project" -run=BakeMovement -AthleteGraph -DisablePlugins=AndroidFileServer -NoSaveConfig \
-        -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/athlete-bake.log"
+        -nullrhi -unattended -nosound -nop4 "-abslog=$PWD/Saved/athlete-bake.log"
     fi
     [[ ${1:-} != bake ]] || exit 0
     court+=(-AthleteEngine -ModelContextProtocolPort=18769 -DisablePlugins=AndroidFileServer -NoSaveConfig -nop4)
     mkdir -p Saved/Athlete
     if [[ ${1:-} == (check|film) ]]; then
-      view=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0')
+      view=(-nullrhi -unattended -nosound '-ExecCmds=t.MaxFPS 0')
       output=$1
       if [[ $output == film ]]; then
         command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
-        view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
+        view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -nosound -Film)
       else
         "$editor" "$project" -run=BakeMovement -CheckAthletes -AthletePoints=100 -AthleteTrace \
-          -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 \
+          -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nosound -nop4 \
           "-abslog=$PWD/Saved/Athlete/simulation.log" > Saved/Athlete/simulation-console.log 2>&1
         grep 'Athlete simulation passed' Saved/Athlete/simulation.log
         "$editor" $court $view -PracticeCheck -RallySeed=380119 "-abslog=$PWD/Saved/Athlete/inputs.log" \
@@ -114,8 +114,8 @@ case $mode in
         ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Athlete/Frames/Frame%d.png \
           -f s16le -ar 24000 -ac 2 -i Saved/Athlete/Frames/Court.pcm -shortest \
           -frames:v 1980 -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -b:a 144k \
-          -movflags +faststart Saved/Athlete/Baseline-Rally.mp4
-        print "Film: $PWD/Saved/Athlete/Baseline-Rally.mp4"
+          -movflags +faststart Saved/Athlete/Whole-Body-Rally.mp4
+        print "Film: $PWD/Saved/Athlete/Whole-Body-Rally.mp4"
       fi
     else
       open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/Athlete/play.log" "$@"
@@ -132,7 +132,7 @@ case $mode in
     done
     if (( rebuild )) || [[ ${1:-} == bake ]]; then
       mkdir -p "$assets"
-      "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/bake.log"
+      "$editor" "$project" -run=BakeMovement -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nosound -nop4 "-abslog=$PWD/Saved/bake.log"
     fi
     if [[ $mode == (movement|match) ]]; then
       for asset in MovementSkeleton MovementPlayer CourtSteps StepSchema StepDatabase; do
@@ -142,7 +142,7 @@ case $mode in
         [[ $input -nt $assets/StepDatabase.uasset ]] && rebuild=1
       done
       if (( rebuild )) || [[ ${1:-} == bake ]]; then
-        "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/steps.log"
+        "$editor" "$project" -run=BakeMovement -Steps -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nosound -nop4 "-abslog=$PWD/Saved/steps.log"
       fi
       if [[ $mode == match ]]; then
         for asset in MatchOpponent ReadyLoop TennisActions TennisSchema ReadyDB ChaseDB RecoveryDB ChooseFootwork ABP_Tennis; do
@@ -152,13 +152,13 @@ case $mode in
           [[ $input -nt $assets/ABP_Tennis.uasset ]] && rebuild=1
         done
         if (( rebuild )) || [[ ${1:-} == bake ]]; then
-          "$editor" "$project" -run=BakeMovement -MatchGraph -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/graph-bake.log"
+          "$editor" "$project" -run=BakeMovement -MatchGraph -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nosound -nop4 "-abslog=$PWD/Saved/graph-bake.log"
         fi
         [[ ${1:-} != bake ]] || exit 0
         court+=(-MovementLab -TennisGraph -ModelContextProtocolPort=18765)
         if [[ ${1:-} == check ]]; then
           shift
-          "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -LabCheck -unattended -RallyCheck -Competitive \
+          "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -LabCheck -unattended -nosound -RallyCheck -Competitive \
             -RallySeed=380119 -Continuous -ReviewSeconds=33.005 "-abslog=$PWD/Saved/match-check.log" "$@"
           grep 'Tennis graph passed' Saved/match-check.log
           python3 -B Scripts/check_recorded.py Saved/match-check.log
@@ -169,7 +169,7 @@ case $mode in
       fi
       if [[ ${1:-} == check ]]; then
         shift
-        "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -MovementLab -LabCheck -ModelContextProtocolPort=18763 -unattended \
+        "$editor" $court ${screen:#-Res*} -ResX=1280 -ResY=720 -MovementLab -LabCheck -ModelContextProtocolPort=18763 -unattended -nosound \
           -RallyCheck -Competitive -RallySeed=380119 -Continuous -ReviewSeconds=33.005 "-abslog=$PWD/Saved/movement-check.log" "$@"
         grep 'Movement Lab passed' Saved/movement-check.log
         python3 -B Scripts/check_recorded.py Saved/movement-check.log
@@ -180,7 +180,7 @@ case $mode in
     fi
     [[ ${1:-} != bake ]] || exit 0
     if [[ ${1:-} == check ]]; then
-      "$editor" $court $screen -ContinuousCapture -CompareMovement -CompareCheck -unattended "-abslog=$PWD/Saved/compare-check.log"
+      "$editor" $court $screen -ContinuousCapture -CompareMovement -CompareCheck -unattended -nosound "-abslog=$PWD/Saved/compare-check.log"
       grep 'Movement comparison passed' Saved/compare-check.log
     else
       open -n "${editor%/Contents/*}" --args $court $screen -ContinuousCapture -CompareMovement "-abslog=$PWD/Saved/compare.log" "$@"
@@ -203,7 +203,7 @@ case $mode in
     view=($headless)
     if [[ ${1:-} == screens ]]; then
       shift
-      view=($screen -unattended -Film)
+      view=($screen -unattended -nosound -Film)
     fi
     mkdir -p Saved/Practice
     "$editor" $court $view -PracticeCheck "-abslog=$PWD/Saved/Practice/run.log" "$@" > Saved/Practice/console.log 2>&1
