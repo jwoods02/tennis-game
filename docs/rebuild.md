@@ -26,7 +26,7 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
-2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Built on 19 December and waiting for James to play it.** Both swings are first Kimodo takes that he has not approved.
+2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both swings are first Kimodo takes that he has not approved as motion.
 3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine.
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
@@ -96,25 +96,94 @@ How each gap gets filled:
 
 | Gap | Route |
 | --- | --- |
-| A first swing for gate 2 | A text prompt on Epic's mannequin. |
+| A first swing for gate 2 | A text prompt on Epic's mannequin. Done, see [what the prompts gave](#what-the-prompts-gave). |
 | Complete strokes | A prompt, with real 3DTennisDS poses as targets where the generated swing is wrong. Getting those poses onto a skeleton needs a small converter from Vicon's files, then Epic's IK Retargeter. Build it only if text alone falls short. |
 | Tennis footwork | Prompts with paths and strafes for split steps, shuffles and crossovers. The Emmerson capture gives real foot and hip positions to use as targets. |
 | Serve, overhead, slice | Prompts first. NVIDIA's [GEM-X](https://github.com/NVlabs/GEM-X) turns video we film ourselves into motion on Kimodo's skeleton if prompts fail. |
 | Racket and player models | A modelled asset from Fab or Meshy. The racket in the build is a placeholder. |
 
-### First results, 19 December
+### Driving it
 
-`Scripts/stroke.py` makes a swing from a prompt. It generates several takes, exports them on Epic's mannequin, measures where the racket's strings travel in each, saves one as `/Game/Tennis/Strokes/Forehand` or `Backhand` and marks its contact. It suggests the take whose strings move fastest towards the net, which is not always the one that looks like tennis, so film the result and pass `take=` to choose another.
+`./launch.command editor` opens the project with both plugins on, no sound and Unreal's MCP server on port 18759. Generation runs through that server.
 
-- **It runs on this Mac.** With the model on the CPU, four takes of four seconds took 53 s. The first load needs about 16 GB of memory for a few minutes, and later loads use the 4-bit copy it caches.
-- **Describe the body, not the shot.** "A person hits a tennis forehand" gave a 25 cm jab. "A tennis player hits a powerful forehand, swinging the right arm from low behind the body to high across the body" gave a turn, a swing and a finish over the shoulder.
-- **The forehand reads as a forehand.** Its hand moves at 5 m/s where a real one reaches about 10, and it meets the ball beside the body at chest height.
-- **The backhand is weak.** It is a small arm swing with still feet.
-- **Takes vary widely.** One of four forehands looked like a serve.
-- **The model does not know about the racket.** The hand stays open, and the racket's angle in the hand is an estimate.
-- **Epic's jogging arms carry the racket through the torso and past the face.** Running needs its own racket-carry movement.
+- **Python.** Toolset `editor_toolset.toolsets.python_scripting.PythonScriptingTools`, tool `execute_python`, argument `{"script": {"content": "...", "language": "Python"}}`. `unreal` is already imported and `await` works at the top level. Put other imports at the top level. The last expression is the return value.
+- **The model.** Toolset `Kimodo.KimodoScriptingSubsystem` has `GetSettings`, `SetSettings`, `GetModelStatus`, `LoadModel` and `UnloadModel`.
+- **Long calls.** A call that runs much over a minute risks the client's timeout. Load the model in its own call before the first generation.
+- **Settings on this Mac.** `ModelPlacement` is `Cpu`, `TextEncoderPrecision` is `Nf4` and `IdleUnloadMinutes` is 90. They are per-user editor preferences, like the Hugging Face token, so another machine starts from Epic's defaults, which expect a CUDA GPU.
+- **Memory.** The worker held about 19 GB after loading on this 24 GB machine, most of it compressed or swapped. Unload the model when a session ends. If a 4-bit load fails the plugin falls back to full precision, which needs 32 GB on the CPU, so stop the worker after any failed load.
+- **Time.** A four-second take with a new prompt takes 24 to 28 s, and four takes took 53 s. A prompt used before skips the text encoder.
 
-The next lever is targets. Real hand, hip and foot positions from 3DTennisDS go in as constraints at chosen frames, so contact lands in front of the body at waist height with a real swing's speed.
+`Scripts/stroke.py` wraps the loop for a swing:
+
+```python
+import sys
+sys.path.insert(0, "<repo>/unreal-game/Scripts")
+import stroke
+await stroke.make("Forehand", "A tennis player hits a powerful forehand, ...")          # four takes, saves the fastest
+await stroke.make("Forehand", "A tennis player hits a powerful forehand, ...", take=0)  # the same takes, saves take 0
+```
+
+It generates the takes on Epic's mannequin, exports them all, measures where the racket's strings travel in each, saves one as the clip the game plays and puts the `Contact` marker on it. The same prompt, seed and take count generate nothing new, so choosing another take is instant. It suggests the take whose strings move fastest towards the net between 60 and 130 cm up on the hitting side. That is not always the one that looks like tennis, so film the result before keeping it. It has only run where the level sequences already exist. The branch that creates a missing one is untested.
+
+| Content path | Holds | In Git |
+| --- | --- | --- |
+| `/Game/Generated/LS_Forehand`, `LS_Backhand` | The level sequence with the mannequin and its Kimodo section | No |
+| `/Game/Generated/Takes` | Every exported take | No |
+| `/Game/Tennis/Strokes/Forehand`, `Backhand` | The clips the game plays | Yes |
+
+Epic's mannequin and Kimodo both face +Y. `stroke.py` reports the strings as centimetres forward, right and up from the clip's origin. The racket hangs off the `weapon_r` bone, where the fingers point along −X, the palm faces +Y and the thumb side is +Z. `Racket::Strings` in `Racket.cpp` is the centre of the strings in that frame, and `stroke.py` holds a copy of it. To measure a section before exporting it, use `get_generated_bone_transforms`, `get_generated_motion_summary` and `get_target_errors`.
+
+### What the prompts gave
+
+Four seconds each, default quality, seed 777. Speeds are the hand's peak unless they say strings.
+
+| Prompt | Result |
+| --- | --- |
+| "A person hits a tennis forehand." | A jab. 3.4 m/s, and the hand travels about 25 cm. |
+| "A person swings a tennis racket in a forehand stroke." | Slower still, 2.1 m/s. |
+| "A tennis player hits a powerful forehand, swinging the right arm from low behind the body to high across the body." | A turn, a swing and a finish over the shoulder. 5.1 m/s, the hand covers about 90 cm each way and the hips turn through about 80°. Take 0 of four is the forehand in the build. |
+| A backhand "swinging the right arm from low beside the left hip forward and up to high on the right side" | 3.5 m/s, with both hands moving together. |
+| "A tennis player hits a one-handed backhand, turning the shoulders to the left and swinging the right arm from the left hip out across the body to the right." | A small arm swing with still feet, strings at 3.1 m/s. Take 3 of four is the backhand in the build. |
+
+What that taught us:
+
+- **Describe the body, not the shot.** The sport's name alone gives a gesture. Saying where the arm starts and ends gives a stroke.
+- **Takes vary widely, so look at every one.** Of the four forehands, take 0 reads as a forehand, take 1 is slow and late, take 2 looks like a serve and take 3 never swings forward at a hittable height. Two of the four backhands never did either.
+- **Fastest is not best.** The serve-like take had the fastest strings, 15.8 m/s, and the script chose it.
+- **The model knows nothing about the racket.** Epic's guide says props are not modelled. Kimodo's skeleton has 31 bones and no fingers, so the hand stays open.
+- **Text cannot place anything.** Heights, distances, speeds and "in front of the body" are not followed. Targets do that.
+- **One action per prompt.** Epic's guide asks for segments of three seconds or more, so do not key prompts for the phases of one stroke.
+
+Untried so far: targets of any kind, paths, the `High` quality preset, `CfgTextWeight` above its default 2.0, seeds other than 777, shorter sections, and prompts for footwork.
+
+### What is wrong with the motion
+
+James, after playing gate 2: "not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong". Measured against the real strokes:
+
+- **The swings are slow.** The forehand's strings meet the ball at about 5 m/s. The 3DTennisDS drives run from 6 to 24 m/s.
+- **Contact is in the wrong place.** The forehand meets the ball level with the body, 71 cm to the right and 124 cm up. The backhand's is 128 cm up. Real contact is in front of the body and mostly lower.
+- **The body does not drive the swing.** The feet stay still, and the backhand is an arm alone.
+- **Most of each clip is unused.** The runtime plays from 0.8 s before contact to 0.7 s after it. The clips are four seconds long with contact at 1.03 s and 2.23 s.
+- **The hand is open and the racket is a placeholder.** Its angle in the hand is an estimate.
+- **Epic's jogging arms carry the racket through the torso and past the face.** That was seen before the racket's angle changed and has not been re-checked.
+- **There is no tennis movement.** No ready stance, split step, shuffle or crossover. The locomotion is Epic's general set.
+
+No agent has watched any of this move. Every judgement of motion so far came from stills and numbers, apart from James's.
+
+### Where next
+
+Claude's recommendation, which James has not agreed yet. Gate 3 is one forehand he approves.
+
+1. **Judge takes as video, beside real strokes.** The loop so far could not see motion. A quick way to render every take from the side and from behind, without the game, would make each look cheap.
+2. **Place contact with targets.** Capture the generated pose at the contact frame as right-hand and hips keys, move the hand to a real contact point and generate again. Epic's recipe `pose_refine_generated` does this. Epic's guide measures hand and foot keys within about 4.5 cm and full-body keys exactly.
+3. **Feed real poses in as full-body keys.** A few frames from one 3DTennisDS drive: racket back, contact and finish. `aim_target_pose_bones` points each limb along a direction, so a pose can be copied from joint positions with no rotation importer, and the Emmerson capture could feed footwork the same way. The hand's own rotation sets the racket face and needs Vicon's solved orientation. Untested. Fewer keys are better, and a channel takes at most 20.
+4. **Pull the other levers.** `High` quality for finals, a higher `CfgTextWeight`, more seeds and a shorter section.
+5. **Try the clip faster.** Rule 2 allows a play rate. Whether a swing at 1.5 times its speed looks athletic or looks sped up is for James to judge.
+6. **Give each clip its own timing.** Lead-in and follow-through are fixed numbers in `Stroke.cpp`. The Top Spin 4 notes ask for a contact event and an exit window on every clip.
+7. **A real racket and a grip.** A modelled racket from Fab, and a finger pose around the handle. A finger pose blended onto the hand needs James's agreement under rule 2.
+8. **Then gate 4.** Ready stance, split step and footwork with the racket carried, from prompts with paths. Epic's guide says a strafe comes from a path with a `Direction`, not from the prompt.
+
+If prompts and targets cannot produce a stroke, NVIDIA's [GEM-X](https://github.com/NVlabs/GEM-X) turns video we film ourselves into motion on Kimodo's skeleton. It has not been installed here.
 
 Kimodo's 30 fps is coarse for a racket head at 20 m/s. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
 
@@ -143,6 +212,6 @@ The character and its controls are Epic's. Up on the stick is always towards the
 
 The player starts facing the net and sidesteps. Sprint only works towards the net in that mode, so turn freely before sprinting wide. Epic's other actions still work, including ragdoll on R or X. The swing takes the jump button.
 
-A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`. Each carries a sync marker named `Contact` on the frame the strings meet the ball. With no clip there is no swing.
+A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm across the court and 60 cm in height the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`. Each carries a sync marker named `Contact` on the frame the strings meet the ball. With no clip there is no swing.
 
 `-Pawn=/Game/Path/To/Blueprint` plays a different character, such as `/Game/Blueprints/SandboxCharacter_Mover`, and `-Pawn=StandIn` forces the placeholder. `-Trace` records a session you play yourself to `Saved/Film/trace.csv`. `-Stick=seconds:forward:right:Key,...` replaces the film's routine. `-Forehand=` and `-Backhand=` try another animation as the swing, and `-NoFeed` stops the ball machine.
