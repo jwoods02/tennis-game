@@ -76,7 +76,20 @@ The 142 groundstrokes that converter accepted are all drives. The strings rise t
 
 The same site has about 200 forehands and backhands swung without a ball and about 240 volleys. We have not downloaded them. Nothing we hold has a serve, overhead, slice, drop shot or lob as real mocap.
 
-Gate 2 can use 3DTennisDS. Gate 3 cannot be met from these sources. It needs a new capture of tennis movement with a racket in hand: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
+Gate 2 can use 3DTennisDS. Gate 3 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
+
+## Generating what is missing
+
+James's direction on 19 December: Unreal now gives us a body that moves like a person, so generate the motion we lack before paying for a capture. Build direct tools of our own in place of middleware. Every generated clip is an offline asset that James approves like any other. Nothing generates poses at runtime.
+
+| Tool | What it does | Where it fits |
+| --- | --- | --- |
+| [Kimodo](https://research.nvidia.com/labs/sil/projects/kimodo/), NVIDIA, v1.2 from October 2026 | A diffusion model trained on 700 hours of optical mocap. It takes text plus full-body keyframes, hand and foot targets, root waypoints and paths. It returns joint rotations and foot contacts for up to 10 s at 30 fps, as BVH. The licence allows commercial use and claims no ownership of outputs. It needs an NVIDIA GPU. | Extend each real 3DTennisDS swing with a generated turn and steps before it and a recovery after. Turn the Emmerson joint positions into clean motion by using them as keyframes. Generate split steps, shuffles and crossovers in every direction from text and waypoints. |
+| [GEM-X](https://github.com/NVlabs/GEM-X), NVIDIA | Body motion and hand pose from ordinary video, on Kimodo's skeleton. | Shots nobody has captured, from video we film ourselves: serve, overhead, slice. |
+| A Vicon importer of our own | Reads the solved segments and racket markers straight from C3D and writes Unreal animation on Epic's skeleton. | Every 3DTennisDS stroke. Build this first. |
+| Meshy | Text or image to a rigged character, with text to motion. | Player models and kit. Its motion has no control over contact point or timing. |
+
+None of this is tested on tennis yet. Kimodo's 30 fps is too coarse for a racket head at 20 m/s, so keep the measured 100 Hz data through contact. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
 
 ## Run it
 
