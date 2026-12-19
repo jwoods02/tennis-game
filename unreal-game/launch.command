@@ -39,14 +39,13 @@ if [[ $mode == forehand || $name == 4F4 ]]; then
     print -u2 'The forehand drill needs Epic’s Game Animation Sample. See docs/rebuild.md.'
     exit 1
   }
-  (( ${#takes} )) || {
-    print -u2 'Run ./launch.command studio and click Bake new animation first.'
-    exit 1
-  }
-  clip=${takes[1]:r}
+  game=$(python3 -B Studio/scenarios.py forehand '')
+  clip="Content/${game#/Game/}"
+  if (( ${#takes} )); then clip=${takes[1]:r}; fi
   if [[ ${1:-} == v* ]]; then
     [[ $1 =~ '^v[0-9]+(_[A-Za-z]+)?$' ]] || { print -u2 "Invalid take: $1"; exit 1; }
-    clip="${clip:h}/A_4F4_$1"
+    clip="Content/Generated/StrokeStudio/Forehand/A_4F4_$1"
+    if [[ ${game:t} == "A_4F4_$1" ]]; then clip="Content/${game#/Game/}"; fi
     [[ -f "$clip.uasset" ]] || { print -u2 "No local 4F4 bake named $1."; exit 1; }
     name="4F4-$1"
     shift

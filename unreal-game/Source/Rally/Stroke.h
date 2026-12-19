@@ -49,6 +49,6 @@ private:
     void Reach(int32 Side, double From, FVector& Strings, FVector& Travel) const;
     double LeadIn(int32 Side) const;
     bool Find(FPlan& Found) const;
-    void Begin();
+    void Begin(double DeltaTime);
     void Resolve();
 };

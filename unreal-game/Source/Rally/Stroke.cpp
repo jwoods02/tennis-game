@@ -10,6 +10,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "MotionWarpingComponent.h"
@@ -57,9 +58,15 @@ void UStrokeComponent::BeginPlay()
     for (int32 Side = 0; Side < 2; ++Side)
     {
         // -Forehand= and -Backhand= try another clip without touching the project.
-        FString Path = FString(TEXT("/Game/Tennis/Strokes/")) + Sides[Side];
+        FString Path;
+        GConfig->GetString(TEXT("Tennis.Strokes"), Sides[Side], Path, GGameIni);
         FParse::Value(FCommandLine::Get(), *(FString(Sides[Side]) + TEXT("=")), Path);
-        if (Path == TEXT("None") || !FPackageName::DoesPackageExist(Path)) continue;
+        if (Path == TEXT("None")) continue;
+        if (Path.IsEmpty() || !FPackageName::DoesPackageExist(Path))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Rally: missing %s animation: %s"), Sides[Side], *Path);
+            continue;
+        }
         Clips[Side] = LoadObject<UAnimSequence>(nullptr, *Path);
         if (!Clips[Side]) continue;
         for (const FAnimSyncMarker& Authored : Clips[Side]->AuthoredSyncMarkers)
@@ -137,12 +144,15 @@ bool UStrokeComponent::Find(FPlan& Found) const
     return Closest < MAX_dbl;
 }
 
-void UStrokeComponent::Begin()
+void UStrokeComponent::Begin(double DeltaTime)
 {
     auto* Player = CastChecked<ACharacter>(GetOwner());
     UAnimInstance* Body = Player->GetMesh()->GetAnimInstance();
     if (!Body) return;
     const int32 Side = Plan.Side;
+    // Half a frame between evaluated poses can put a drive 20 cm past the incoming ball.
+    if (DeltaTime > 0 && Plan.Time >= DeltaTime)
+        Plan.Time = FMath::RoundToDouble(Plan.Time / DeltaTime) * DeltaTime;
     const double Rate = FMath::Min(LeadIn(Side) / FMath::Max(Plan.Time, .01), Fastest);
     const double From = FMath::Max(0., Contact[Side] - Plan.Time * Rate);
     Playing = Body->PlaySlotAnimationAsDynamicMontage(Clips[Side], Slot, BlendIn, BlendOut, Rate, 1, -1, From);
@@ -176,6 +186,12 @@ void UStrokeComponent::Resolve()
     const FVector Off = Plan.Point - Centre;
     const bool bHit = Ball->InPlay() && Off.Size2D() <= Near && FMath::Abs(Off.Z) <= Tall;
     const FVector Live = Ball->Live().P - Centre;
+    if (Plan.Side == 1 && FParse::Param(FCommandLine::Get(), TEXT("StrokeTrace")))
+    {
+        const FVector Palm = Player->GetMesh()->GetBoneTransform(TEXT("weapon_l")).TransformPosition(FVector(6.5, -.5, -.4));
+        const FVector Grip = Hand.TransformPosition(Racket::SupportGrip);
+        UE_LOG(LogTemp, Log, TEXT("Backhand: support palm %.2f cm from grip at decision"), FVector::Dist(Palm, Grip));
+    }
     UE_LOG(LogTemp, Display, TEXT("Rally: %s, strings %.1f cm horizontally and %+.1f cm vertically from plan; ")
         TEXT("live ball %.1f cm from centre, %+.1f cm off face"),
         bHit ? TEXT("hit") : TEXT("miss"), Off.Size2D(), -Off.Z, Live.Size(), Live | Hand.GetUnitAxis(EAxis::Y));
@@ -210,7 +226,7 @@ void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorCom
         else if (Plan.Time <= LeadIn(Plan.Side))
         {
             bWanted = false;
-            Begin();
+            Begin(DeltaTime);
         }
     }
 }

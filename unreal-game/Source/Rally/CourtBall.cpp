@@ -14,12 +14,12 @@ constexpr double Pause = .8;
 const FVector Machine(1120, 0, 0);
 const Tennis::FeedShot ForehandFeed{.Depth = 680, .Width = 70, .Pace = 2100};
 
-// Gentle enough to reach at a jog from the ready position, in a fixed order so films repeat.
+// Flat drives reach the baseline at the captured waist-high contact. Keep the short and deep variations.
 const Tennis::FeedShot Feeds[] = {
-    {.Depth = 760, .Width = 150, .Pace = 1950},
-    {.Depth = 760, .Width = -150, .Pace = 1950},
-    {.Depth = 700, .Width = 290, .Pace = 1850},
-    {.Depth = 700, .Width = -290, .Pace = 1850},
+    {.Depth = 760, .Width = 150, .Pace = 2200, .Spin = 0},
+    {.Depth = 760, .Width = -150, .Pace = 2200, .Spin = 0},
+    {.Depth = 700, .Width = 290, .Pace = 2125, .Spin = 0},
+    {.Depth = 700, .Width = -290, .Pace = 2125, .Spin = 0},
     {.Depth = 560, .Width = 60, .Pace = 1800},
     {.Depth = 960, .Width = -60, .Pace = 2100},
 };

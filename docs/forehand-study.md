@@ -4,7 +4,7 @@
 
 ## Review checkpoint
 
-James preferred the start of `v003_Drive` (Load & drive). It and `v003_Step` (Step & recovery) are separate takes of the same forehand. Choose either in Tennis Studio under **Library → Forehand → 4F4** and use **Try in drill** to play it for one session. The numbered default remains `v003`. The late contact gap and the delay when steering left remain open.
+James preferred the start of `v003_Drive` (Load & drive). It now plays in the [mixed feeds](rebuild.md#captured-pair) with the two-handed 3B5 backhand. Compare it with `v003_Step` (Step & recovery) in **Library → Forehand** and use **Try in drill** to play either for one session. The numbered default on this Mac remains `v003`. The late contact gap and the delay when steering left remain open.
 
 The next decision is whether to bring a small movement test forward within gate 3. Try a two-handed ready stance, split, short lateral adjustment and change of direction under stick control, then bring 4F4 back into that test. Compare releasing the stick, reversing and carrying on in the same direction. A stretched player may need another braking step before they can turn. The player's momentum, supporting foot and input should determine the exit.
 
@@ -25,7 +25,7 @@ From `unreal-game` on this Mac, run one at a time:
 2. Nudge right just before the press. Release, then hold left as the racket wraps. Judge whether you can leave when you expect and whether the first step back follows the shot.
 3. Try one press at the bounce. This deliberately shortens the preparation. The player still resets between balls. The return to Epic's standing idle and that reset are separate events.
 
-`forehand` still selects the highest numbered bake (v003 here). The named clips, editable takes and films are local. The normal game still runs the mixed feeds and Kimodo swings.
+`forehand` selects the highest numbered local bake (v003 here) or the game forehand if there are none. The two game animations are in Git. Editable takes, alternatives and films stay local.
 
 The side-by-side films in `unreal-game/Saved/Film` show both normal speed and quarter speed:
 

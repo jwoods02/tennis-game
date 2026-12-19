@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT.parent / "unreal-game/Studio"))
 
 import capture
 from capture import FILMS, STUDIO
-from scenarios import GAME_STROKES, expected_frames, play_flags
+from scenarios import expected_frames, play_flags
 
 REVIEWS = STUDIO / "reviews.json"
 STATIC = {"index.html", "studio.css", "studio.mjs", "library.mjs", "icons.svg"}
@@ -134,9 +134,9 @@ def start(data):
         if action == "missing":
             if not plan["path"]:
                 raise ValueError("Choose an animation")
-            saved = capture.playback()["previews"]
-            selected = [choices[p["slot"]] for p in saved if not p["record"] and
-                        (p["path"] == plan["path"] or (p["kind"] == "swings" and plan["path"] in GAME_STROKES.values()))]
+            saved = capture.playback()
+            selected = [choices[p["slot"]] for p in saved["previews"] if not p["record"] and
+                        (p["path"] == plan["path"] or (p["kind"] == "swings" and plan["path"] in saved["game"].values()))]
             if not selected:
                 raise ValueError("No missing recordings")
         for item in selected:

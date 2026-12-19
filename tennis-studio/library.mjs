@@ -183,7 +183,7 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
     const drillDefault = path === drill
     const info = describe(asset, slots, inGame, drillDefault)
     const group = inGame ? asset ? 'In the game' : 'In-game movement' : info.action
-    const subtitle = asset ? [info.role, inGame ? asset.labels.Source : version].filter(Boolean).join(' · ')
+    const subtitle = asset ? [inGame ? info.action : info.role, inGame ? asset.labels.Source : version].filter(Boolean).join(' · ')
       : slots[0]?.specs[0]?.scenario
     const currentViews = variants.filter(v => !recordingStatus(v)).length
     add(group, id, title, version, subtitle, description, variants, {asset, slots, inGame, drillDefault, currentViews, ...info})
@@ -246,6 +246,10 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
     ])
   }
   return result
+}
+
+export function byAddress(clips, id) {
+  return clips.find(c => c.id === id) ?? clips.find(c => c.inGame && c.asset?.labels.Trial === '4F4' && c.version === id)
 }
 
 export function stamp(seconds) {

@@ -12,7 +12,7 @@ import unreal
 
 GAME = Path(__file__).resolve().parents[1]
 INDEX = GAME / "Saved/TennisStudio/animations.json"
-ROOTS = ("/Game/Tennis", "/Game/Generated/StrokeStudio", "/Game/Generated/Takes")
+ROOTS = ("/Game/Tennis", "/Game/Generated/StrokeStudio")
 LIB = unreal.AnimationLibrary
 POSES = unreal.AnimPoseExtensions
 FILM_FPS = 60
@@ -76,14 +76,12 @@ def inspect(path):
     if wing:
         labels.setdefault("Wing", wing)
         labels.setdefault("Family", "Groundstroke")
-    match = re.fullmatch("A_4F4_(v[0-9]+(?:_[a-zA-Z]+)?)", name)
+    match = re.fullmatch(r"A_(4F4|3B5)_(v[0-9]+(?:_[a-zA-Z]+)?|Source)", name)
     if match:
-        labels.setdefault("Version", match[1])
-        labels.setdefault("Trial", "4F4")
-    if name.startswith("A_4F4_"):
-        labels.setdefault("Source", "3DTennisDS · 4F4")
-    elif path.startswith("/Game/Generated/Takes/") or path == "/Game/Tennis/Strokes/" + wing:
-        labels.setdefault("Source", "Kimodo")
+        labels.setdefault("Trial", match[1])
+        labels.setdefault("Source", "3DTennisDS · " + match[1])
+        if match[2] != "Source":
+            labels.setdefault("Version", match[2])
     compatible = skeleton == "/Game/Characters/UEFN_Mannequin/Meshes/SK_UEFN_Mannequin"
     return dict(path=path, sequence=sequence, duration=duration, contact=markers.get("Contact"),
                 skeleton=skeleton, compatible=compatible, labels=labels, credit=tags.get("Source", ""),

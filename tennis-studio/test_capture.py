@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import server
 import capture
-from scenarios import DRILL, INPUTS, film_flags, play_flags
+from scenarios import DRILL, INPUTS, film_flags, game_strokes, play_flags
 
 
 class RecordingTests(unittest.TestCase):
@@ -34,6 +34,31 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual(live, ["-Close", "-ForehandDrill", "-Forehand=" + self.path, "-Backhand=None"])
         self.assertEqual(self.plan["flags"], [*live, "-FilmSettle=0", "-StrokeTrace", "-Stick=" + INPUTS["input"]])
         self.assertIn("-NoFeed", film_flags("movement", "Match"))
+
+    def test_mixed_feeds_follow_game_config_and_check_the_wing_that_swung(self):
+        strokes = game_strokes()
+        rows = [dict(self.asset, path=path, labels={"Wing": wing}) for wing, path in strokes.items()]
+        plan = capture.plans(rows)["swings:Close:"]
+        self.assertEqual(set(plan["assets"]), set(strokes.values()))
+        self.assertFalse(any(f.startswith(("-Forehand=", "-Backhand=")) for f in plan["flags"]))
+        lines = [(0, "pawn SandboxCharacter_CMC_C"), (1, f"Forehand {strokes['Forehand']}, contact at 0.77 s"),
+                 (1, f"Backhand {strokes['Backhand']}, contact at 0.80 s"), (206, "feed 1"),
+                 (245, "Backhand swing, rate 1"), (292, "hit, live ball 5.0 cm from centre"),
+                 (458, "feed 2"), (499, "Forehand swing, rate 1"), (545, "hit, live ball 4.0 cm from centre")]
+        log = capture.FILMS / "mixed.log"
+        text = "".join(f"[{n:3}]LogTemp: Display: Rally: {line}\n" for n, line in lines)
+        log.write_text(text)
+        views = capture.inspect_log("mixed", plan, rows)
+        self.assertEqual([v["animation"] for v in views], list(strokes.values()))
+        self.assertEqual([v["contact"] for v in views], [424, 171])
+        log.write_text(text.replace("Backhand swing,", "Forehand swing,"))
+        with self.assertRaisesRegex(ValueError, "Expected a backhand"):
+            capture.inspect_log("mixed", plan, rows)
+
+    def test_drill_uses_game_forehand_without_local_bakes(self):
+        self.assertEqual(capture.playback()["drill"], self.path)
+        capture.INDEX.write_text(json.dumps(dict(assets=[])))
+        self.assertEqual(capture.playback()["drill"], game_strokes()["Forehand"])
 
     def test_log_uses_actual_frames_per_attempt_and_accepts_a_miss(self):
         lines = [(0, "pawn SandboxCharacter_CMC_C"), (1, f"Forehand {self.path}, contact at 0.77 s of 1.34"),

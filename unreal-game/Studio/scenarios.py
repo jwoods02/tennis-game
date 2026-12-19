@@ -1,7 +1,15 @@
 """The launcher, Studio and repeatable on-court checks share these inputs."""
 import sys
+from configparser import ConfigParser
+from pathlib import Path
 
-GAME_STROKES = {side: "/Game/Tennis/Strokes/" + side for side in ("Forehand", "Backhand")}
+
+def game_strokes():
+    config = ConfigParser(interpolation=None)
+    config.read(Path(__file__).resolve().parents[1] / "Config/DefaultGame.ini")
+    return {side: config["Tennis.Strokes"][side] for side in ("Forehand", "Backhand")}
+
+
 DRILL = "/Game/Generated/StrokeStudio/Forehand/A_4F4_"
 CAMERAS = ("Close", "Match")
 ANGLES = ("Side", "Front", "Overhead")
@@ -11,8 +19,8 @@ INPUTS = {
     "movement": ("1:0:0,1.3:0:1,1.3:0:-1,0.9:0:0,0.6:0:0.5,0.6:0:0,1:-1:0,1:1:0,1:0:0,"
                  "0.1:0:0:Gamepad_RightThumbstick,1.3:0:1,1.3:0:-1,1:0:0,"
                  "1.5:0:-1:Gamepad_LeftShoulder,1.5:0:1:Gamepad_LeftShoulder,1.3:0:0"),
-    "swings": ("1.6:0:0,0.55:0:-1,0.1:0:0:Gamepad_FaceButton_Bottom,2.05:0:0,"
-               "1.25:0:1,0.75:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.6:0:0"),
+    "swings": ("1.45:0:0,0.34:0:-1,0.1:0:0:Gamepad_FaceButton_Bottom,2.11:0:0,"
+               "1.22:0:1,0.70:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.98:0:0"),
     "centred": "1.35:0:0,0.1:0:0:SpaceBar,2.45:0:0,0.1:0:0:V,1.45:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.45:0:0",
     "input": "1.36:0:0,0.08:0:1,0.16:0:1:SpaceBar,1.06:0:0,0.65:0:-1,2.79:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,1.8:0:0",
 }
@@ -47,6 +55,8 @@ def film_flags(kind, camera, path="", duration=None):
         return ["-StudioPreview=" + path, "-StudioAngle=" + camera, "-NoFeed", "-FilmSettle=12",
                 f"-Stick={duration}:0:0"]
     flags = play_flags(kind, camera, path)
+    if kind == "swings":
+        flags += ["-StrokeTrace"]
     if kind in ("centred", "input"):
         flags += ["-FilmSettle=0", "-StrokeTrace"]
     return [*flags, "-Stick=" + INPUTS[kind]]
@@ -64,7 +74,7 @@ def excerpts(kind, camera):
                 for key, title, start, end, poster, markers, scenario, description in MOVES]
     if kind == "swings":
         return [dict(id="Forehand", key=camera, scenario="Wide ball to the right", camera=camera,
-                     start=350, end=539, detail="Move right for the third feed and release the stick before swinging."),
+                     start=310, end=539, detail="Move right for the third feed and release the stick before swinging."),
                 dict(id="Backhand", key=camera, scenario="Ball to the left", camera=camera,
                      start=60, end=300, detail="Step left to meet the second feed, release the stick and return down the middle.")]
     if kind == "centred":
@@ -83,6 +93,9 @@ def excerpts(kind, camera):
 
 if __name__ == "__main__":
     kind, path = sys.argv[1:]
+    if kind == "forehand":
+        print(game_strokes()["Forehand"])
+        sys.exit()
     if kind == "stick":
         print("-Stick=" + INPUTS["movement"])
         sys.exit()

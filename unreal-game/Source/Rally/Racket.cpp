@@ -7,7 +7,7 @@ namespace
 {
 // The grip in the weapon bone's frame, where the fingers point along -X, +Z runs from little finger to index and the palm faces +Y.
 // Given as the shaft's direction, the string face's normal and the palm point the handle passes through.
-// The handle crosses the palm about 65 degrees from the fingers, as in an eastern grip. Scripts/stroke.py copies Racket::Strings.
+// The handle crosses the palm about 65 degrees from the fingers, as in an eastern grip. Scripts/tennis_index.py copies Racket::Strings.
 const FTransform Grip(FRotationMatrix::MakeFromXZ(FVector(-.42, 0, .91), FVector(0, 1, 0)).ToQuat(), FVector(-6.5, .5, .4));
 
 constexpr double Length = 68.5, ButtToPalm = 5, BeamRadius = .88;
@@ -24,6 +24,7 @@ FTransform Rod(const FVector& From, const FVector& To, double Radius)
 
 const FName Racket::Bone(TEXT("weapon_r"));
 const FVector Racket::Strings = Grip.TransformPosition(FVector(PalmToCentre, 0, 0));
+const FVector Racket::SupportGrip = Grip.TransformPosition(FVector(9, 0, 0));
 
 UStaticMeshComponent* Racket::Hold(AActor& Player)
 {

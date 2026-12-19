@@ -1,4 +1,4 @@
-import { browse, catalogue, home, inTab, matchingView, overlap, promptFor, recordingStatus, relative, scenarios, stamp, viewFor } from './library.mjs'
+import { browse, byAddress, catalogue, home, inTab, matchingView, overlap, promptFor, recordingStatus, relative, scenarios, stamp, viewFor } from './library.mjs'
 
 const $ = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -210,7 +210,8 @@ function renderUsage() {
   const single = game?.asset.contact && !related.some(c => c !== game && c.asset.compatible && c.asset.contact)
   let note = ''
   if (clip.inGame && single && related.length > 1) note = `Only this ${clip.action.toLowerCase()} has a contact marker. The others can be previewed in isolation.`
-  else if (clip.drillDefault) note = 'Play Forehands starts with this take. Regular play uses the game default.'
+  else if (clip.drillDefault) note = clip.inGame ? 'Play Forehands and regular play use this take.'
+    : 'Play Forehands starts with this take. Regular play uses the game default.'
   else if (!clip.inGame) note = scenarios(clip, true).size ? 'Choose this take for a drill. Regular play never selects it.'
     : 'This take is outside regular play and the drills.'
   $('usageNote').textContent = note
@@ -912,7 +913,7 @@ async function api(path, data) {
 }
 
 function openAddress(address, preferred) {
-  const item = clips.find(c => c.id === address.get('animation'))
+  const item = byAddress(clips, address.get('animation'))
   const page = address.get('tab')
   if (!item) return Object.hasOwn(tabs, page) && switchTab(page)
   const scenario = scenarios(item).has(address.get('scenario')) ? address.get('scenario') : ''

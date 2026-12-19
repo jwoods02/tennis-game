@@ -26,7 +26,7 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
-2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both Kimodo swings are accepted as the current game baseline. See them in [Tennis Studio](../README.md#see-the-animations).
+2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." The [captured pair](#captured-pair) replaces both swings from this test.
 3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** James found the first [4F4 drill](#forehand-playtest) passable. He wanted a clearer side-on turn, tennis stance, coil and follow-through. Entering the swing from movement felt rushed. Compare the [first Studio take](#editing-the-turn-and-finish) with the [step and recovery study](forehand-study.md).
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
@@ -80,15 +80,30 @@ The same site has about 200 forehands and backhands swung without a ball and abo
 
 Gate 3 can use 3DTennisDS. Gate 4 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
 
+## Captured pair
+
+[Play.command](../unreal-game/Play.command) and [Tennis Studio](../README.md#see-the-animations) read the same two stroke paths from [DefaultGame.ini](../unreal-game/Config/DefaultGame.ini). These are saved Animation Sequences. The raw captures, editable sequences and earlier bakes are local. No import or bake is needed to play with the Game Animation Sample installed.
+
+| Stroke | Trial and bake | Contact | Height | String speed | Source sequence |
+| --- | --- | --- | --- | --- | --- |
+| [Load & drive](http://127.0.0.1:8724/#animation=Forehand&view=Close) | `A_4F4_v003_Drive` | 0.77 s | 87.4 cm | 14.4 m/s | `LS_4F4_Take005` |
+| [Two-handed backhand](http://127.0.0.1:8724/#animation=Backhand&view=Close) | `A_3B5_v002` | 0.80 s | 86.5 cm | 16.4 m/s | `LS_3B5_Take002` |
+
+The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology. See [source and terms](optical-capture.md). Contact estimates the forward shaft crossing. The measured heights and speeds above come from the saved clips.
+
+3B5 is an unmirrored right-handed drive with 94 samples at 100 Hz. Both wrists stay near the handle. The head axes needed the correction described in the capture notes. To reproduce the take with `tp3_bhb.zip` beside the forehand archive, run `import stroke_studio as st`, `st.backhand_take()` and `st.bake()` in the editor Python tool. The new version number depends on the local bakes. Sequencer adds 18 frames to enter the step and 34 to settle. Epic's body rig constrains the left hand 9 cm above the right palm and lifts the wrap clear of the right shoulder. Inspect the grip again after edits to the right arm: the left IK target is keyed at authoring time.
+
+The original mixed feeds passed 22–25 cm above the strings. The first four feeds now come in flatter. The 60 fps mixed-feed recording steps left for the second ball and runs right for the third. In both cameras the backhand returned at F171 with the live ball 7.9 cm from the string centre, the forehand at F424 with a 4.1 cm gap. The right forefoot held from −22 to +8 frames on the backhand, the left from −7 to +8 on the forehand, to the precision of the horizontal pose trace. These are two scripted attempts. Try a later press, a reversal and a longer rally to judge the transition back to movement.
+
 ## Forehand playtest
 
-Open [Play Forehands.command](../unreal-game/Play%20Forehands.command) or run `./launch.command forehand` from `unreal-game`. On a fresh machine, follow [setup](#run-it), then [open 4F4 in Stroke Studio](#stroke-studio) and click **Bake new animation**. If you baked before the foot target fix, bake again. The drill loads the highest numbered local `A_4F4_vNNN` at launch. Relaunch to try an edit.
+Open [Play Forehands.command](../unreal-game/Play%20Forehands.command) or run `./launch.command forehand` from `unreal-game`. The drill loads the highest numbered local `A_4F4_vNNN` at launch or the game forehand on a fresh machine. Run `./launch.command forehand v003_Drive` to select the game version explicitly. Relaunch to try an edit.
 
 1. Start with the stick centred. Tap **Space** or **A on the controller** as the incoming ball crosses the net, before it bounces. The game queues the stroke and times it to the feed.
 2. Watch the step, the racket at contact and the blend back into movement. Toggle **V** or **D-pad up** for a closer view. Then try moving a little before pressing swing and steering the return with the stick.
 3. The machine repeats the same feed to the forehand side. The captured step takes the player forward, so the drill resets the player when the ball dies. That reset is temporary. A ready stance during movement and a tennis recovery are still missing.
 
-The launcher's `-Forehand=` override selects the local clip and `-Backhand=None` disables the other wing. [Play.command](../unreal-game/Play.command) still runs the six mixed feeds and the original Kimodo swings.
+The launcher's `-Forehand=` override selects the clip and `-Backhand=None` disables the other wing. [Play.command](../unreal-game/Play.command) runs the six mixed feeds.
 
 Run `./launch.command film 4F4` for two scripted attempts, first with Space, then with the controller button after changing cameras. Inspect `Saved/Film/4F4.mp4`, the CSV and the log together. The game checks the racket after Unreal updates the pose. The [rule 4](#rules) exception remains in both modes. The test still accepts up to 40 cm of horizontal and 60 cm of vertical error between the strings and planned contact. A return alone tells us little about how good the swing looks.
 
@@ -102,7 +117,7 @@ The [4F4 study](forehand-study.md) adds a third playable comparison, the measure
 
 The [browser workstation](../README.md#see-the-animations) lives in [tennis-studio](../tennis-studio/). Its localhost server reads a snapshot of saved Unreal assets and calls the [game's recording tools](../unreal-game/Studio/). The [editor panel](#stroke-studio) still authors and bakes the animations. Neither interface is required to play.
 
-- **Discovery.** `./launch.command index` runs [the exporter](../unreal-game/Scripts/tennis_index.py) in Unreal's Python commandlet. The Asset Registry finds `AnimSequence` packages under `/Game/Tennis`, `/Game/Generated/StrokeStudio` and `/Game/Generated/Takes`. Each changed package supplies its full path, skeleton, duration, `Contact` marker, `Source` credit, `StrokeStudioSequence` tag and any `Tennis…` labels. The exporter caches unchanged packages. Studio bakes and the Kimodo stroke export also refresh the local index. For other imports or edits, save in Unreal and click **Sync Unreal**. The browser picks up the new snapshot after playback or editing stops.
+- **Discovery.** `./launch.command index` runs [the exporter](../unreal-game/Scripts/tennis_index.py) in Unreal's Python commandlet. The Asset Registry finds `AnimSequence` packages under `/Game/Tennis` and `/Game/Generated/StrokeStudio`. Each changed package supplies its full path, skeleton, duration, `Contact` marker, `Source` credit, `StrokeStudioSequence` tag and any `Tennis…` labels. The exporter caches unchanged packages. Studio bakes also refresh the local index. For other imports or edits, save in Unreal and click **Sync Unreal**. The browser picks up the new snapshot after playback or editing stops.
 - **Labels.** Use Unreal package metadata, e.g. `TennisTitle`, `TennisDescription`, `TennisFamily`, `TennisWing`, `TennisStance`, `TennisMovement`, `TennisEntry`, `TennisExit` and `TennisVersion`. Labels from Unreal take priority. Existing untagged assets use folder and name conventions for wing, source and version. A missing source sequence stays unknown. The game still selects strokes and locomotion as before.
 - **Grouping.** Library lists each saved animation once under its wing or family. `TennisAction` (or `TennisMovement`), `TennisDirection` and `TennisTrial` group related versions, e.g. **Movement → Side step · Right**. **In game** uses the configured stroke paths and the movement routine. The movement examples show the result of Motion Matching; the library does not index Epic’s full locomotion databases. The numbered drill default comes from the local bakes. Other playable takes appear as drill options. **Drills** groups the same assets by scenario, including missing recordings. Adding a camera or filming a take again leaves those groupings intact.
 - **Measurement.** On the game skeleton, root displacement is end minus start. The exporter samples the string centre at the marker and 10 ms either side to estimate speed. Coordinates are centimetres forward, right and up in the clip's frame. Plant keys show the start of fully weighted `contact_l` and `contact_r` curve intervals when authored. These describe the asset. A filmed hit decision and its live ball gap come from the runtime log.
@@ -180,25 +195,7 @@ Options for the remaining gaps
 - **Memory.** The worker held about 19 GB after loading on this 24 GB machine, most of it compressed or swapped. Unload the model when a session ends. If a 4-bit load fails the plugin falls back to full precision, which needs 32 GB on the CPU, so stop the worker after any failed load.
 - **Time.** A four-second take with a new prompt takes 24 to 28 s, and four takes took 53 s. A prompt used before skips the text encoder.
 
-`Scripts/stroke.py` wraps the loop for a swing:
-
-```python
-import sys
-sys.path.insert(0, "<repo>/unreal-game/Scripts")
-import stroke
-await stroke.make("Forehand", "A tennis player hits a powerful forehand, ...")          # four takes, saves the fastest
-await stroke.make("Forehand", "A tennis player hits a powerful forehand, ...", take=0)  # the same takes, saves take 0
-```
-
-It generates the takes on Epic's mannequin, exports them all, measures where the racket's strings travel in each, saves one as the clip the game plays and puts the `Contact` marker on it. The same prompt, seed and take count generate nothing new, so choosing another take is instant. It suggests the take whose strings move fastest towards the net between 60 and 130 cm up on the hitting side. That is not always the one that looks like tennis, so film the result before keeping it. It has only run where the level sequences already exist. The branch that creates a missing one is untested.
-
-| Content path | Holds | In Git |
-| --- | --- | --- |
-| `/Game/Generated/LS_Forehand`, `LS_Backhand` | The level sequence with the mannequin and its Kimodo section | No |
-| `/Game/Generated/Takes` | Every exported take | No |
-| `/Game/Tennis/Strokes/Forehand`, `Backhand` | The clips the game plays | Yes |
-
-Epic's mannequin and Kimodo both face +Y. `stroke.py` reports the strings as centimetres forward, right and up from the clip's origin. The racket hangs off the `weapon_r` bone, where the fingers point along −X, the palm faces +Y and the thumb side is +Z. `Racket::Strings` in `Racket.cpp` is the centre of the strings in that frame, and `stroke.py` holds a copy of it. To measure a section before exporting it, use `get_generated_bone_transforms`, `get_generated_motion_summary` and `get_target_errors`.
+The original swing exporter, Kimodo sequences and generated takes have been retired. The films below document the gate 2 experiment. The racket still hangs off `weapon_r`, where the fingers point along −X, the palm faces +Y and the thumb side is +Z. `Racket::Strings` in `Racket.cpp` is the centre of the strings in that frame.
 
 ### What the prompts gave
 
@@ -208,9 +205,9 @@ Four seconds each, default quality, seed 777. Speeds are the hand's peak unless 
 | --- | --- |
 | "A person hits a tennis forehand." | A jab. 3.4 m/s, and the hand travels about 25 cm. |
 | "A person swings a tennis racket in a forehand stroke." | Slower still, 2.1 m/s. |
-| "A tennis player hits a powerful forehand, swinging the right arm from low behind the body to high across the body." | A turn, a swing and a finish over the shoulder. 5.1 m/s, the hand covers about 90 cm each way and the hips turn through about 80°. Take 0 of four is the forehand in the build. |
+| "A tennis player hits a powerful forehand, swinging the right arm from low behind the body to high across the body." | A turn, a swing and a finish over the shoulder. 5.1 m/s, the hand covers about 90 cm each way and the hips turn through about 80°. Take 0 of four was the gate 2 forehand. |
 | A backhand "swinging the right arm from low beside the left hip forward and up to high on the right side" | 3.5 m/s, with both hands moving together. |
-| "A tennis player hits a one-handed backhand, turning the shoulders to the left and swinging the right arm from the left hip out across the body to the right." | A small arm swing with still feet, strings at 3.1 m/s. Take 3 of four is the backhand in the build. |
+| "A tennis player hits a one-handed backhand, turning the shoulders to the left and swinging the right arm from the left hip out across the body to the right." | A small arm swing with still feet, strings at 3.1 m/s. Take 3 of four was the gate 2 backhand. |
 
 What that taught us:
 
@@ -283,6 +280,6 @@ The character and its controls are Epic's. Up on the stick is always towards the
 
 The player starts facing the net and sidesteps. Sprint only works towards the net in that mode, so turn freely before sprinting wide. Epic's other actions still work, including ragdoll on R or X. The swing takes the jump button.
 
-A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm across the court and 60 cm in height the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`. Each carries a sync marker named `Contact` on the frame the strings meet the ball. With no clip there is no swing.
+A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. The first four are flat feeds at 22 and 21.25 m/s for the waist-high [captured pair](#captured-pair). The short and deep variations keep their original topspin. Press swing while a ball is coming. When its lead-in fits the ball's arrival, the game times the clip's `Contact` marker to the nearest frame at the current frame rate. Late swings can play faster. Epic's motion warping slides the root up to 60 cm. If the strings get within 40 cm horizontally and 60 cm vertically of the plan the ball goes back, aimed left or right by the stick. A missing clip or marker disables that wing.
 
 `-Pawn=/Game/Path/To/Blueprint` plays a different character, such as `/Game/Blueprints/SandboxCharacter_Mover`, and `-Pawn=StandIn` forces the placeholder. `-Trace` records a session you play yourself to `Saved/Film/trace.csv`. `-Stick=seconds:forward:right:Key,...` replaces the film's routine. `-Forehand=` and `-Backhand=` try another animation as the swing, and `-NoFeed` stops the ball machine.

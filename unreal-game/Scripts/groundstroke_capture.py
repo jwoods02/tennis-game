@@ -1,4 +1,4 @@
-"""Offline calibration of Lublin 3DTennisDS 4F4 onto the UEFN mannequin."""
+"""Offline calibration of Lublin 3DTennisDS groundstrokes onto the UEFN mannequin."""
 
 import sys
 from pathlib import Path
@@ -12,8 +12,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2] / "unreal-prototype" / "
 import optical_capture as optical
 
 
-ARCHIVE = optical.ROOT / "raw" / "tp4_fhb.zip"
-MEMBER = "tp4_fhb/s4/tp4_fhb_s4.c3d"
+TRIALS = {"4F4": ("tp4_fhb", 4, 1), "3B5": ("tp3_bhb", 5, -1)}
 COURT = Rotation.from_euler("z", -90, degrees=True)
 
 
@@ -27,19 +26,25 @@ def interpolate(a, b, weight):
     return a * Rotation.from_rotvec((a.inv() * b).as_rotvec() * weight)
 
 
-def capture():
-    if not ARCHIVE.exists():
-        raise FileNotFoundError(f"4F4 needs the local 3DTennisDS archive at {ARCHIVE}")
-    with ZipFile(ARCHIVE) as archive:
-        points = optical.read_c3d(archive.read(MEMBER))
-    tracks, strike, info = optical.convert(points, 1)
-    if info["flags"] or info["mirrored"] or info["head_reversed"]:
-        raise ValueError(f"Unexpected 4F4 capture: {info}")
+def capture(trial):
+    folder, number, wing = TRIALS[trial]
+    path = optical.ROOT / "raw" / f"{folder}.zip"
+    if not path.exists():
+        raise FileNotFoundError(f"{trial} needs the local 3DTennisDS archive at {path}")
+    with ZipFile(path) as archive:
+        points = optical.read_c3d(archive.read(f"{folder}/s{number}/{folder}_s{number}.c3d"))
+    tracks, strike, info = optical.convert(points, wing)
+    if info["flags"] or info["mirrored"]:
+        raise ValueError(f"Unexpected {trial} capture: {info}")
+    if info["head_reversed"]:
+        for axis in ("HEDA", "HEDP"):
+            points[axis] = 2 * points["HEDO"] - points[axis]
     return points, tracks, strike
 
 
-def retarget(reference):
-    points, tracks, strike = capture()
+def retarget(reference, trial):
+    points, tracks, strike = capture(trial)
+    backhand = TRIALS[trial][2] < 0
     rest = {name: COURT.apply(position) for name, (_, position, _) in reference.items()}
     bind = {name: COURT * Rotation.from_quat(q) for name, (_, _, q) in reference.items()}
 
@@ -86,20 +91,26 @@ def retarget(reference):
     pose["hand_l"] = align("hand_l", "middle_01_l", rest["index_01_l"] - rest["pinky_01_l"],
                            -axis("LHN", "P"), -axis("LHN", "L"))
     # Use the rigid marker fit for the striking hand. Its local axes are the grip in Racket.cpp.
-    racket = basis(tracks[:, 23] - tracks[:, 22], tracks[:, 24])
+    shaft = optical.unit(tracks[:, 23] - tracks[:, 22])
+    racket = basis(shaft, -tracks[:, 24] if backhand else tracks[:, 24])
     grip = basis(np.array([-.42, 0, .91]), np.array([0, 1., 0]))
     pose["hand_r"] = racket * grip.inv() * bind["weapon_r"].inv()
 
-    # 4F4 has no finger tracks. These are editable knuckle offsets around the game handle.
+    # The capture has no finger tracks. These are editable knuckle offsets around the game handle.
     fingers = {"index": (67, 57, 101), "middle": (89, 71, 116), "ring": (95, 66, 119),
                "pinky": (109, 57, 105), "thumb": (0, 12, 0)}
-    handle = bind["weapon_r"].apply(optical.unit(np.array([-.3, 0, 1.])))
-    for finger, angles in fingers.items():
-        if finger != "thumb":
-            pose[f"{finger}_metacarpal_r"] = pose["hand_r"]
-        for joint, degrees in enumerate(angles, 1):
-            curl = Rotation.from_rotvec(-np.deg2rad(degrees) * handle)
-            pose[f"{finger}_0{joint}_r"] = pose["hand_r"] * curl
+    if backhand:
+        # Opposite palm, turned one bevel around the handle to match the captured left hand.
+        support = Rotation.from_euler("XY", [45, 180], degrees=True)
+        pose["hand_l"] = racket * support * grip.inv() * bind["weapon_l"].inv()
+    for side in ("lr" if backhand else "r"):
+        handle = bind["weapon_" + side].apply(optical.unit(np.array([-.3, 0, 1.])))
+        for finger, angles in fingers.items():
+            if finger != "thumb":
+                pose[f"{finger}_metacarpal_{side}"] = pose["hand_" + side]
+            for joint, degrees in enumerate(angles, 1):
+                curl = Rotation.from_rotvec(-np.deg2rad(degrees) * handle)
+                pose[f"{finger}_0{joint}_{side}"] = pose["hand_" + side] * curl
 
     origin = tracks[0, 0] * [1, 1, 0]
     hips = tracks[:, 0] - origin

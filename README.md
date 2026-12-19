@@ -6,15 +6,17 @@ A singles tennis game. The active project is [unreal-game](unreal-game/), built 
 
 Install Xcode, Unreal Engine 5.9 and Epic's Game Animation Sample using the [setup notes](docs/rebuild.md#run-it).
 
-- [Play Forehands.command](unreal-game/Play%20Forehands.command) repeats one feed with the latest local 4F4 bake. See the [forehand playtest](docs/rebuild.md#forehand-playtest) for first-time setup and what to judge.
-- [Play.command](unreal-game/Play.command) runs the six-feed baseline with both wings.
+- [Play.command](unreal-game/Play.command) runs six mixed feeds with [Load & drive](http://127.0.0.1:8724/#animation=Forehand&view=Close) and the [two-handed backhand](http://127.0.0.1:8724/#animation=Backhand&view=Close). Move with WASD or the left stick. Press **Space** or **A** before the bounce. **V** changes cameras.
+- [Play Forehands.command](unreal-game/Play%20Forehands.command) repeats one feed with the latest numbered local 4F4 bake, falling back to the game forehand. See the [forehand playtest](docs/rebuild.md#forehand-playtest).
+
+The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
 
 ## See the animations
 
 Open [Tennis Studio.command](tennis-studio/Tennis%20Studio.command) to browse [Tennis Studio](http://127.0.0.1:8724/) on this Mac. Keep its Terminal window open. Playback needs Python 3 and FFmpeg, including `ffprobe`. **Sync Unreal** reads saved tennis animations using Unreal in the background. The library and films stay available with Unreal closed.
 
 - [In game](http://127.0.0.1:8724/#tab=game) opens on the strokes **Play.command** can select. The six movement examples show Epic’s Motion Matching under stick input, from standing idle to a sprint reversal.
-- [Library](http://127.0.0.1:8724/#tab=library) groups saved Unreal animations by action and take. Expand **Forehand → 4F4** for the captured forehand. **Drill forehand** is the numbered default on this Mac. **Load & drive** and **Step & recovery** are two alternatives for the same shot. **Where it plays** links back to the game and drill defaults.
+- [Library](http://127.0.0.1:8724/#tab=library) groups saved Unreal animations by action and take. The game strokes appear once each, with their gameplay and isolated views together. Expand **Forehand → 4F4** for local alternatives such as **Step & recovery**. **Where it plays** links back to the game and drill defaults.
 - [Drills](http://127.0.0.1:8724/#tab=drills) starts with the test. Expand **Moving entry** to try the same approach with different takes. Camera angles sit inside each take. **Try in drill** uses that take for one session. **Play mixed feeds** uses the regular game strokes. **Play without ball** lets you move freely.
 - [Footage](http://127.0.0.1:8724/#tab=footage) holds [real footwork examples](docs/footwork-reference.md), edited comparisons and earlier recordings.
 

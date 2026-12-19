@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
-from scenarios import ANGLES, CAMERAS, DRILL, GAME_STROKES, excerpts, expected_frames, film_flags
+from scenarios import ANGLES, CAMERAS, DRILL, excerpts, expected_frames, film_flags, game_strokes
 
 GAME = Path(__file__).resolve().parents[1]
 FILMS = GAME / "Saved/Film"
@@ -39,7 +39,7 @@ def revision(path):
 
 
 def package(path):
-    if not re.fullmatch(r"/Game/(Tennis|Generated/(StrokeStudio|Takes))/[\w/]+", path):
+    if not re.fullmatch(r"/Game/(Tennis|Generated/StrokeStudio)/[\w/]+", path):
         raise ValueError("Invalid tennis asset path")
     return GAME / "Content" / (path[6:] + ".uasset")
 
@@ -57,7 +57,7 @@ def build():
 
 def assets():
     index = read(INDEX)
-    rows = index.get("assets", [])
+    rows = [row for row in index.get("assets", []) if not row["path"].startswith("/Game/Generated/Takes/")]
     for row in rows:
         row["fileRevision"] = revision(package(row["path"]))
         row["changed"] = row["revision"] != row["fileRevision"]
@@ -65,12 +65,14 @@ def assets():
 
 
 def plans(rows):
+    strokes = game_strokes()
+
     def plan(kind, camera, asset=None):
         path = asset["path"] if asset else ""
         slot = f"{kind}:{camera}:{path}"
         flags = film_flags(kind, camera, path, asset and asset["duration"])
         views = excerpts(kind, camera)
-        paths = [path] if path else list(GAME_STROKES.values()) if kind == "swings" else []
+        paths = [path] if path else list(strokes.values()) if kind == "swings" else []
         relevant = [by_path[p] for p in paths if p in by_path]
         blocked = len(relevant) != len(paths) or any(row["changed"] for row in relevant)
         return slot, dict(slot=slot, kind=kind, camera=camera, path=path, flags=flags, views=views,
@@ -98,13 +100,14 @@ def inspect_log(name, plan, rows):
               re.findall(r"\[\s*(\d+)\]LogTemp: Display: Rally: (.+)", log)]
     by_path = {a["path"]: a for a in rows}
     views = []
+    strokes = game_strokes()
     for spec in plan["views"]:
         view = dict(spec)
         views.append(view)
         if kind == "movement":
             continue
         side = spec.get("id", "Forehand")
-        path = plan["path"] or GAME_STROKES[side]
+        path = plan["path"] or strokes[side]
         asset = by_path[path]
         view.update(animation=path, sequence=asset["sequence"], assetContact=asset["contact"])
         if kind == "isolated":
@@ -126,9 +129,13 @@ def inspect_log(name, plan, rows):
                 markers.append([frame, "Feed"])
             elif line.startswith(f"{side} swing,"):
                 markers.append([frame, "Swing"])
+            elif line.startswith(("Forehand swing,", "Backhand swing,")):
+                raise ValueError(f"Expected a {side.lower()} in {name} · {spec['scenario']}")
             elif line.startswith("bounce at") and any(m[1] == "Feed" for m in markers):
                 markers.append([frame, "Return bounce" if "contact" in view else "Bounce"])
             elif line.startswith(("hit,", "miss,")):
+                if not any(m[1] == "Swing" for m in markers):
+                    raise ValueError(f"Missing {side.lower()} swing in {name} · {spec['scenario']}")
                 gap = re.search(r"live ball ([\d.]+) cm", line)
                 view.update(contact=frame, poster=frame - 16, outcome=line.split(",")[0],
                             gap=float(gap[1]) if gap else None)
@@ -202,6 +209,8 @@ def playback():
     previews = []
     for slot, plan in plans(rows).items():
         record = saved.get(slot)
+        if record and plan["kind"] == "swings" and record.get("assets", {}).keys() != plan["assets"].keys():
+            record = None
         if not record:
             record = legacy(plan, rows, game)
         if record:
@@ -216,7 +225,8 @@ def playback():
                              blocked=plan["blocked"], record=record))
     takes = [a["path"] for a in rows if re.fullmatch(DRILL + r"v\d+", a["path"]) and not a["changed"]]
     drill = max(takes, key=lambda p: int(p[len(DRILL) + 1:]), default=None)
-    return dict(assets=rows, updated=updated, drill=drill, game=GAME_STROKES, previews=previews)
+    strokes = game_strokes()
+    return dict(assets=rows, updated=updated, drill=drill or strokes["Forehand"], game=strokes, previews=previews)
 
 
 @contextmanager

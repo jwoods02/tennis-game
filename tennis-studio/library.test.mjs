@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { browse, catalogue, home, matchingView, overlap, promptFor, recordingStatus, scenarios, viewFor } from './library.mjs'
+import { browse, byAddress, catalogue, home, matchingView, overlap, promptFor, recordingStatus, scenarios, viewFor } from './library.mjs'
 
 const film = { fps: 60, frames: 480 }
 const files = {
@@ -17,7 +17,8 @@ const data = JSON.parse(execFileSync('python3', ['-B', '-c', `
 import sys
 sys.path.insert(0, '../unreal-game/Studio')
 import capture, json
-from scenarios import GAME_STROKES, DRILL
+from scenarios import game_strokes, DRILL
+GAME_STROKES = game_strokes()
 rows = [dict(path=path, labels=dict(Wing=side), contact=1.03, duration=4, revision="abc", compatible=True, changed=False)
         for side, path in GAME_STROKES.items()]
 for take in ('v003', 'v003_Step', 'v042'):
@@ -62,6 +63,17 @@ test('the game lists only selected strokes and movement examples, and films have
   assert.deepEqual(['Forehand', 'lateral', 'v003', 'film:Old'].map(id => home(byId(id))), ['game', 'game', 'library', 'footage'])
   assert.equal(viewFor(byId('Forehand'), 'game', '', 'Match').kind, 'swings')
   assert.equal(viewFor(byId('v003'), 'game'), null)
+})
+
+test('the promoted study keeps its old link and appears once with the game, drill and isolated slots', () => {
+  const copy = structuredClone(data)
+  Object.assign(copy.assets[0].labels, {Title: 'Load & drive', Trial: '4F4', Version: 'v003_Drive'})
+  const entries = catalogue(files, copy)
+  const item = byAddress(entries, 'v003_Drive')
+  assert.equal(item, byAddress(entries, 'Forehand'))
+  assert.equal(item.inGame, true)
+  assert.deepEqual([...new Set(item.slots.map(s => s.kind))], ['swings', 'centred', 'input', 'isolated'])
+  assert.equal(entries.filter(c => c.version === 'v003_Drive').length, 1)
 })
 
 test('a game file advisory stays in details while a specific recording warning surfaces', () => {
