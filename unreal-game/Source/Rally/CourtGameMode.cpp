@@ -9,7 +9,7 @@
 
 namespace
 {
-const TCHAR* SampleCharacter = TEXT("/Game/Blueprints/CBP_SandboxCharacter");
+const TCHAR* SampleCharacter = TEXT("/Game/Blueprints/SandboxCharacter_CMC");
 }
 
 ACourtGameMode::ACourtGameMode()

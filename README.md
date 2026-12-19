@@ -6,7 +6,7 @@ The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the cur
 
 ## Rebuild on Epic's character stack
 
-[unreal-game](unreal-game/) starts the Unreal game again on Epic's skeleton, motion data and animation nodes. Read [the rebuild plan](docs/rebuild.md) for the rules, the four gates and what carries over. Run `./unreal-game/launch.command` or open [Play.command](unreal-game/Play.command). It needs Unreal Engine 5.9 and Xcode. The versions below stay as a record of what we tried.
+[unreal-game](unreal-game/) starts the Unreal game again on Epic's skeleton, motion data and animation nodes. Read [the rebuild plan](docs/rebuild.md) for the rules, the four gates and what carries over. Run `./unreal-game/launch.command` or open [Play.command](unreal-game/Play.command). It needs Unreal Engine 5.9, Xcode and a project made from Epic's Game Animation Sample, as [the plan explains](docs/rebuild.md#run-it). The versions below stay as a record of what we tried.
 
 ## Tennis Athlete Engine on Mac
 

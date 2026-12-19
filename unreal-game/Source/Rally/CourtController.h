@@ -3,6 +3,8 @@
 #include "GameFramework/PlayerController.h"
 #include "CourtController.generated.h"
 
+class UInputMappingContext;
+
 // Faces the net, so a character that moves relative to its controller moves relative to the court.
 UCLASS()
 class ACourtController : public APlayerController
@@ -20,9 +22,14 @@ private:
     {
         double Until;
         float Forward, Right;
+        TArray<FKey> Held;
     };
 
+    UPROPERTY()
+    TObjectPtr<UInputMappingContext> LaptopKeys;
+
     TArray<FStickHold> Stick;
+    TArray<FKey> Held;
     TArray<FString> Trace;
     FString Folder;
     double Clock = 0, Duration = 0;

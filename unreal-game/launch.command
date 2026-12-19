@@ -7,8 +7,11 @@ editor="$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 project="$PWD/Rally.uproject"
 court=("$project" /Game/Academy/California -game -nosplash)
 sharp='r.ScreenPercentage 100,r.DynamicRes.OperationMode 0,r.MotionBlurQuality 0,r.AntiAliasingMethod 1,r.FXAA.Quality 5'
-# seconds:forward:right. Wait, run wide, reverse, stop, half-stick adjust, retreat, return.
-footwork='1:0:0,1.3:0:1,1.3:0:-1,0.9:0:0,0.6:0:0.5,0.6:0:0,1:-1:0,1:1:0,1.3:0:0'
+# seconds:forward:right[:keys held]. Facing the net: wide, reverse, stop, half-stick adjust, retreat, return.
+# Then Epic's free-turning mode: run wide, reverse, stop, sprint wide, reverse, stop.
+footwork='1:0:0,1.3:0:1,1.3:0:-1,0.9:0:0,0.6:0:0.5,0.6:0:0,1:-1:0,1:1:0,1:0:0'
+footwork+=',0.1:0:0:Gamepad_RightThumbstick,1.3:0:1,1.3:0:-1,1:0:0'
+footwork+=',1.5:0:-1:Gamepad_LeftShoulder,1.5:0:1:Gamepad_LeftShoulder,1.3:0:0'
 mode="${1:-play}"
 if (( $# )); then shift; fi
 
@@ -17,8 +20,15 @@ if (( $# )); then shift; fi
   exit 1
 }
 
-# Epic's content stays out of Git. Until the sample is installed, borrow the engine's template mannequin.
-if [[ ! -e Content/Blueprints/CBP_SandboxCharacter.uasset && ! -d Content/Characters/Mannequins ]]; then
+# Epic's content stays out of Git. Clone it from a Game Animation Sample project made in the Launcher,
+# or borrow the engine's template mannequin until one exists.
+sample="${GAME_ANIMATION_SAMPLE:-$HOME/Documents/Unreal Projects/GameAnimationSample}"
+if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && -d $sample/Content/Blueprints ]]; then
+  for folder in Audio Blueprints Characters Input Levels MetaHumans Misc Widgets; do
+    cp -cR "$sample/Content/$folder" Content/
+  done
+fi
+if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && ! -d Content/Characters/Mannequins ]]; then
   mkdir -p Content/Characters
   cp -R "$root/Templates/TemplateResources/High/Characters/Content/Mannequins" Content/Characters/
 fi
