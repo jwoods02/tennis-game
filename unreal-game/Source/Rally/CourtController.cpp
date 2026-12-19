@@ -4,6 +4,8 @@
 #include "CourtCameraManager.h"
 #include "CourtGameMode.h"
 #include "Racket.h"
+#include "Stroke.h"
+#include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Pawn.h"
@@ -35,13 +37,19 @@ void ACourtController::BeginPlay()
         AddTickPrerequisiteActor(Ball);
     }
 
-    // Epic's sample switches between facing the net and turning freely on a middle click, which a laptop lacks.
+    // Our keys sit above Epic's, so the swing takes the jump button. Epic's sample also switches between facing the net
+    // and turning freely on a middle click, which a laptop lacks.
     const TCHAR* Facing = TEXT("/Game/Input/IA_Strafe");
     auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
-    if (Input && FPackageName::DoesPackageExist(Facing))
+    auto* Actions = Cast<UEnhancedInputComponent>(InputComponent);
+    if (Input && Actions)
     {
         LaptopKeys = NewObject<UInputMappingContext>(this);
-        LaptopKeys->MapKey(LoadObject<UInputAction>(nullptr, Facing), EKeys::F);
+        SwingKey = NewObject<UInputAction>(this);
+        LaptopKeys->MapKey(SwingKey, EKeys::SpaceBar);
+        LaptopKeys->MapKey(SwingKey, EKeys::Gamepad_FaceButton_Bottom);
+        Actions->BindAction(SwingKey, ETriggerEvent::Started, this, &ACourtController::Swing);
+        if (FPackageName::DoesPackageExist(Facing)) LaptopKeys->MapKey(LoadObject<UInputAction>(nullptr, Facing), EKeys::F);
         Input->AddMappingContext(LaptopKeys, 1);
     }
 
@@ -74,6 +82,11 @@ void ACourtController::BeginPlay()
     FApp::SetFixedDeltaTime(1. / 60);
     Settle = 120;
     FParse::Value(Flags, TEXT("FilmSettle="), Settle);
+}
+
+void ACourtController::Swing()
+{
+    if (Strokes) Strokes->Swing();
 }
 
 void ACourtController::Replay()
@@ -123,6 +136,8 @@ void ACourtController::PlayerTick(float DeltaTime)
     {
         Holder = Body;
         Racket::Hold(*Body);
+        Strokes = NewObject<UStrokeComponent>(Body);
+        Strokes->RegisterComponent();
     }
     const bool bRunning = Settle <= 0;
     if (bRunning && !Stick.IsEmpty()) Replay();

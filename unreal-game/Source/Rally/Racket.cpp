@@ -5,7 +5,6 @@
 
 namespace
 {
-const FName Bone(TEXT("weapon_r"));
 // The grip in the weapon bone's frame, where the fingers point along -X, +Z runs from little finger to index and the palm faces +Y.
 // Given as the shaft's direction, the string face's normal and the palm point the handle passes through.
 const FTransform Grip(FRotationMatrix::MakeFromXZ(FVector(.34, 0, .94), FVector(0, 1, 0)).ToQuat(), FVector(-6.5, .5, .4));
@@ -22,6 +21,9 @@ FTransform Rod(const FVector& From, const FVector& To, double Radius)
 }
 }
 
+const FName Racket::Bone(TEXT("weapon_r"));
+const FVector Racket::Strings = Grip.TransformPosition(FVector(PalmToCentre, 0, 0));
+
 UStaticMeshComponent* Racket::Hold(APawn& Player)
 {
     TInlineComponentArray<USkeletalMeshComponent*> Meshes(&Player);
@@ -36,7 +38,7 @@ UStaticMeshComponent* Racket::Hold(APawn& Player)
     Racket->RegisterComponent();
 
     // A placeholder in engine shapes, until a modelled racket goes on with Racket->SetStaticMesh in their place.
-    const FLinearColor Strings = FLinearColor::FromSRGBColor(FColor(0xb1, 0xbf, 0xc5));
+    const FLinearColor Gut = FLinearColor::FromSRGBColor(FColor(0xb1, 0xbf, 0xc5));
     const FLinearColor Handle = FLinearColor::FromSRGBColor(FColor(0xe9, 0xea, 0xea));
     const FLinearColor Frame = FLinearColor::FromSRGBColor(FColor(0x16, 0x22, 0x33));
     const FVector Head(PalmToCentre, 0, 0);
@@ -47,6 +49,6 @@ UStaticMeshComponent* Racket::Hold(APawn& Player)
     Court::Shape(*Racket, TEXT("Cylinder"),
         FTransform(FQuat::Identity, Head, FVector(InnerLong + 2 * BeamRadius, InnerShort + 2 * BeamRadius, BeamRadius) / 50), Frame);
     Court::Shape(*Racket, TEXT("Cylinder"), FTransform(FQuat::Identity, Head, FVector(InnerLong / 50, InnerShort / 50, BeamRadius * 1.1 / 50)),
-        Strings);
+        Gut);
     return Racket;
 }

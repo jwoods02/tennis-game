@@ -125,7 +125,10 @@ The character and its controls are Epic's. Up on the stick is always towards the
 | Walk, on and off | Right shoulder | Left Ctrl |
 | Face the net or turn freely | Click the right stick | F |
 | Change camera | D-pad up | V |
+| Swing | A | Space |
 
-The player starts facing the net and sidesteps. Sprint only works towards the net in that mode, so turn freely before sprinting wide. Epic's other actions still work, including jump on Space or A and ragdoll on R or X.
+The player starts facing the net and sidesteps. Sprint only works towards the net in that mode, so turn freely before sprinting wide. Epic's other actions still work, including ragdoll on R or X. The swing takes the jump button.
 
-`-Pawn=/Game/Path/To/Blueprint` plays a different character, such as `/Game/Blueprints/SandboxCharacter_Mover`, and `-Pawn=StandIn` forces the placeholder. `-Trace` records a session you play yourself to `Saved/Film/trace.csv`. `-Stick=seconds:forward:right:Key,...` replaces the film's routine.
+A ball machine feeds six balls in a fixed order, the next one 0.8 s after the last is dead. Press swing while a ball is coming. The clip starts when its lead-in fits the ball's arrival, plays faster if you pressed late, and Epic's motion warping slides the root up to 60 cm so the strings meet the ball. If they get within 40 cm the ball goes back, aimed left or right by the stick. The swing clips are `/Game/Tennis/Strokes/Forehand` and `Backhand`, and contact is taken as the moment the racket head moves fastest. With no clip there is no swing.
+
+`-Pawn=/Game/Path/To/Blueprint` plays a different character, such as `/Game/Blueprints/SandboxCharacter_Mover`, and `-Pawn=StandIn` forces the placeholder. `-Trace` records a session you play yourself to `Saved/Film/trace.csv`. `-Stick=seconds:forward:right:Key,...` replaces the film's routine. `-Forehand=` and `-Backhand=` try another animation as the swing, and `-NoFeed` stops the ball machine.

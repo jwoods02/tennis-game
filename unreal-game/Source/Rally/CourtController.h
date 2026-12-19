@@ -4,7 +4,9 @@
 #include "CourtController.generated.h"
 
 class ACourtBall;
+class UInputAction;
 class UInputMappingContext;
+class UStrokeComponent;
 
 // Faces the net, so a character that moves relative to its controller moves relative to the court.
 UCLASS()
@@ -30,7 +32,13 @@ private:
     TObjectPtr<UInputMappingContext> LaptopKeys;
 
     UPROPERTY()
+    TObjectPtr<UInputAction> SwingKey;
+
+    UPROPERTY()
     TObjectPtr<ACourtBall> Ball;
+
+    UPROPERTY()
+    TObjectPtr<UStrokeComponent> Strokes;
 
     TWeakObjectPtr<APawn> Holder;
     TArray<FStickHold> Stick;
@@ -41,6 +49,7 @@ private:
     int32 Settle = 0, Frame = 0;
     bool bFilm = false, bTrace = false;
 
+    void Swing();
     void Replay();
     void Record();
 };
