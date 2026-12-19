@@ -40,10 +40,10 @@ void Rally::SetFeed()
     Plan.Lead=.49;
     Plan.PathScale=.78;
     double Best=BIG_NUMBER;
-    for (int I : Bank.Arms[1])
+    for (int I : Bank.Strokes[1])
     {
         const auto& C=Bank.Clips[I];
-        if (C.Kind!=MotionKind::Drive) continue;
+        if (C.Kind!=MotionKind::Drive || C.QualityCost>15.) continue;
         const FVector Reach=C.Palm+C.Shaft*Racquet::PalmToCenter+FVector(BallRadius,0,0);
         const FVector Hand=C.At(-G.Duration).Joint(19)+C.Position(-G.Duration)*Plan.PathScale;
         const double Cost=FVector::Dist(Reach,FVector(47,96,G.Contact.Z))+.11*C.Entry.Size2D()+
@@ -56,7 +56,6 @@ void Rally::SetFeed()
     }
     Plan.Target=G.Contact-Plan.PredictedReach;
     Plan.Target.Z=0;
-    G.Motion.ContactRoot=Plan.Target;
     G.Player=Plan.Target+Plan.Path(Bank,-G.Duration);
     G.Velocity=Plan.Pace(Bank,-G.Duration);
     const auto& C=Bank.Clips[Plan.Shot];
@@ -67,6 +66,7 @@ void Rally::SetFeed()
     G.Racket=RacketImpact::Solve(G.B,Intended,1);
     G.Racket.Axis=FVector::VectorPlaneProject(C.Shaft,G.Racket.Normal).GetSafeNormal();
     G.Racket.Centre=G.Contact-G.Racket.Normal*BallRadius;
+    G.Motion.Arc.Fit(Plan,C,G.Duration,Plan.Target,Plan.Pace(Bank,0.),G.Racket);
     for (int I=0;I<TossSteps;++I) G.B.Fly(-Step);
 }
 

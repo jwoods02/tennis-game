@@ -306,10 +306,13 @@ void FMovementLab::CheckGraph(const Tennis::RecordedRally& Animation,const Tenni
         Record(Handle.GetLocation());
         Record(Handle.TransformPosition(FVector(Tennis::Racquet::PalmToCenter,0,0)));
         Record(Handle.GetRotation().GetAxisY());
+        for (const TCHAR* Bone : {TEXT("thigh_l"),TEXT("calf_l"),TEXT("foot_l"),TEXT("thigh_r"),TEXT("calf_r"),
+            TEXT("foot_r"),TEXT("lowerarm_l"),TEXT("lowerarm_r")})
+            Record(Player->GetSocketLocation(Bone));
         const auto& M=Game.Motion;
         UE_LOG(LogTemp,Log,TEXT("AthletePose %d %d %d %d %.4f %.3f %.1f %d %d%s"),int(Far),Frames,
             Animation.PointNumber(),int(M.Action),M.PhaseTime(Game),Instance->ActionWeight,Game.Velocity.Size2D(),
-            M.Plan.Shot,M.Plan.Stride,*Sample);
+            M.Plan.Shot,M.Support,*Sample);
     }
     if (Frames%30==0)
         UE_LOG(LogTemp,Log,TEXT("GraphPose %d %d %s %.3f %.3f %.3f %.3f %.3f"),int(Far),Frames,*Database,Time,

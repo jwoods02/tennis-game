@@ -50,7 +50,7 @@ FVector TennisAthlete::Target(const Practice& G) const
     const double Forward=FMath::Clamp(G.Aim.X,-1.,1.);
     const double Across=FMath::SmoothStep(.47,.99,FMath::Abs(Aim));
     const double Cross=FMath::SmoothStep(15.,278.,-G.Contact.Y*Aim);
-    const double Pressure=FMath::Max(Plan.TravelWeight,FMath::SmoothStep(.74,1.15,Plan.Demand));
+    const double Pressure=FMath::Max(Plan.Pressure,FMath::SmoothStep(.74,1.15,Plan.Demand));
     const double Angle=Lob ? 0. : Across*(Touch ? .81+.19*Cross : .16+.54*Cross);
     const double Margin=G.Assist ? G.Help().Margin : 0.;
     const double Depth=Shape.Depth+(Lob ? 128. : 184.)*Forward-Angle*(Touch ? 316. : 201.)-
@@ -110,16 +110,15 @@ void TennisAthlete::StrikePath(Practice& G) const
     R.Velocity=(Twist.RotateVector(R.Velocity)*(1.-Loss)+G.Velocity*(Lob ? .018 : .083)).GetClampedToMaxSize(3650.);
     const auto& C=G.Settings.Athletes->Clips[Plan.Shot];
     const FVector Axis=FVector::VectorPlaneProject(C.Shaft,R.Normal).GetSafeNormal();
-    const double Tilt=FMath::Clamp((Reach.Z-101.)/130.,-.54,.59);
-    const FVector Along=FVector::CrossProduct(FVector::UpVector,R.Normal).GetSafeNormal()*G.Side;
-    const FVector Raised=Along*FMath::Sqrt(1.-Tilt*Tilt)+(R.Normal^Along)*(G.Side*Tilt);
-    R.Axis=FMath::Lerp(Axis,Raised,.57).GetSafeNormal();
+    R.Axis=Axis;
     const FVector Vertical=(R.Normal^R.Axis)*G.Side;
     FVector Offset=R.Axis*(Gap*.19+Delta.X*.067)+Vertical*(FMath::Clamp(Timing,-3.,3.)*3.6+2.1*Unsteady+Height);
     const double Adjust=(G.Assist ? G.Help().Centre : 5.)*(.46+.54*G.Balance);
     Offset-=Offset.GetClampedToMaxSize(Adjust);
-    R.Offset=Offset.Size();
-    R.Centre=G.Contact-R.Normal*BallRadius-Offset;
+    const auto Contact=G.Contact-R.Normal*BallRadius;
+    R.Centre=Contact-Offset;
+    G.Motion.Arc.Fit(Plan,C,FMath::Min(.19,G.Duration),G.Player,G.Velocity,R);
+    R.Offset=FVector::Dist(Contact,R.Centre);
     G.Racket=R;
     G.Delivery={R.Velocity.Size2D(),R.Velocity.Z/FMath::Max(1.,R.Velocity.Size2D())};
     G.Quality=Control*(1.-.6*FMath::SmoothStep(1.,12.,R.Offset));

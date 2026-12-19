@@ -56,7 +56,7 @@ void TennisAthlete::Commit(Practice& G)
     if (G.Controlled)
     {
         G.Charge=FMath::Min(.34,G.Charge);
-        if (G.Duration>.44 && Plan.TravelWeight<.46 && Plan.Form!=StrokeForm::Stretch)
+        if (G.Duration>.44 && Plan.Pressure<.46 && Plan.Form!=StrokeForm::Stretch)
         {
             const auto Full=Plan;
             Intercept(G,LastIntent);
@@ -65,7 +65,7 @@ void TennisAthlete::Commit(Practice& G)
         const auto& Clip=G.Settings.Athletes->Clips[Plan.Shot];
         for (double T=FMath::Max(.155,Plan.Exit-.115);T<Plan.Exit;T+=.01)
         {
-            if (Plan.TravelWeight>.38 || !Clip.At(T*Plan.Rate).Support()) continue;
+            if (Plan.Pressure>.38 || !Clip.At(T*Plan.Rate).Support()) continue;
             Plan.Exit=T;
             break;
         }

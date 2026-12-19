@@ -52,6 +52,7 @@ void ABaselineGameMode::PlaySamples(UAudioComponent& Channel,const TArray<int16>
         for (int I=0;I<Samples.Num();++I)
             Soundtrack[Start+I]=int16(FMath::Clamp(int(Soundtrack[Start+I])+Samples[I],-32767,32767));
     }
+    if (FApp::IsUnattended()) return;
     Channel.Stop();
     auto* Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(Hz);

@@ -22,6 +22,7 @@ struct GrippingHand
 };
 
 bool LoadSkin();
-void HoldRecordedRacket(HumanPose& Body, Pose& Racket);
+FVector RecordedHandle(const HumanPose& Body,FVector Axis,double Support);
+void HoldRecordedRacket(HumanPose& Body, Pose& Racket,bool FollowWrist=false);
 void DrawSkin(Surface& Target, const HumanPose& Pose, bool Far);
 }

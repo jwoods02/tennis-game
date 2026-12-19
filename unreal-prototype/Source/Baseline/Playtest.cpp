@@ -49,8 +49,12 @@ void ABaselineGameMode::Record(const TCHAR* Kind,bool Far,FVector Stick)
         {
             Json->WriteValue(TEXT("form"),Tennis::Name(Plan.Form));
             Json->WriteValue(TEXT("source"),Bank.Clips[Plan.Shot].Source());
-            if (Plan.Stride!=INDEX_NONE) Json->WriteValue(TEXT("stride"),Bank.Clips[Plan.Stride].Source());
-            Json->WriteValue(TEXT("strideWeight"),Plan.TravelWeight);
+            Json->WriteValue(TEXT("pressure"),Plan.Pressure);
+            Json->WriteValue(TEXT("playRate"),Plan.Rate);
+            Json->WriteValue(TEXT("pathScale"),Plan.PathScale);
+            Json->WriteValue(TEXT("hipShiftCm"),M.Arc.Shift.Size());
+            Json->WriteValue(TEXT("fitErrorCm"),M.Arc.Error);
+            Json->WriteValue(TEXT("velocityErrorMps"),M.Arc.SpeedError*.01);
             Json->WriteValue(TEXT("demand"),Plan.Demand);
             Json->WriteValue(TEXT("releaseLeadMs"),M.ShotLead*1000.);
             Json->WriteValue(TEXT("exitMs"),Plan.Exit*1000.);

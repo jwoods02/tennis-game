@@ -163,9 +163,8 @@ void TennisAthlete::UpdateBody(Practice& G,FVector Desired,FVector Before)
     double Sample=0;
     if (Weight>.48)
     {
-        const bool Stride=Plan.TravelWeight>.52;
-        Clip=&G.Settings.Athletes->Clips[Stride ? Plan.Stride : Plan.Shot];
-        Sample=T*(Stride ? Plan.StrideRate : Plan.Rate);
+        Clip=&G.Settings.Athletes->Clips[Plan.Shot];
+        Sample=T*Plan.Rate;
     }
     else if (G.TurnPlant.Active())
     {
@@ -184,8 +183,7 @@ void TennisAthlete::UpdateBody(Practice& G,FVector Desired,FVector Before)
         const auto& F=Clip->At(Sample);
         Support=F.Support();
         const FVector Pelvis=F.Joint(10)-F.Joint(9);
-        const auto& Upper=Weight>.48 ? G.Settings.Athletes->Clips[Plan.Shot].At(T*Plan.Rate) : F;
-        const FVector Across=Upper.Joint(4)-Upper.Joint(3);
+        const FVector Across=F.Joint(4)-F.Joint(3);
         HipGoal=FMath::Atan2(-Pelvis.X,Pelvis.Y);
         ShoulderGoal=FMath::Atan2(-Across.X,Across.Y);
     }

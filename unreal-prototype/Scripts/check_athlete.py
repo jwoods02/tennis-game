@@ -112,7 +112,7 @@ def rendered_contacts(log, poses):
 def audit(log):
     require("Tennis graph passed" in log, "Native graph check did not pass")
     contacts(log)
-    rows = samples(log, "AthletePose", (0, 1), 48)
+    rows = samples(log, "AthletePose", (0, 1), 72)
     require(len(rows) >= 600, "Missing athlete skeletal traces")
     for side in (0, 1):
         athlete(rows, side)
@@ -123,7 +123,8 @@ def audit(log):
     require(feeds and all(e["hits"] == 0 and e["actor"] == "cpu" for e in feeds), "Invalid opening feed")
     require(all(e["engine"] == "athlete" and e["source"] for e in shots), "Missing stroke provenance")
     moving = [e for e in shots if e["speedMps"] > 2.14]
-    require(any(e.get("stride") for e in moving), "No running stroke")
+    require(any(e["form"] in ("Running", "Stretch") for e in shots), "No running stroke")
+    require(all("stride" not in e and .87 <= e["playRate"] <= 1.22 for e in shots), "Invalid full-body stroke")
     print(f"{len(feeds)} openings · {len(shots)} returns from {len({e['source'] for e in shots})} "
           f"captures · {len(moving)} contacts above 2.14 m/s")
 
