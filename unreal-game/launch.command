@@ -16,7 +16,7 @@ mode="${1:-play}"
 if (( $# )); then shift; fi
 
 [[ $mode == (play|forehand|film|editor|studio) ]] || {
-  print -u2 'Usage: launch.command [play | forehand | film [name] | editor | studio] [engine flags]'
+  print -u2 'Usage: launch.command [play | forehand [vNNN] | film [name] | editor | studio] [engine flags]'
   exit 1
 }
 
@@ -44,6 +44,11 @@ if [[ $mode == forehand || ( $mode == film && ${1:-} == 4F4 ) ]]; then
     exit 1
   }
   clip=${takes[1]:r}
+  if [[ $mode == forehand && ${1:-} == v<-> ]]; then
+    clip="${clip:h}/A_4F4_$1"
+    [[ -f "$clip.uasset" ]] || { print -u2 "No local 4F4 bake named $1."; exit 1; }
+    shift
+  fi
   print "Forehand drill with ${clip:t}"
   court+=(-ForehandDrill "-Forehand=/Game/${clip#Content/}" -Backhand=None)
   if [[ $mode == film ]]; then

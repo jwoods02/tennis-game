@@ -10,6 +10,8 @@ BODY = "/Game/Characters/Mannequins/Rigs/CR_Mannequin_Body"
 RATE = 100
 COUNT = 85
 BASELINE = -1330
+ORIGINAL = "LS_4F4"
+TAKE = "LS_4F4_Take"
 assets = unreal.EditorAssetLibrary
 editor = unreal.LevelSequenceEditorBlueprintLibrary
 rigs = unreal.ControlRigSequencerLibrary
@@ -123,7 +125,7 @@ def setup(mesh, clip):
 
 def current():
     sequence = editor.get_current_level_sequence()
-    if not sequence or sequence.get_path_name() != f"{FOLDER}/LS_4F4.LS_4F4":
+    if not sequence or not re.fullmatch(rf"{FOLDER}/{ORIGINAL}(?:_Take\d+)?", sequence.get_path_name().split(".")[0]):
         raise RuntimeError("Open 4F4 in Sequencer first.")
     return sequence
 
@@ -186,15 +188,16 @@ def marker(sequence):
     raise RuntimeError("Add a Contact mark in Sequencer first.")
 
 
-def contact():
-    index = marker(current())
+def phase(name):
+    sequence = current()
+    index = {"Start": sequence.get_playback_start(), "Coil": 17, "Plant": 32,
+             "Contact": marker(sequence), "Finish": COUNT - 1}[name]
     seek(index)
-    return f"Contact   /   frame {index}   ·   {index / RATE:.2f} s"
+    return f"{name}   /   frame {index}   ·   {(index - sequence.get_playback_start()) / RATE:.2f} s"
 
 
 def play(speed):
-    current()
-    seek(0)
+    seek(current().get_playback_start())
     editor.set_playback_speed(speed)
     editor.play()
     return "Real time" if speed == 1 else "Quarter speed"
@@ -203,27 +206,97 @@ def play(speed):
 def view(angle):
     current()
     focus = unreal.Vector(BASELINE + 50, 12, 90)
-    offset = {"Court": (-202, 166, 50), "Side": (0, 280, 15), "Front": (186, 176, 22)}[angle]
+    offset = {"Court": (-202, 166, 50), "Side": (0, 280, 15), "Front": (186, 176, 22),
+              "Overhead": (-1, 0, 285)}[angle]
     camera = focus + unreal.Vector(*offset)
     rotation = unreal.MathLibrary.find_look_at_rotation(camera, focus)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(camera, rotation)
     return angle + " view"
 
 
-def open_studio():
-    if not assets.does_asset_exist(MESH) or not assets.does_asset_exist(BODY):
-        raise RuntimeError("Launch studio with Game Animation Sample and the template mannequin installed.")
-    path = FOLDER + "/LS_4F4"
-    if assets.does_asset_exist(path):
-        sequence = unreal.load_asset(path)
-        editor.open_level_sequence(sequence)
-    else:
-        mesh = unreal.load_asset(MESH)
-        sequence = setup(mesh, source(mesh))
-    contact()
+def latest_number(prefix):
+    versions = [int(m[1]) for path in assets.list_assets(FOLDER, False) if (m := re.search(rf"/{prefix}(\d+)\.", path))]
+    return max(versions, default=0)
+
+
+def show(sequence):
+    editor.open_level_sequence(sequence)
+    phase("Contact")
     preview(sequence)
     view("Court")
-    return "Paused at estimated contact. Toggle rig to edit in Sequencer."
+    return f"{sequence.get_name()}   ·   Contact at {(marker(sequence) - sequence.get_playback_start()) / RATE:.2f} s"
+
+
+def open_studio(latest=False):
+    if not assets.does_asset_exist(MESH) or not assets.does_asset_exist(BODY):
+        raise RuntimeError("Launch studio with Game Animation Sample and the template mannequin installed.")
+    number = latest_number(TAKE) if latest else 0
+    if number:
+        return show(unreal.load_asset(f"{FOLDER}/{TAKE}{number:03}"))
+    original = FOLDER + "/" + ORIGINAL
+    if assets.does_asset_exist(original):
+        return show(unreal.load_asset(original))
+    mesh = unreal.load_asset(MESH)
+    return show(setup(mesh, source(mesh)))
+
+
+def new_take(turn, width, finish):
+    if not (16 <= turn <= 30 and 48 <= width <= 72 and 12 <= finish <= 30):
+        raise ValueError("Check turn, stance and finish settings.")
+    original = FOLDER + "/" + ORIGINAL
+    base = unreal.load_asset(original)
+    if not base or base.get_playback_start() != 0 or base.get_playback_end() != COUNT:
+        raise RuntimeError("Open the original 85-frame 4F4 sequence first.")
+    if marker(base) + turn > 80 or COUNT - 1 + finish - marker(base) > 70:
+        raise ValueError("Shorten the turn or finish to fit the game's playback window.")
+    name = f"{TAKE}{latest_number(TAKE) + 1:03}"
+    sequence = assets.duplicate_asset(original, f"{FOLDER}/{name}")
+    if not sequence:
+        raise RuntimeError("Could not duplicate 4F4.")
+    editor.open_level_sequence(sequence)
+    editor.pause()
+    tracks = binding_for(sequence).get_tracks()
+    rig = next(t for t in tracks if isinstance(t, unreal.MovieSceneControlRigParameterTrack)).get_sections()[0]
+    transform = next(t for t in tracks if isinstance(t, unreal.MovieScene3DTransformTrack)).get_sections()[0]
+    channels = {str(c.get_editor_property("channel_name")): c for c in rig.get_all_channels()}
+
+    def key(frame, control, **values):
+        for axis, value in values.items():
+            prop = "Location" if axis[0] == "T" else "Rotation"
+            channel = channels[f"{control}_ctrl.{prop}.{axis[1]}"]
+            channel.add_key(unreal.FrameNumber(frame), value, interpolation=unreal.MovieSceneKeyInterpolation.LINEAR)
+
+    end = COUNT - 1 + finish
+    with unreal.ScopedEditorTransaction("Shape the 4F4 turn and finish"):
+        sequence.get_movie_scene().modify()
+        sequence.set_playback_start(-turn)
+        sequence.set_playback_end(end + 1)
+        sequence.set_view_range(-turn / RATE - .04, end / RATE + .04)
+        for section in (rig, transform):
+            section.modify()
+            section.set_range(-turn, end + 1)
+
+        # 4F4 starts mid-step. The loaded right foot is 27 cm out and the left control rests 15 cm out.
+        lift = -round(turn * .55)
+        for frame in (-turn, lift):
+            key(frame, "foot_l_ik", TX=width - 42, TY=-2, TZ=0, RX=0, RZ=15)
+        key(-turn, "foot_r_ik", RX=0, RZ=-28)
+        key(-turn, "leg_l_pv_ik", TX=1, TY=17, TZ=30)
+        key(-turn, "body", RZ=14, TZ=-16)
+        key(lift, "body", RZ=42, TZ=-18)
+        key(-turn, "head", RZ=-9)
+        key(-turn, "neck_02", RZ=-5)
+        key(-turn, "neck_01", RZ=-4)
+
+        key(end, "body", TZ=-14, RZ=-8)
+        key(end, "foot_l_ik", TX=14, TY=3, TZ=0, RX=0, RZ=4)
+    editor.refresh_current_level_sequence()
+    editor.force_update()
+    if not assets.save_loaded_asset(sequence, False):
+        raise RuntimeError(f"Could not save {name}.")
+    show(sequence)
+    seek(lift)
+    return f"{name}   ·   Paused before the step. Play to review, then bake."
 
 
 def match_foot_targets(clip):
@@ -241,9 +314,10 @@ def match_foot_targets(clip):
 def bake():
     sequence = current()
     editor.pause()
-    index = marker(sequence)
-    versions = [int(m[1]) for path in assets.list_assets(FOLDER, False) if (m := re.search(r"/A_4F4_v(\d+)\.", path))]
-    number = max(versions, default=0) + 1
+    index = marker(sequence) - sequence.get_playback_start()
+    if not 0 < index < sequence.get_playback_end() - sequence.get_playback_start():
+        raise ValueError("Move Contact inside the playback range before baking.")
+    number = latest_number("A_4F4_v") + 1
     clip = animation(f"A_4F4_v{number:03}", unreal.load_asset(MESH))
     options = unreal.AnimSeqExportOption()
     options.record_in_world_space = False
@@ -251,5 +325,6 @@ def bake():
         raise RuntimeError("Animation export failed")
     # The sample's Leg IK pins the visible feet to these targets after the montage plays.
     match_foot_targets(clip)
+    assets.set_metadata_tag(clip, "StrokeStudioSequence", sequence.get_path_name())
     finish(clip, index)
     return f"Saved {clip.get_name()} in StrokeStudio/Forehand"

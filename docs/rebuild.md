@@ -27,7 +27,7 @@ James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
 2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both swings are first Kimodo takes that he has not approved as motion.
-3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** The [4F4 drill](#forehand-playtest) tests the captured part of that stroke.
+3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** James found the first [4F4 drill](#forehand-playtest) passable. He wanted a clearer side-on turn, tennis stance, coil and follow-through. Entering the swing from movement felt rushed. The [first Studio take](#editing-the-turn-and-finish) is a candidate for comparison.
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
 
@@ -86,7 +86,7 @@ Open [Play Forehands.command](../unreal-game/Play%20Forehands.command) or run `.
 
 1. Start with the stick centred. Tap **Space** or **A on the controller** as the incoming ball crosses the net, before it bounces. The game queues the stroke and times it to the feed.
 2. Watch the step, the racket at contact and the blend back into movement. Toggle **V** or **D-pad up** for a closer view. Then try moving a little before pressing swing and steering the return with the stick.
-3. The machine repeats the same feed to the forehand side. The captured step takes the player forward, so the drill resets the player when the ball dies. That reset is temporary. The capture starts partway through preparation and ends in the follow-through. A tennis ready stance, full turn and recovery are still missing.
+3. The machine repeats the same feed to the forehand side. The captured step takes the player forward, so the drill resets the player when the ball dies. That reset is temporary. A ready stance during movement and a tennis recovery are still missing.
 
 The launcher's `-Forehand=` override selects the local clip and `-Backhand=None` disables the other wing. [Play.command](../unreal-game/Play.command) still runs the six mixed feeds and the original Kimodo swings.
 
@@ -94,13 +94,15 @@ Run `./launch.command film 4F4` for two scripted attempts, first with Space, the
 
 On 19 December, the corrected local bake `A_4F4_v002` returned both feeds at 60 fps. The strings were 1 cm and 5 cm from planned contact horizontally, level on the first shot and 4 cm low on the second. The player moved about 67 cm forward before the reset. These are measurements of two centred attempts. James still decides whether the motion works in play.
 
+To compare takes on this Mac, run `./launch.command forehand v002 -Close` for that baseline and `./launch.command forehand v003 -Close` for the first Studio edit. Numbers are local to each machine. Start with an early press on both. Then try pressing as the ball bounces. The runtime can speed a late swing up to 1.5× and skip the opening frames. Compare that separately from how the player steps into the ball from a run.
+
 ## Stroke Studio
 
 Run `./launch.command studio` from `unreal-game`. In an open Rally editor use **Window → Stroke Studio**. The first import needs the Game Animation Sample, Epic's template mannequin, NumPy and SciPy in Unreal Python and the [3DTennisDS](optical-capture.md) archive at `unreal-prototype/Saved/Optical/raw/tp4_fhb.zip`. No generation or model login is needed.
 
 The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
 
-Open **4F4** to inspect the step into the forehand, strike and follow-through. Sequencer has 85 samples at 100 Hz. **Contact** jumps to frame 49, the nearest sample to the estimated strike. Use **Play ¼×** and the three views to judge the swing. **Toggle rig** shows Epic's body controls. Select a control in Animation Mode, scrub, change its pose, key it in Sequencer and save the sequence. Move the Contact mark if you change the timing.
+The panel opens the latest take, falling back to **Original 4F4**. The capture has 85 samples at 100 Hz. **Contact** jumps to frame 49, the nearest sample to the estimated strike. Use **Play ¼×** and the four views to judge the swing. **Toggle rig** shows Epic's body controls. Select a control in Animation Mode, scrub, change its pose, key it in Sequencer and save the sequence. Move the Contact mark if you change the timing.
 
 All assets below stay local under `/Game/Generated/StrokeStudio/Forehand`.
 
@@ -108,11 +110,24 @@ All assets below stay local under `/Game/Generated/StrokeStudio/Forehand`.
 | --- | --- |
 | `A_4F4_Source` | The original import on the UEFN mannequin. It uses the trial's segment frames, root travel and racket markers. The hand grip is posed because there are no finger tracks. |
 | `LS_4F4` | The editable Control Rig sequence. Reopening it preserves saved edits. The preview actor carries the game racket. |
+| `LS_4F4_Take001` and later | An editable copy with extra Control Rig keys before and after the capture. Each new take starts from `LS_4F4`. |
 | `A_4F4_v001` and later | **Bake new animation** writes a new numbered clip with root motion and the Contact marker. It leaves the game forehand alone. |
 
 The mannequin has different proportions from the player. Check the wrist, feet and contact point by eye. The sample's leg solver follows separate foot targets during gameplay. The first export left those targets in the standing pose and lost the step in play. Baking now uses Epic's Copy Bones modifier to match each target to its animated foot. Check the result in the [drill](#forehand-playtest) before promoting a clip.
 
 See [how much of Studio can use Unreal directly](development-philosophy.md#stroke-studio) before expanding the editor.
+
+### Editing the turn and finish
+
+4F4 starts mid-step. The front foot is already up and the shoulder line has turned about 116° from the baseline. The original racket-tip marker is about 187 cm above the court. On the mannequin the tip is about 178 cm high at the same shaft angle. The high takeback is in the recording.
+
+In the original 0.84 s clip, Unreal spends 0.20 s blending in. The 0.30 s blend out can start just 0.05 s after contact. Studio adds time for the player to turn into the captured pose and settle after the follow-through. These keyframes were authored for 4F4 on Epic's body rig. They are estimates outside the recording.
+
+1. Set **Turn** and **Finish** in frames (10 ms each) and **Stance** in centimetres of side-to-side ankle separation at the start. The defaults add 28 frames, start 62 cm apart and add 22 frames at the end.
+2. Click **Create editable take**. It saves a new copy. Compare **Original 4F4** and **Latest take** at **Start**, **Coil**, **Plant**, **Contact** and **Finish**. Use **Overhead** to see the foot line and shoulder turn. Adjust individual keys on the copy in Sequencer.
+3. Save the sequence, click **Bake new animation** and relaunch the drill. The default edit runs from frame −28 through 106. The contact key stays at frame 49, which puts the baked marker at 0.77 s of 1.34 s. Each animation records its source sequence in the `StrokeStudioSequence` metadata tag.
+
+The first edit returned the centred feed at 1× in the close camera. The sampled feet, hips, racket and root matched the original bake through all 85 captured frames. The step from ordinary locomotion into a tennis stance and the recovery after the shot still need dedicated movement clips.
 
 ## Generating what is missing
 
@@ -230,7 +245,7 @@ From `unreal-game`:
 | Command | What it does |
 | --- | --- |
 | `./launch.command` | Play the six mixed feeds. |
-| `./launch.command forehand` | Play the latest local 4F4 bake on a repeated feed. |
+| `./launch.command forehand [vNNN]` | Play the latest local 4F4 bake or a specific version on a repeated feed. |
 | `./launch.command film 4F4` | Record the [forehand playtest](#forehand-playtest) from both cameras. |
 | `./launch.command studio` | Open the Stroke Studio panel in Unreal. |
 | `./launch.command film [name]` | Film the stick routine to `Saved/Film/name.mp4` with no sound, and print the movement numbers. Add `-Close` for the close camera. |

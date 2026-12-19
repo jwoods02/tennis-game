@@ -6,6 +6,8 @@
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SSpinBox.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -14,6 +16,7 @@ class FStrokeStudioModule : public IModuleInterface
 {
     TWeakPtr<SDockTab> Tab;
     TSharedPtr<STextBlock> Status;
+    TSharedPtr<SSpinBox<int32>> Turn, Width, Finish;
     FTSTicker::FDelegateHandle Startup;
 
     void StartupModule() override
@@ -83,6 +86,19 @@ class FStrokeStudioModule : public IModuleInterface
             .OnClicked_Lambda([this, Action] { return Run(Action); });
     }
 
+    TSharedRef<SWidget> Setting(const FText& Label, TSharedPtr<SSpinBox<int32>>& Field, int32 Value, int32 Low, int32 High)
+    {
+        return SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(Label)]
+            + SHorizontalBox::Slot().AutoWidth()
+            [
+                SNew(SBox).WidthOverride(74)
+                [
+                    SAssignNew(Field, SSpinBox<int32>).Value(Value).MinValue(Low).MaxValue(High).Delta(1)
+                ]
+            ];
+    }
+
     void Open()
     {
         if (!Tab.IsValid())
@@ -97,20 +113,48 @@ class FStrokeStudioModule : public IModuleInterface
                 ]
                 + SScrollBox::Slot().Padding(12, 4, 12, 10)
                 [
-                    SNew(STextBlock).Text(INVTEXT("Lublin 3DTennisDS    ·    85 samples    ·    100 Hz"))
+                    SNew(STextBlock).Text(INVTEXT("Lublin 3DTennisDS    ·    100 Hz"))
                     .ColorAndOpacity(FLinearColor(.48f, .81f, .74f)).AutoWrapText(true)
                 ]
                 + SScrollBox::Slot().Padding(8, 0)
                 [
                     SNew(SUniformGridPanel).SlotPadding(FMargin(3))
-                    + SUniformGridPanel::Slot(0, 0)[Button(INVTEXT("Open 4F4"), TEXT("open_studio()"))]
-                    + SUniformGridPanel::Slot(1, 0)[Button(INVTEXT("Contact"), TEXT("contact()"))]
+                    + SUniformGridPanel::Slot(0, 0)[Button(INVTEXT("Original 4F4"), TEXT("open_studio()"))]
+                    + SUniformGridPanel::Slot(1, 0)[Button(INVTEXT("Latest take"), TEXT("open_studio(True)"))]
                     + SUniformGridPanel::Slot(0, 1)[Button(INVTEXT("Play  1×"), TEXT("play(1)"))]
                     + SUniformGridPanel::Slot(1, 1)[Button(INVTEXT("Play  ¼×"), TEXT("play(.25)"))]
-                    + SUniformGridPanel::Slot(0, 2)[Button(INVTEXT("Court view"), TEXT("view('Court')"))]
-                    + SUniformGridPanel::Slot(1, 2)[Button(INVTEXT("Side view"), TEXT("view('Side')"))]
-                    + SUniformGridPanel::Slot(0, 3)[Button(INVTEXT("Front view"), TEXT("view('Front')"))]
-                    + SUniformGridPanel::Slot(1, 3)[Button(INVTEXT("Toggle rig"), TEXT("toggle_rig()"))]
+                    + SUniformGridPanel::Slot(0, 2)[Button(INVTEXT("Court"), TEXT("view('Court')"))]
+                    + SUniformGridPanel::Slot(1, 2)[Button(INVTEXT("Side"), TEXT("view('Side')"))]
+                    + SUniformGridPanel::Slot(0, 3)[Button(INVTEXT("Front"), TEXT("view('Front')"))]
+                    + SUniformGridPanel::Slot(1, 3)[Button(INVTEXT("Overhead"), TEXT("view('Overhead')"))]
+                ]
+                + SScrollBox::Slot().Padding(12, 12, 12, 4)
+                [
+                    SNew(STextBlock).Text(INVTEXT("Inspect the stroke")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+                ]
+                + SScrollBox::Slot().Padding(8, 0)
+                [
+                    SNew(SUniformGridPanel).SlotPadding(FMargin(3))
+                    + SUniformGridPanel::Slot(0, 0)[Button(INVTEXT("Start"), TEXT("phase('Start')"))]
+                    + SUniformGridPanel::Slot(1, 0)[Button(INVTEXT("Coil"), TEXT("phase('Coil')"))]
+                    + SUniformGridPanel::Slot(0, 1)[Button(INVTEXT("Plant"), TEXT("phase('Plant')"))]
+                    + SUniformGridPanel::Slot(1, 1)[Button(INVTEXT("Contact"), TEXT("phase('Contact')"))]
+                    + SUniformGridPanel::Slot(0, 2)[Button(INVTEXT("Finish"), TEXT("phase('Finish')"))]
+                    + SUniformGridPanel::Slot(1, 2)[Button(INVTEXT("Toggle rig"), TEXT("toggle_rig()"))]
+                ]
+                + SScrollBox::Slot().Padding(12, 12, 12, 4)
+                [
+                    SNew(STextBlock).Text(INVTEXT("New take from 4F4")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+                ]
+                + SScrollBox::Slot().Padding(12, 3)[Setting(INVTEXT("Turn  (frames)"), Turn, 28, 16, 30)]
+                + SScrollBox::Slot().Padding(12, 3)[Setting(INVTEXT("Stance  (cm)"), Width, 62, 48, 72)]
+                + SScrollBox::Slot().Padding(12, 3)[Setting(INVTEXT("Finish  (frames)"), Finish, 22, 12, 30)]
+                + SScrollBox::Slot().Padding(11, 8, 11, 0)
+                [
+                    SNew(SButton).Text(INVTEXT("Create editable take")).HAlign(HAlign_Center).ContentPadding(FMargin(5, 6))
+                    .OnClicked_Lambda([this] {
+                        return Run(FString::Printf(TEXT("new_take(%d, %d, %d)"), Turn->GetValue(), Width->GetValue(), Finish->GetValue()));
+                    })
                 ]
                 + SScrollBox::Slot().Padding(11, 8)
                 [
@@ -125,7 +169,7 @@ class FStrokeStudioModule : public IModuleInterface
             auto Manager = FModuleManager::GetModuleChecked<FLevelEditorModule>("LevelEditor").GetLevelEditorTabManager();
             Manager->InsertNewDocumentTab("StrokeStudio", FTabManager::FLiveTabSearch(LevelEditorTabIds::LevelEditorSelectionDetails), Panel);
         }
-        Run(TEXT("open_studio()"));
+        Run(TEXT("open_studio(True)"));
         // Animation Mode opens its Details tab while loading the rig.
         if (auto LiveTab = Tab.Pin()) LiveTab->ActivateInParent(ETabActivationCause::SetDirectly);
     }
