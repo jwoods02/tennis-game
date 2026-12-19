@@ -2,7 +2,8 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Modules": [
-    { "Name": "Rally", "Type": "Runtime", "LoadingPhase": "Default" }
+    { "Name": "Rally", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "StrokeStudio", "Type": "Editor", "LoadingPhase": "PostEngineInit" }
   ],
   "Plugins": [
     { "Name": "AnimationLayering", "Enabled": true },

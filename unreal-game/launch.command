@@ -15,8 +15,8 @@ footwork+=',1.5:0:-1:Gamepad_LeftShoulder,1.5:0:1:Gamepad_LeftShoulder,1.3:0:0'
 mode="${1:-play}"
 if (( $# )); then shift; fi
 
-[[ $mode == (play|film|editor) ]] || {
-  print -u2 'Usage: launch.command [play | film [name] | editor] [engine flags]'
+[[ $mode == (play|film|editor|studio) ]] || {
+  print -u2 'Usage: launch.command [play | film [name] | editor | studio] [engine flags]'
   exit 1
 }
 
@@ -28,7 +28,7 @@ if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && -d $sample/Content/
     cp -cR "$sample/Content/$folder" Content/
   done
 fi
-if [[ ! -e Content/Blueprints/SandboxCharacter_CMC.uasset && ! -d Content/Characters/Mannequins ]]; then
+if [[ ( $mode == studio || ! -e Content/Blueprints/SandboxCharacter_CMC.uasset ) && ! -d Content/Characters/Mannequins ]]; then
   mkdir -p Content/Characters
   cp -R "$root/Templates/TemplateResources/High/Characters/Content/Mannequins" Content/Characters/
 fi
@@ -39,7 +39,8 @@ case $mode in
   play)
     open -n "${editor%/Contents/*}" --args $court -windowed -ResX=1920 -ResY=1080 \
       "-ExecCmds=t.MaxFPS 60,$sharp" "-abslog=$PWD/Saved/play.log" "$@" ;;
-  editor)
+  editor|studio)
+    if [[ $mode == studio ]]; then set -- -StrokeStudio "$@"; fi
     open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 \
       -EnablePlugins=AnimGenOffline,Kimodo -nosound "$@" ;;
   film)

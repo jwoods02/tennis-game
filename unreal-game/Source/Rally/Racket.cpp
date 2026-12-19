@@ -1,7 +1,7 @@
 #include "Racket.h"
 #include "Court.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "GameFramework/Pawn.h"
+#include "GameFramework/Actor.h"
 
 namespace
 {
@@ -25,7 +25,7 @@ FTransform Rod(const FVector& From, const FVector& To, double Radius)
 const FName Racket::Bone(TEXT("weapon_r"));
 const FVector Racket::Strings = Grip.TransformPosition(FVector(PalmToCentre, 0, 0));
 
-UStaticMeshComponent* Racket::Hold(APawn& Player)
+UStaticMeshComponent* Racket::Hold(AActor& Player)
 {
     TInlineComponentArray<USkeletalMeshComponent*> Meshes(&Player);
     USkeletalMeshComponent* const* Hand =
