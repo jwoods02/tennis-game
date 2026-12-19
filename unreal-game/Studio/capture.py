@@ -212,6 +212,15 @@ def verify(plan):
         raise ValueError("Saved animations changed. Sync Unreal before recording.")
 
 
+def check_preview(log, frames):
+    poses = re.findall(r"PreviewPose: (\d+),([\d.]+),([\d.]+),", log)
+    if [int(frame) for frame, _, _ in poses] != list(range(frames)):
+        raise ValueError("Missing isolated pose samples. Check the Unreal film log.")
+    for frame, distance, angle in poses:
+        if float(distance) > .5 or float(angle) > .5:
+            raise ValueError(f"Preview root differs from the animation at F{frame}: {distance} cm, {angle}°.")
+
+
 def record(plan, rows):
     verify(plan)
     current = build()
@@ -230,6 +239,8 @@ def record(plan, rows):
     expected = expected_frames(plan["flags"])
     if stream["avg_frame_rate"] != "60/1" or abs(frames - expected) >= 1:
         raise ValueError(f"Incomplete recording: {name}")
+    if plan["kind"] == "isolated":
+        check_preview(movie.with_suffix(".log").read_text(errors="replace"), frames)
     return dict(film=name, version=str(movie.stat().st_mtime_ns), views=views, frames=frames,
                 assets=plan["assets"], flags=plan["flags"], scenarioRevision=plan["scenarioRevision"],
                 build=current, commit=commit, recorded=datetime.now(timezone.utc).isoformat())

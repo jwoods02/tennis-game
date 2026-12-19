@@ -152,8 +152,12 @@ void ACourtController::PlayerTick(float DeltaTime)
                 return;
             }
             auto* Mesh = Character->GetMesh();
+            // Single-node playback extracts motion from the sequence flag even when the instance disables extraction.
+            auto* FullPose = DuplicateObject<UAnimSequence>(Clip, GetTransientPackage());
+            FullPose->bEnableRootMotion = false;
+            FullPose->bForceRootLock = false;
             Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-            Mesh->SetAnimation(Clip);
+            Mesh->SetAnimation(FullPose);
             Preview = Mesh->GetSingleNodeInstance();
             if (!Preview.IsValid())
             {
@@ -162,6 +166,7 @@ void ACourtController::PlayerTick(float DeltaTime)
             }
             Preview->SetPlaying(false);
             Preview->SetRootMotionMode(ERootMotionMode::NoRootMotionExtraction);
+            FScreenshotRequest::OnScreenshotRequestProcessed().AddUObject(this, &ACourtController::CheckPreview);
             UE_LOG(LogTemp, Display, TEXT("Rally: isolated %s"), *Clip->GetPathName());
         }
         else
@@ -188,8 +193,24 @@ void ACourtController::PlayerTick(float DeltaTime)
     Clock += DeltaTime;
 }
 
+void ACourtController::CheckPreview()
+{
+    if (!Preview.IsValid() || Frame == 0) return;
+    const auto* Clip = CastChecked<UAnimSequence>(Preview->GetCurrentAsset());
+    const auto* Mesh = Preview->GetSkelMeshComponent();
+    FTransform Expected;
+    Clip->GetBoneTransform(Expected, FSkeletonPoseBoneIndex(0), FAnimExtractContext((Frame - 1) / 60.), false);
+    const FTransform Shown = Mesh->GetBoneTransform(0, FTransform::Identity);
+    UE_LOG(LogTemp, Log, TEXT("PreviewPose: %d,%.4f,%.4f,%s,%s,%s"), Frame - 1,
+        FVector::Distance(Expected.GetTranslation(), Shown.GetTranslation()),
+        FMath::RadiansToDegrees(Expected.GetRotation().AngularDistance(Shown.GetRotation())),
+        *Mesh->GetBoneLocation(TEXT("root")).ToString(), *Mesh->GetBoneLocation(TEXT("ball_l")).ToString(),
+        *Mesh->GetBoneLocation(TEXT("ball_r")).ToString());
+}
+
 void ACourtController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    FScreenshotRequest::OnScreenshotRequestProcessed().RemoveAll(this);
     if (!Trace.IsEmpty())
     {
         Trace.Insert(TEXT("seconds,x,y,vx,vy,yaw,forward,right,gait,ballx,bally,ballz,bounces"), 0);

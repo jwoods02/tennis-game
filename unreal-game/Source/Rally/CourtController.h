@@ -54,4 +54,5 @@ private:
     void Swing();
     void Replay();
     void Record();
+    void CheckPreview();
 };

@@ -48,6 +48,15 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "did not load"):
             capture.inspect_log("test", self.plan, [self.asset])
 
+    def test_isolated_recordings_must_reproduce_the_root_track_on_every_frame(self):
+        start = "PreviewPose: 0,0.0000,0.0000,root\n"
+        capture.check_preview(start + "PreviewPose: 1,0.0100,0.1000,root", 2)
+        for distance, angle in [(51, 0), (0, 6)]:
+            with self.assertRaisesRegex(ValueError, "at F1"):
+                capture.check_preview(start + f"PreviewPose: 1,{distance},{angle},root", 2)
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            capture.check_preview(start, 2)
+
     def test_freshness_and_changed_asset_guard(self):
         movie = capture.FILMS / "test.mp4"
         movie.touch()
