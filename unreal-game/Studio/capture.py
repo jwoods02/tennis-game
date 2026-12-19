@@ -1,70 +1,255 @@
-"""Record the regular game with the same controls in both cameras."""
-
+"""Resolve saved Unreal assets into repeatable recordings and keep their provenance."""
 import fcntl
+import hashlib
 import json
 import re
 import subprocess
-from datetime import datetime
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
+
+from scenarios import ANGLES, CAMERAS, DRILL, GAME_STROKES, excerpts, expected_frames, film_flags
 
 GAME = Path(__file__).resolve().parents[1]
 FILMS = GAME / "Saved/Film"
-INDEX = GAME / "Saved/TennisStudio/game.json"
-SWINGS = ("1.6:0:0,0.55:0:-1,0.1:0:0:Gamepad_FaceButton_Bottom,2.05:0:0,"
-          "1.25:0:1,0.75:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.6:0:0")
+STUDIO = GAME / "Saved/TennisStudio"
+INDEX = STUDIO / "animations.json"
+RECORDINGS = STUDIO / "recordings.json"
 
 
-def record(name, *flags):
-    if not (FILMS / f"{name}.mp4").exists():
-        subprocess.run(["./launch.command", "film", name, *flags], cwd=GAME, check=True)
-    log = (FILMS / f"{name}.log").read_text(errors="replace")
-    if "Rally: pawn SandboxCharacter_CMC_C" not in log:
-        raise RuntimeError("Expected the Game Animation Sample character")
-    if "-NoFeed" in flags:
-        return name
-    result = {"film": name}
-    events = re.findall(r"\[\s*(\d+)\]LogTemp: Display: Rally: (.+)", log)
+def read(path):
+    return json.loads(path.read_text()) if path.is_file() else {}
 
-    # The recorder skips the first 120 ticks and numbers the first screenshot 1.
-    def frame(prefix, after=-1):
-        for n, line in events:
-            if int(n) - 121 > after and line.startswith(prefix):
-                return int(n) - 121
-        raise RuntimeError(f"No {prefix} after frame {after} in {name}. Check the gameplay log.")
 
-    for index, side in enumerate(("Backhand", "Forehand"), 1):
-        marker = re.search(rf"Rally: {side} /Game/Tennis/Strokes/{side}, contact at ([\d.]+)", log)
-        if not marker:
-            raise RuntimeError(f"Missing game {side}")
-        feed = frame(f"feed {index} ")
-        swing = frame(f"{side} swing,", feed)
-        contact = frame("hit,", swing)
-        if not (60 <= contact <= 300 if side == "Backhand" else 350 <= contact <= 539):
-            raise RuntimeError(f"The {side} hit falls outside the Studio excerpt. Check {name}.")
-        result[side] = dict(feed=feed, swing=swing, bounce=frame("bounce at", feed),
-                            contact=contact, assetContact=float(marker[1]))
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
+
+
+@lru_cache(maxsize=8192)
+def file_digest(path, stamp):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def revision(path):
+    return file_digest(path, path.stat().st_mtime_ns) if path.is_file() else None
+
+
+def package(path):
+    if not re.fullmatch(r"/Game/(Tennis|Generated/(StrokeStudio|Takes))/[\w/]+", path):
+        raise ValueError("Invalid tennis asset path")
+    return GAME / "Content" / (path[6:] + ".uasset")
+
+
+def build():
+    paths = [GAME / "Rally.uproject", GAME / "launch.command"]
+    for folder in ("Source/Rally", "Config", "Content/Academy"):
+        paths.extend(sorted(p for p in (GAME / folder).rglob("*") if p.is_file()))
+    return digest({str(p.relative_to(GAME)): revision(p) for p in paths})
+
+
+def assets():
+    index = read(INDEX)
+    rows = index.get("assets", [])
+    for row in rows:
+        p = package(row["path"])
+        stat = p.stat() if p.is_file() else None
+        row["changed"] = not stat or row["stamp"] != f"{stat.st_mtime_ns}:{stat.st_size}"
+    return rows, index.get("updated")
+
+
+def plans(rows):
+    def plan(kind, camera, asset=None):
+        path = asset["path"] if asset else ""
+        slot = f"{kind}:{camera}:{path}"
+        flags = film_flags(kind, camera, path, asset and asset["duration"])
+        views = excerpts(kind, camera)
+        paths = [path] if path else list(GAME_STROKES.values()) if kind == "swings" else []
+        relevant = [by_path[p] for p in paths if p in by_path]
+        blocked = len(relevant) != len(paths) or any(row["changed"] for row in relevant)
+        return slot, dict(slot=slot, kind=kind, camera=camera, path=path, flags=flags, views=views,
+                          scenarioRevision=digest([flags, views]), blocked=blocked,
+                          assets={a["path"]: a["revision"] for a in relevant})
+
+    by_path = {a["path"]: a for a in rows}
+    result = dict(plan(kind, camera) for camera in CAMERAS for kind in ("swings", "movement"))
+    for asset in rows:
+        if not asset["compatible"] or asset["duration"] <= 0:
+            continue
+        if asset["labels"].get("Wing") == "Forehand" and asset["contact"]:
+            result.update([plan("centred", "Match", asset), plan("input", "Close", asset)])
+        result.update(plan("isolated", angle, asset) for angle in ANGLES)
     return result
 
 
-def capture(prefix):
-    if (FILMS / "Frames").exists():
-        raise SystemExit("Another film may be recording. Check Saved/Film/Frames first.")
-    game = {"commit": subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=GAME, text=True).strip()}
-    for camera in ("Close", "Match"):
-        flags = ["-Close"] if camera == "Close" else []
-        game[camera] = record(f"{prefix}-Swings{camera}", *flags, "-Stick=" + SWINGS)
-        game["Movement" + camera] = record(f"{prefix}-Movement{camera}", *flags, "-NoFeed")
-    temp = INDEX.with_suffix(".tmp")
-    temp.write_text(json.dumps(game, indent=2) + "\n")
-    temp.replace(INDEX)
-    print("Current game recorded. Reload Tennis Studio.")
+def inspect_log(name, plan, rows):
+    log = (FILMS / f"{name}.log").read_text(errors="replace")
+    if "Rally: pawn SandboxCharacter_CMC_C" not in log:
+        raise ValueError("Expected the Game Animation Sample character")
+    kind = plan["kind"]
+    settle = 0 if kind in ("centred", "input") else 120
+    events = [(int(n) - settle - 1, line) for n, line in
+              re.findall(r"\[\s*(\d+)\]LogTemp: Display: Rally: (.+)", log)]
+    by_path = {a["path"]: a for a in rows}
+    views = []
+    for spec in plan["views"]:
+        view = dict(spec)
+        views.append(view)
+        if kind == "movement":
+            continue
+        side = spec.get("id", "Forehand")
+        path = plan["path"] or GAME_STROKES[side]
+        asset = by_path[path]
+        view.update(animation=path, sequence=asset["sequence"], assetContact=asset["contact"])
+        if kind == "isolated":
+            if f"Rally: isolated {path}." not in log:
+                raise ValueError("Unreal did not play the requested animation")
+            if asset["contact"] is not None:
+                frame = round(asset["contact"] * 60)
+                view.update(contact=frame, markers=[[frame, "Contact"]], poster=max(0, frame - 10))
+            continue
+        marker = re.search(rf"Rally: {side} {re.escape(path)}, contact at ([\d.]+)", log)
+        if not marker:
+            raise ValueError(f"Unreal did not load {path} with a Contact marker")
+        view["assetContact"] = float(marker[1])
+        markers = list(view.get("markers", []))
+        for frame, line in events:
+            if not spec["start"] <= frame <= spec["end"]:
+                continue
+            if line.startswith("feed "):
+                markers.append([frame, "Feed"])
+            elif line.startswith(f"{side} swing,"):
+                markers.append([frame, "Swing"])
+            elif line.startswith("bounce at") and any(m[1] == "Feed" for m in markers):
+                markers.append([frame, "Return bounce" if "contact" in view else "Bounce"])
+            elif line.startswith(("hit,", "miss,")):
+                gap = re.search(r"live ball ([\d.]+) cm", line)
+                view.update(contact=frame, poster=frame - 16, outcome=line.split(",")[0],
+                            gap=float(gap[1]) if gap else None)
+                markers.append([frame, "Contact" if view["outcome"] == "hit" else "Miss"])
+        if not any(m[1] == "Feed" for m in markers):
+            raise ValueError(f"Missing feed in {name} · {spec['scenario']}")
+        if "contact" not in view:
+            view["outcome"] = "No hit decision"
+        view["markers"] = markers
+    return views
 
 
-if __name__ == "__main__":
-    INDEX.parent.mkdir(parents=True, exist_ok=True)
-    with (INDEX.parent / "capture.lock").open("w") as lock:
+def legacy(plan, rows, game):
+    """Match older footage by logged package; it predates content fingerprints."""
+    kind, camera, path = plan["kind"], plan["camera"], plan["path"]
+    if kind == "swings":
+        name = game.get(camera, {}).get("film")
+    elif kind == "movement":
+        name = game.get("Movement" + camera)
+    elif kind in ("centred", "input") and path.startswith(DRILL):
+        name = "4F4-" + path[len(DRILL):] + ("-input" if kind == "input" else "")
+    else:
+        return
+    if not name or not (FILMS / f"{name}.mp4").is_file():
+        return
+    try:
+        return dict(film=name, views=inspect_log(name, plan, rows),
+                    commit=game.get("commit") if not path else None)
+    except (OSError, KeyError, ValueError):
+        return
+
+
+def playback():
+    rows, updated = assets()
+    saved, game = read(RECORDINGS), read(STUDIO / "game.json")
+    current = build()
+    previews = []
+    for slot, plan in plans(rows).items():
+        record = saved.get(slot)
+        if not record:
+            record = legacy(plan, rows, game)
+        if record:
+            movie = FILMS / (record["film"] + ".mp4")
+            if not movie.is_file():
+                record = None
+        if record:
+            stat = movie.stat()
+            record["recorded"] = record.get("recorded") or datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+            record["stale"] = (plan["blocked"] or record.get("build") != current or
+                               record.get("assets") != plan["assets"] or
+                               record.get("scenarioRevision") != plan["scenarioRevision"] or
+                               record.get("version") != str(stat.st_mtime_ns))
+        previews.append(dict(slot=slot, kind=plan["kind"], path=plan["path"], views=plan["views"],
+                             blocked=plan["blocked"], record=record))
+    takes = [a["path"] for a in rows if re.fullmatch(DRILL + r"v\d+", a["path"]) and not a["changed"]]
+    drill = max(takes, key=lambda p: int(p[len(DRILL) + 1:]), default=None)
+    return dict(assets=rows, updated=updated, drill=drill, game=GAME_STROKES, previews=previews)
+
+
+@contextmanager
+def exclusive():
+    STUDIO.mkdir(parents=True, exist_ok=True)
+    with (STUDIO / "capture.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit("Studio is already recording the game.")
-        capture(datetime.now().strftime("Game-%Y%m%d-%H%M%S"))
+            raise RuntimeError("Studio is busy. Try again when the current task finishes.") from None
+        yield
+
+
+def launch(*args):
+    with (STUDIO / "launch.log").open("w") as console:
+        result = subprocess.run(["./launch.command", *args], cwd=GAME, stdout=console, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise RuntimeError(f"Unreal {args[0]} failed. See Saved/TennisStudio/launch.log.")
+
+
+def sync():
+    before = revision(INDEX)
+    launch("index")
+    if not INDEX.exists() or revision(INDEX) == before:
+        raise RuntimeError("Unreal did not publish the library. See Saved/TennisStudio/index.log.")
+
+
+def verify(plan):
+    if plan["blocked"] or any(revision(package(p)) != rev for p, rev in plan["assets"].items()):
+        raise ValueError("Saved animations changed. Sync Unreal before recording.")
+
+
+def record(plan, rows):
+    verify(plan)
+    current = build()
+    commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=GAME, text=True).strip()
+    name = datetime.now().strftime("Studio-%Y%m%d-%H%M%S-%f-") + plan["kind"] + "-" + plan["camera"]
+    launch("film", name, *plan["flags"])
+    verify(plan)
+    if current != build():
+        raise ValueError("The game changed while recording. Please record again.")
+    views = inspect_log(name, plan, rows)
+    movie = FILMS / (name + ".mp4")
+    stream = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "stream=avg_frame_rate,nb_frames", "-of", "json", movie]))["streams"][0]
+    frames = int(stream["nb_frames"])
+    expected = expected_frames(plan["flags"])
+    if stream["avg_frame_rate"] != "60/1" or abs(frames - expected) >= 1:
+        raise ValueError(f"Incomplete recording: {name}")
+    return dict(film=name, version=str(movie.stat().st_mtime_ns), views=views, frames=frames,
+                assets=plan["assets"], flags=plan["flags"], scenarioRevision=plan["scenarioRevision"],
+                build=current, commit=commit, recorded=datetime.now(timezone.utc).isoformat())
+
+
+def publish(updates):
+    temp = RECORDINGS.with_suffix(".tmp")
+    temp.write_text(json.dumps({**read(RECORDINGS), **updates}, indent=2) + "\n")
+    temp.replace(RECORDINGS)
+
+
+if __name__ == "__main__":
+    with exclusive():
+        print("Reading saved Unreal animations…", flush=True)
+        sync()
+        rows, _ = assets()
+        updates = {}
+        for slot, plan in plans(rows).items():
+            if plan["kind"] in ("swings", "movement"):
+                print("Recording", plan["kind"], plan["camera"], flush=True)
+                updates[slot] = record(plan, rows)
+        publish(updates)
+        print("Current game recorded. Reload Tennis Studio.")

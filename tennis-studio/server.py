@@ -1,11 +1,13 @@
-"""Local film review. Only the browser writes the review file."""
+"""Local animation library, predefined Unreal captures and frame notes."""
 
 import argparse
 import json
 import mimetypes
 import re
 import subprocess
+import sys
 import threading
+import time
 import webbrowser
 from fractions import Fraction
 from functools import lru_cache
@@ -16,19 +18,31 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-SAVED = ROOT.parent / "Saved"
-FILMS = SAVED / "Film"
-STUDIO = SAVED / "TennisStudio"
+sys.path.insert(0, str(ROOT.parent / "unreal-game/Studio"))
+
+import capture
+from capture import FILMS, STUDIO
+from scenarios import GAME_STROKES, expected_frames, play_flags
+
 REVIEWS = STUDIO / "reviews.json"
-GAME = STUDIO / "game.json"
 STATIC = {"index.html", "studio.css", "studio.mjs", "library.mjs", "icons.svg"}
 review_lock = threading.Lock()
 render_slots = threading.Semaphore(2)
+job_lock = threading.Lock()
+job = {"running": False}
 
 
 def films():
     return {p.name: p for p in sorted(FILMS.glob("*.mp4"))
             if p.is_file() and not p.is_symlink() and not p.name.startswith(".")}
+
+
+def film_path(name):
+    path = FILMS / name
+    if (name != path.name or name.startswith(".") or path.suffix != ".mp4" or
+            not path.is_file() or path.is_symlink()):
+        raise FileNotFoundError
+    return path
 
 
 @lru_cache(maxsize=512)
@@ -47,25 +61,94 @@ def probe(path, modified):
 
 def library():
     result = {}
+    saved = {r["film"] + ".mp4": r for r in capture.read(capture.RECORDINGS).values()}
     for name, path in films().items():
         try:
-            result[name] = probe(path, path.stat().st_mtime_ns)
-        except (subprocess.SubprocessError, IndexError, KeyError, ValueError, ZeroDivisionError):
+            modified = path.stat().st_mtime_ns
+            row = saved.get(name)
+            if row and row["version"] == str(modified):
+                result[name] = dict(fps=60, frames=row["frames"], version=row["version"])
+            else:
+                result[name] = probe(path, modified)
+        except (OSError, subprocess.SubprocessError, IndexError, KeyError, ValueError, ZeroDivisionError):
             print(f"Skipping unreadable or unfinished film: {name}")
     return result
 
 
-def playback():
-    folder = ROOT.parent / "Content/Generated/StrokeStudio/Forehand"
-    takes = [p.stem.removeprefix("A_4F4_") for p in folder.glob("A_4F4_v*.uasset")
-             if re.fullmatch(r"A_4F4_v\d+", p.stem)]
-    drill = max(takes, key=lambda name: int(name[1:]), default=None)
-    game = json.loads(GAME.read_text()) if GAME.exists() else None
-    if game:
-        game["current"] = subprocess.run(
-            ["git", "diff", "--quiet", game["commit"], "--", "Source/Rally", "Content/Tennis", "Config"],
-            cwd=ROOT.parent).returncode == 0
-    return {"game": game, "drill": drill}
+def generation():
+    return ":".join(str(p.stat().st_mtime_ns) if p.exists() else "0" for p in (capture.INDEX, capture.RECORDINGS))
+
+
+def status():
+    with job_lock:
+        state = dict(job, generation=generation())
+    if state["running"] and state.get("frames"):
+        state["completed"] = sum(1 for _ in (FILMS / "Frames").glob("Frame*.png"))
+    return state
+
+
+def run_job(action, selected, rows):
+    error = None
+    try:
+        with capture.exclusive():
+            if action == "sync":
+                capture.sync()
+            elif action == "play":
+                plan = selected[0]
+                capture.verify(plan)
+                capture.launch("play", *play_flags(plan["kind"], plan["camera"], plan["path"]))
+            else:
+                for i, plan in enumerate(selected, 1):
+                    names = dict(swings="Mixed feeds", movement="Movement", input="Moving entry & late press",
+                                 centred="Centred feed · Match & Close", isolated="Isolated")
+                    label = names[plan["kind"]]
+                    if plan["kind"] != "centred":
+                        label += " · " + plan["camera"]
+                    with job_lock:
+                        job.update(index=i, slot=plan["slot"], label=label, frames=round(expected_frames(plan["flags"])))
+                    capture.publish({plan["slot"]: capture.record(plan, rows)})
+    except Exception as exc:
+        error = str(exc)
+    finally:
+        with job_lock:
+            job.update(running=False, error=error)
+
+
+def start(data):
+    if not isinstance(data, dict) or data.get("action") not in ("sync", "record", "play", "missing"):
+        raise ValueError("Unknown Studio action")
+    action = data["action"]
+    rows, _ = capture.assets()
+    selected = []
+    if action != "sync":
+        choices = capture.plans(rows)
+        slot = data.get("slot")
+        if not isinstance(slot, str) or slot not in choices:
+            raise ValueError("Choose a recording from the library")
+        plan = choices[slot]
+        selected = [plan]
+        if action == "play":
+            if plan["kind"] == "isolated" or data.get("camera") not in [v["camera"] for v in plan["views"]]:
+                raise ValueError("Choose a gameplay view")
+            plan["camera"] = data["camera"]
+        if action == "missing":
+            if not plan["path"]:
+                raise ValueError("Choose an animation")
+            saved = capture.playback()["previews"]
+            selected = [choices[p["slot"]] for p in saved if not p["record"] and
+                        (p["path"] == plan["path"] or (p["kind"] == "swings" and plan["path"] in GAME_STROKES.values()))]
+            if not selected:
+                raise ValueError("No missing recordings")
+        for item in selected:
+            capture.verify(item)
+    with job_lock:
+        if job["running"]:
+            return None
+        job.clear()
+        job.update(running=True, id=str(time.time_ns()), action=action, total=len(selected), index=1,
+                   slot=selected[0]["slot"] if selected else None)
+        threading.Thread(target=run_job, args=(action, selected, rows)).start()
+        return dict(job)
 
 
 @lru_cache(maxsize=256)
@@ -184,15 +267,17 @@ class Studio(BaseHTTPRequestHandler):
             if route == "library":
                 return self.send(library())
             if route == "playback":
-                return self.send(playback())
+                return self.send(capture.playback())
+            if route == "job":
+                return self.send(status())
             if route == "reviews":
                 return self.send(read_reviews())
             if route.startswith("film/"):
-                return self.video(films()[route[5:]])
+                return self.video(film_path(route[5:]))
             match = re.fullmatch(r"preview/(\d+)/(\d+)/([^/]+)", route)
             if match:
                 first, last, name = match.groups()
-                path = films()[name]
+                path = film_path(name)
                 image = preview(path, path.stat().st_mtime_ns, int(first), int(last))
                 return self.send(image, "image/jpeg", "private, max-age=86400")
             self.send_error(404)
@@ -208,13 +293,20 @@ class Studio(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path != "/reviews":
+        if self.path not in ("/reviews", "/job"):
             return self.send_error(404)
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 8 * 1024 * 1024:
                 return self.send_error(413)
-            revision = save_reviews(json.loads(self.rfile.read(size)))
+            data = json.loads(self.rfile.read(size))
+            if self.path == "/job":
+                try:
+                    task = start(data)
+                except ValueError as error:
+                    return self.send({"error": str(error)})
+                return self.send(task or {"error": "Studio is busy. Wait for the current task to finish."})
+            revision = save_reviews(data)
             if revision is None:
                 return self.send_error(409)
             self.send({"revision": revision})

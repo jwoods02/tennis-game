@@ -11,15 +11,19 @@ Install Xcode, Unreal Engine 5.9 and Epic's Game Animation Sample using the [set
 
 ## See the animations
 
-Open [Tennis Studio.command](unreal-game/Tennis%20Studio.command) to browse [Tennis Studio](http://127.0.0.1:8724/) on this Mac. Keep its Terminal window open. Playback needs Python 3 and FFmpeg, including `ffprobe`. Unreal can stay closed.
+Open [Tennis Studio.command](tennis-studio/Tennis%20Studio.command) to browse [Tennis Studio](http://127.0.0.1:8724/) on this Mac. Keep its Terminal window open. Playback needs Python 3 and FFmpeg, including `ffprobe`. **Sync Unreal** reads saved tennis animations using Unreal in the background. The library and films stay available with Unreal closed.
 
 - **In the game** shows the regular forehand and backhand. **In-game movement** breaks a stick routine into six actions, from standing idle to a sprint reversal. These are the poses Epic’s Motion Matching blends in play.
 - **Forehand drill** shows the captured 4F4 swing from Play Forehands and the optional step and recovery. Compare aligns the two hit decisions. Comparing the regular forehand with the drill uses different feeds. The drill takes can be compared on the same feed.
 - **Match footage** contains four [real footwork examples](docs/footwork-reference.md). **Show older footage** opens the archive.
 
+Click the animation title to jump between shots. Use the library filter to see **All Unreal animations**, including clips without footage, or pick a scenario such as **Moving entry**. Search by name, Unreal path, sequence or tennis labels. Expand **Animation & recording details** to see the saved animation, source and measurements.
+
+Open **Recordings** above the player. **Generate** films a missing view and **Regenerate** replaces a view with a fresh recording. Each row runs Unreal once, sometimes capturing two attempts together. **Generate missing** runs the missing rows for that clip in sequence. A film marked **Outdated** can still be watched. **Play in game** opens the corresponding native feed and camera with control in your hands. See [how the catalogue and scenarios work](docs/rebuild.md#tennis-studio).
+
 Press **Space** to play, **C** for contact, **← / →** to step, **I / O** to mark a range. Type a note and **Copy prompt** to paste the animation, scenario, camera and frames into chat. **Save note** keeps it on this Mac. No message is sent. Film frames start at zero; the player clock starts at the beginning of the selected action.
 
-To record or refresh the game, run [Film Current Game.command](unreal-game/Film%20Current%20Game.command) with the Unreal setup above. It runs four silent gameplay captures in sequence. Avoid running another film at the same time. Reload Studio when it finishes. The last complete set stays available until the new one finishes. Studio compares the recorded revision with the current game code, stroke assets and config; local Epic content is outside Git. The separate [drill recordings](docs/forehand-study.md#repeat-the-study), `Saved/Film` videos and `Saved/TennisStudio` notes stay local.
+To refresh the entire regular game, [Film Current Game.command](unreal-game/Film%20Current%20Game.command) syncs the catalogue and runs four silent captures in sequence. The last complete set stays available until the new one finishes. The catalogue, recording data, notes and [films](docs/forehand-study.md#repeat-the-study) stay local under `Saved/TennisStudio` and `Saved/Film`.
 
 ## Earlier prototypes
 

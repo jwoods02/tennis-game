@@ -405,5 +405,10 @@ def bake(*, study=None):
     if original:
         assets.set_metadata_tag(clip, "Source", assets.get_metadata_tag(original, "Source"))
     assets.set_metadata_tag(clip, "StrokeStudioSequence", sequence.get_path_name())
+    assets.set_metadata_tag(clip, "TennisWing", "Forehand")
+    assets.set_metadata_tag(clip, "TennisTrial", "4F4")
+    assets.set_metadata_tag(clip, "TennisVersion", name.removeprefix("A_4F4_"))
     finish(clip, index)
+    import tennis_index
+    tennis_index.export()
     return f"Saved {clip.get_name()} in StrokeStudio/Forehand"

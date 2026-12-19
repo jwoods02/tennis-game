@@ -77,5 +77,11 @@ async def make(wing, prompt, takes=4, seed=777, seconds=4.0, take=None):
     if "Stroke" not in [str(name) for name in library.get_animation_notify_track_names(clip)]:
         library.add_animation_notify_track(clip, "Stroke")
     library.add_animation_sync_marker(clip, "Contact", best["contact_s"], "Stroke")
+    unreal.EditorAssetLibrary.set_metadata_tag(clip, "StrokeStudioSequence", sequence.get_path_name())
+    unreal.EditorAssetLibrary.set_metadata_tag(clip, "TennisWing", wing)
+    unreal.EditorAssetLibrary.set_metadata_tag(clip, "TennisSource", "Kimodo")
+    unreal.EditorAssetLibrary.set_metadata_tag(clip, "TennisTake", str(best["take"]))
     unreal.EditorAssetLibrary.save_asset(path, False)
+    import tennis_index
+    tennis_index.export()
     return {"status": "saved " + path, "seconds": round(report["seconds"], 1), "best": best, "takes": scored}

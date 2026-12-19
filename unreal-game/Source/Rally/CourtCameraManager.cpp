@@ -2,6 +2,8 @@
 #include "Court.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 void ACourtCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
 {
@@ -22,6 +24,21 @@ void ACourtCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
     View.PostProcessSettings.bOverride_MotionBlurAmount = true;
     View.PostProcessSettings.MotionBlurAmount = .12f;
 
+    static const FString Angle = [] {
+        FString Value;
+        if (FParse::Param(FCommandLine::Get(), TEXT("Film")))
+            FParse::Value(FCommandLine::Get(), TEXT("StudioAngle="), Value);
+        return Value;
+    }();
+    if (!Angle.IsEmpty())
+    {
+        const FVector Target = Feet + FVector(35, 0, 110);
+        const FVector Offset = Angle == "Overhead" ? FVector(0, 0, 530) :
+            Angle == "Side" ? FVector(0, 480, 10) : FVector(480, 0, 10);
+        View.Location = Target + Offset;
+        View.Rotation = Angle == "Overhead" ? FRotator(-90, 0, 0) : (-Offset).Rotation();
+        return;
+    }
     if (bClose)
     {
         View.Location = Feet + FVector(-445, 135, 180);

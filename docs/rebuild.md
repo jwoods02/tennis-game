@@ -98,6 +98,18 @@ To compare takes on this Mac, run `./launch.command forehand v002 -Close` for th
 
 The [4F4 study](forehand-study.md) adds a third playable comparison, the measured contact and footwork, and the proposed route to a ball two metres right. Named studies stay out of the numbered default. Specify the take when filming to keep the comparisons separate. Add `input` for a step into the swing, a held return and a late press. These films log the evaluated pose with `-StrokeTrace` and report both the error against the plan and the distance to the live ball.
 
+## Tennis Studio
+
+The [browser workstation](../README.md#see-the-animations) lives in [tennis-studio](../tennis-studio/). Its localhost server reads a snapshot of saved Unreal assets and calls the [game's recording tools](../unreal-game/Studio/). The [editor panel](#stroke-studio) still authors and bakes the animations. Neither interface is required to play.
+
+- **Discovery.** `./launch.command index` runs [the exporter](../unreal-game/Scripts/tennis_index.py) in Unreal's Python commandlet. The Asset Registry finds `AnimSequence` packages under `/Game/Tennis`, `/Game/Generated/StrokeStudio` and `/Game/Generated/Takes`. Each changed package supplies its full path, skeleton, duration, `Contact` marker, `Source` credit, `StrokeStudioSequence` tag and any `Tennis…` labels. The exporter caches unchanged packages. Studio bakes and the Kimodo stroke export also refresh the local index. For other imports or edits, save in Unreal and click **Sync Unreal**. The browser picks up the new snapshot after playback or editing stops.
+- **Labels.** Use Unreal package metadata, e.g. `TennisTitle`, `TennisDescription`, `TennisFamily`, `TennisWing`, `TennisStance`, `TennisMovement`, `TennisEntry`, `TennisExit` and `TennisVersion`. Labels from Unreal take priority. Existing untagged assets use folder and name conventions for wing, source and version. A missing source sequence stays unknown. The game still selects strokes and locomotion as before.
+- **Measurement.** On the game skeleton, root displacement is end minus start. The exporter samples the string centre at the marker and 10 ms either side to estimate speed. Coordinates are centimetres forward, right and up in the clip's frame. Plant keys show the start of fully weighted `contact_l` and `contact_r` curve intervals when authored. These describe the asset. A filmed hit decision and its live ball gap come from the runtime log.
+- **Scenarios.** [scenarios.py](../unreal-game/Studio/scenarios.py) defines controller holds, launch flags, cameras and excerpts. Mixed feeds test both game strokes. A separate routine tests movement with feeds off. Forehands with a `Contact` marker can play the repeated drill, including centred, moving and late presses. The native launch uses the same feed and camera with manual controls. Isolated side, front and overhead views use Unreal's single-node animation playback with a fixed camera and no ball. They show the whole clip without montage timing. The gameplay views use the normal character and ball simulation.
+- **Revisions.** [capture.py](../unreal-game/Studio/capture.py) checks the actual loaded package, records the input flags, scenario fingerprint, package revisions, base commit and game fingerprint, then publishes a new film after validation. Game fingerprints cover `Source/Rally`, config, project, launcher and court content. Engine and local Epic sample changes need a manual refresh. Older films without fingerprints are marked outdated. Regeneration leaves earlier movies on disk so saved feedback keeps its original frames. There is one local recorder; a conflicting request fails without queuing. Check `Saved/TennisStudio/launch.log`, `index.log` and each film's Unreal log if a capture fails.
+
+Check the catalogue and capture rules without launching Unreal: `python3 -B -m unittest discover -s tennis-studio` and `node --test tennis-studio/library.test.mjs` from the repository root.
+
 ## Stroke Studio
 
 Run `./launch.command studio` from `unreal-game`. In an open Rally editor use **Window → Stroke Studio**. The first import needs the Game Animation Sample, Epic's template mannequin, NumPy and SciPy in Unreal Python and the [3DTennisDS](optical-capture.md) archive at `unreal-prototype/Saved/Optical/raw/tp4_fhb.zip`. No generation or model login is needed.
@@ -250,6 +262,7 @@ From `unreal-game`:
 | `./launch.command forehand [take]` | Play the latest numbered 4F4 bake or a specific version on a repeated feed. |
 | `./launch.command film 4F4 [take] [input]` | Film the [forehand playtest](#forehand-playtest) from both cameras, or the moving and late attempts close up. |
 | `./launch.command studio` | Open the Stroke Studio panel in Unreal. |
+| `./launch.command index` | Refresh the browser's library from the saved Unreal tennis animations. |
 | `./launch.command film [name]` | Film the stick routine to `Saved/Film/name.mp4` with no sound, and print the movement numbers. Add `-Close` for the close camera. |
 | `./launch.command editor` | Open the project with Unreal MCP on port 18759. |
 

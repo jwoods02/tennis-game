@@ -1,0 +1,87 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import server
+import capture
+from scenarios import DRILL, INPUTS, film_flags, play_flags
+
+
+class RecordingTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        paths = patch.multiple(capture, GAME=root, STUDIO=root, FILMS=root, INDEX=root / "animations.json",
+                               RECORDINGS=root / "recordings.json")
+        paths.start()
+        self.addCleanup(paths.stop)
+        self.path = DRILL + "v005"
+        package = capture.package(self.path)
+        package.parent.mkdir(parents=True)
+        package.write_bytes(b"first")
+        self.asset = dict(path=self.path, revision=capture.revision(package), duration=1.34,
+                          stamp=f"{package.stat().st_mtime_ns}:5", sequence="/Game/LS_Take", compatible=True,
+                          labels={"Wing": "Forehand"}, contact=.77, changed=False)
+        capture.INDEX.write_text(json.dumps(dict(assets=[self.asset])))
+        self.plan = capture.plans([self.asset])["input:Close:" + self.path]
+
+    def test_native_uses_same_feed_without_scripted_controls(self):
+        live = play_flags("input", "Close", self.path)
+        self.assertEqual(live, ["-Close", "-ForehandDrill", "-Forehand=" + self.path, "-Backhand=None"])
+        self.assertEqual(self.plan["flags"], [*live, "-FilmSettle=0", "-StrokeTrace", "-Stick=" + INPUTS["input"]])
+        self.assertIn("-NoFeed", film_flags("movement", "Match"))
+
+    def test_log_uses_actual_frames_per_attempt_and_accepts_a_miss(self):
+        lines = [(0, "pawn SandboxCharacter_CMC_C"), (1, f"Forehand {self.path}, contact at 0.77 s of 1.34"),
+                 (49, "feed 0 to depth 680"), (94, "Forehand swing, rate 1"), (110, "bounce at -680"),
+                 (141, "hit, live ball 1.7 cm from centre"), (304, "feed 0 to depth 680"),
+                 (366, "bounce at -680"), (367, "Forehand swing, rate 1.5"), (396, "miss, live ball 55.2 cm from centre")]
+        log = capture.FILMS / "test.log"
+        log.write_text("".join(f"[{n:3}]LogTemp: Display: Rally: {line}\n" for n, line in lines))
+        move, late = capture.inspect_log("test", self.plan, [self.asset])
+        self.assertEqual((move["contact"], move["gap"]), (140, 1.7))
+        self.assertEqual((late["contact"], late["outcome"]), (395, "miss"))
+        log.write_text(log.read_text().replace("v005", "v004"))
+        with self.assertRaisesRegex(ValueError, "did not load"):
+            capture.inspect_log("test", self.plan, [self.asset])
+
+    def test_freshness_and_changed_asset_guard(self):
+        movie = capture.FILMS / "test.mp4"
+        movie.touch()
+        slot = self.plan["slot"]
+        record = dict(film="test", version=str(movie.stat().st_mtime_ns), build=capture.build(),
+                      scenarioRevision=self.plan["scenarioRevision"], assets=self.plan["assets"])
+
+        def preview():
+            return next(p for p in capture.playback()["previews"] if p["slot"] == slot)
+
+        capture.publish({slot: record})
+        self.assertFalse(preview()["record"]["stale"])
+        for key in ("build", "scenarioRevision", "version", "assets"):
+            capture.publish({slot: {**record, key: "old"}})
+            self.assertTrue(preview()["record"]["stale"], key)
+        capture.publish({slot: record})
+        capture.package(self.path).write_bytes(b"changed")
+        self.assertTrue(preview()["blocked"])
+        self.assertTrue(preview()["record"]["stale"])
+        with self.assertRaises(ValueError):
+            capture.verify(self.plan)
+        movie.unlink()
+        self.assertIsNone(preview()["record"])
+
+    def test_only_known_jobs_can_launch_and_capture_is_exclusive(self):
+        with patch.object(capture, "launch") as launch:
+            for data in ({"action": "exec"}, {"action": "record", "slot": "-Stick=evil"},
+                         {"action": "play", "slot": self.plan["slot"], "camera": "-ExecCmds=quit"}):
+                with self.assertRaises(ValueError):
+                    server.start(data)
+            launch.assert_not_called()
+        with capture.exclusive(), self.assertRaises(RuntimeError), capture.exclusive():
+            self.fail("Two recorders acquired the same lock")
+
+
+if __name__ == "__main__":
+    unittest.main()

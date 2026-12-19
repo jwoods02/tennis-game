@@ -55,6 +55,10 @@ nav button[aria-pressed=true] .icon { color: var(--lime) }
 #storage .icon { width: 15px; height: 15px; color: #89b59a }
 #storage.error { color: #ffaf8a }
 #keys { font-size: 12px; height: 31px; background: transparent }
+#sync { font-size: 12px; height: 31px; gap: 6px }
+#sync .icon { width: 14px; color: var(--lime) }
+#job { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; padding: 2px 12px; font-size: 13px; background: #2e3524; color: #e0f4aa }
+body:has(#job:not([hidden])) main { height: calc(100dvh - 99px) }
 main { display: grid; grid-template-columns: var(--left) minmax(0,1fr) var(--right); height: calc(100dvh - 63px) }
 aside { background: var(--panel); min-width: 0 }
 #library { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); padding-top: 18px }
@@ -64,6 +68,9 @@ aside { background: var(--panel); min-width: 0 }
 ::placeholder { color: #858a92 }
 kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 4px; border: 1px solid #383a3e; color: #b0b4bb; background: #222428; border-radius: 4px }
 #library label.search { margin: 0 16px }
+#filter { margin: 12px 20px 0; font-size: 12px; color: #bfc6cd; justify-content: flex-start }
+#filter .down { margin-left: auto }
+#filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #archive { flex: none; border-top: 1px solid var(--line); border-radius: 0; padding: 15px; margin-top: auto; font-size: 12px }
 #recordingHint { padding: 12px 16px 0; color: #e8c688; font-size: 12px }
 #groups { padding: 0 10px 20px; overflow: auto; margin-top: 8px }
@@ -76,6 +83,7 @@ kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 
 .clip[aria-current=true] { background: #d0fa5810; border-color: #d0fa5840; color: var(--lime) }
 .thumb { background: var(--raised); width: clamp(65px, 5vw, 86px); aspect-ratio: 1.54; border-radius: 5px; overflow: hidden; flex: none }
 .thumb img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.29); display: block }
+.thumb:has(svg) { display: grid; place-items: center; color: var(--muted) }
 .clip span.row { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; font-size: 11.5px; color: #abb0b9; font-weight: 400 }
 .clip > span:last-child { min-width: 0 }
 .clip b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; letter-spacing: -.12px; font-weight: 550 }
@@ -85,17 +93,38 @@ kbd { font: 12px var(--mono); min-width: 18px; text-align: center; padding: 2px 
 .clipTitle { margin: 22px 0 14px }
 .clipTitle .row { min-width: 0; gap: 11px }
 .clipTitle h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#switcher { min-width: 0; color: var(--text) }
+#switcher .icon { color: var(--muted) }
+#switcher:hover .icon { color: var(--lime) }
 .badge { background: var(--raised); color: #b7bcc4; font: 12px var(--mono); padding: 5px 7px; border-radius: 5px }
 #compare[aria-pressed=true] { background: #cfef5812; border-color: #d1fa5850 }
 #desk:has(#screen.split) #screen { max-height: max(245px, 100dvh - 512px) }
-.options { margin-bottom: 14px; min-height: 30px }
+.options { margin-bottom: 12px; min-height: 30px; flex-wrap: wrap }
+#recordBar { gap: 10px; margin-bottom: 14px; color: var(--muted); font-size: 12px; flex-wrap: wrap }
+#recordBar button { font-size: 12px; gap: 6px }
+#showRecordings { background: #22252a; padding: 6px 9px }
+#showRecordings[aria-expanded=true] { color: var(--lime) }
+#showRecordings[aria-expanded=true] .down { transform: rotate(180deg) }
+#native { margin-left: auto }
+#native .icon { width: 13px; color: var(--lime) }
+#recordings { background: var(--panel); padding: 4px 15px 12px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px }
+.take { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line) }
+.takeNames { display: grid; gap: 6px; font-size: 13px }
+.takeNames button { justify-content: start; text-align: left }
+.takeNames .icon { width: 12px }
+.take small, #recordInfo { color: var(--muted); font-size: 11.5px }
+.take small.stale, .stale { color: #ecc18a }
+#recordings .line { margin-top: 12px }
+#recordings .outline { font-size: 12px; height: 30px; padding: 0 9px; gap: 6px }
+.take .outline { min-width: 117px }
+.take .outline svg { width: 14px }
 #scenarioPicker { gap: 8px }
 #scenarioPicker svg, #camera > svg { color: var(--muted) }
 #camera { gap: 3px; font-size: 12px; color: var(--muted) }
 #camera > svg { margin-right: 7px; width: 16px }
 #camera button { color: var(--muted); padding: 5px 11px; font-size: 12px; border-radius: 6px }
 #camera button[aria-pressed=true] { background: #2e3035; color: #f2f3f6; box-shadow: 0 0 0 1px #3e4046 }
-#screen { position: relative; display: flex; aspect-ratio: 16/9; max-height: max(245px, 100dvh - 448px); width: 100%; background: black; border-radius: 10px; overflow: hidden; gap: 2px }
+#screen { position: relative; display: flex; aspect-ratio: 16/9; max-height: max(245px, 100dvh - 488px); width: 100%; background: black; border-radius: 10px; overflow: hidden; gap: 2px }
 .pane { flex: 1; min-width: 0; display: grid; place-items: center; position: relative }
 video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer }
 #screen.split video { object-fit: cover }
@@ -153,7 +182,6 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: con
 summary { cursor: pointer; font-size: 12px; color: #a2a8b2 }
 summary:hover { color: var(--text) }
 details[open] summary { margin-bottom: 12px }
-#refilm { color: var(--muted); font-size: 12px; margin-top: 12px }
 dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 9px 14px; align-items: baseline; font-size: 12px }
 dt { color: var(--muted) }
 dd { overflow-wrap: anywhere; text-align: right; color: #d9dce1; font-size: 12.5px }
@@ -210,11 +238,22 @@ dialog::backdrop { background: #000a }
   .show #library { transform: none; visibility: visible }
   .show #shade { display: block; position: fixed; inset: 0; background: #0009; z-index: 4 }
   .thumb { width: 74px }
+  .tools { gap: 10px }
+  #storage { display: none }
+}
+@media (max-width: 900px) {
+  .clipTitle { flex-wrap: wrap; gap: 8px }
+  .clipTitle .row { gap: 8px }
+  .clipTitle h1 { font-size: 19px }
+  #version { display: none }
+  .take { grid-template-columns: 1fr auto; gap: 3px 10px }
+  .take .outline { grid-column: 2; grid-row: 1/3 }
+  #recordings .line { flex-wrap: wrap }
 }
 @media (max-width: 775px) {
-  main { display: block; height: auto }
+  main, body:has(#job:not([hidden])) main { display: block; height: auto }
   #inspector { border-left: 0; border-top: 1px solid var(--line) }
-  #storage, #keys span { display: none }
+  #sync span, #keys span { display: none }
   .brand { width: auto; font-size: 16px; padding-left: 14px; gap: 7px }
   .brand svg { width: 24px }
   header { padding-right: 12px; height: 54px }
@@ -227,7 +266,7 @@ dialog::backdrop { background: #000a }
   :root { --gutter: 12px }
   nav { margin-left: auto }
   nav svg, .time span, #compare svg, .badge, #showLibrary span { display: none }
-  h1 { font-size: 18px }
+  h1, .clipTitle h1 { font-size: 18px }
   .clipTitle { margin-top: 14px }
   .clipTitle .row, .playback, .extras { gap: 3px }
   .extras .picker { padding: 2px; gap: 0; font-size: 12px }
@@ -236,7 +275,14 @@ dialog::backdrop { background: #000a }
   .marks button { padding: 4px }
   #jump { gap: 5px }
   #jump button { padding: 4px 6px; font-size: 11px }
-  #keys { padding: 0 6px }
+  #keys, #sync { padding: 0 6px }
+  .tools { gap: 4px }
+  #recordDate:not(.stale) { display: none }
+  #camera button { padding: 5px 7px }
+  #recordings { padding: 4px 10px 12px }
+  .takeNames, .takeNames button { font-size: 12px }
+  .take .outline { min-width: 0 }
+  .take .outline svg { display: none }
   #notes .top { gap: 7px }
   .label { left: 4px; top: 4px; font-size: 10px }
 }

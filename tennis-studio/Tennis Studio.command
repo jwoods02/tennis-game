@@ -2,4 +2,4 @@
 set -eu
 cd "${0:A:h}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
-exec python3 -B Studio/server.py --open
+exec python3 -B server.py --open

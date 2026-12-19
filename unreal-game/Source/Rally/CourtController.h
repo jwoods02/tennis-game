@@ -7,6 +7,7 @@ class ACourtBall;
 class UInputAction;
 class UInputMappingContext;
 class UStrokeComponent;
+class UAnimSingleNodeInstance;
 
 // Faces the net, so a character that moves relative to its controller moves relative to the court.
 UCLASS()
@@ -41,6 +42,7 @@ private:
     TObjectPtr<UStrokeComponent> Strokes;
 
     TWeakObjectPtr<APawn> Holder;
+    TWeakObjectPtr<UAnimSingleNodeInstance> Preview;
     TArray<FStickHold> Stick;
     TArray<FKey> Held;
     TArray<FString> Trace;

@@ -23,10 +23,12 @@
     </nav>
     <div class="tools">
       <span id="storage" role="status"><i data-icon="saved"></i>Saved locally</span>
+      <button id="sync" class="outline" aria-label="Sync Unreal"><i data-icon="refresh"></i><span>Sync Unreal</span></button>
       <button id="keys" class="outline" aria-label="Keyboard shortcuts"><i data-icon="keys"></i><span>Shortcuts</span></button>
     </div>
   </header>
-  <div id="loading" class="empty">Loading local films…</div>
+  <div id="job" role="status" hidden></div>
+  <div id="loading" class="empty">Loading the animation library…</div>
   <main id="review" hidden>
     <button id="shade" aria-label="Hide library"></button>
     <aside id="library">
@@ -35,6 +37,7 @@
         <button class="mobile iconOnly" id="hideLibrary" aria-label="Hide library"><i data-icon="close"></i></button>
       </div>
       <label class="search"><i data-icon="magnify"></i><input id="query" type="search" placeholder="Search library" aria-label="Search library"><kbd>/</kbd></label>
+      <label id="filter" class="picker"><i data-icon="filter"></i><span></span><i data-icon="down"></i><select id="scope" aria-label="Filter animations by scenario"></select></label>
       <p id="recordingHint" hidden></p>
       <div id="groups"></div>
       <button id="archive" aria-pressed="false"><i data-icon="film"></i><span>Show older footage</span></button>
@@ -43,14 +46,24 @@
       <div class="line clipTitle">
         <div class="row">
           <button class="mobile outline" id="showLibrary" aria-label="Show library"><i data-icon="side"></i><span>Library</span></button>
-          <h1 id="title"></h1><span id="version" class="badge"></span>
+          <label class="picker" id="switcher"><h1 id="title"></h1><i data-icon="down"></i><select id="pickClip" aria-label="Switch animation"></select></label>
+          <span id="version" class="badge"></span>
         </div>
         <button id="compare" class="outline" aria-pressed="false"><i data-icon="compare"></i><span>Compare</span></button>
       </div>
-      <div class="line options">
+      <div id="options" class="line options">
         <label class="picker" id="scenarioPicker"><i data-icon="scenario"></i><span></span><i data-icon="down"></i><select id="scenario" aria-label="Scenario"></select></label>
         <div class="row" id="camera"></div>
       </div>
+      <div id="recordBar" class="line">
+        <button id="showRecordings" aria-expanded="false"><i data-icon="film"></i><span>Recordings</span><i data-icon="down"></i></button>
+        <span id="recordDate"></span>
+        <button id="native"><i data-icon="play"></i>Play in game</button>
+      </div>
+      <section id="recordings" hidden>
+        <div id="takes"></div>
+        <div class="line"><p id="recordInfo"></p><button id="missing" class="outline">Generate missing</button></div>
+      </section>
       <div id="comparison" hidden></div>
       <section id="viewer" aria-label="Film player">
         <div id="screen">
@@ -107,7 +120,6 @@
         <details>
           <summary>Animation &amp; recording details</summary>
           <dl id="details"></dl>
-          <p id="refilm">To refresh the in-game footage, run <b>Film Current Game.command</b> in unreal-game, then reload this page.</p>
         </details>
       </section>
       <section id="composer">

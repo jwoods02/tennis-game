@@ -5,9 +5,13 @@
 #include "CourtGameMode.h"
 #include "Racket.h"
 #include "Stroke.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/FileManager.h"
 #include "InputAction.h"
@@ -136,12 +140,40 @@ void ACourtController::PlayerTick(float DeltaTime)
     {
         Holder = Body;
         Racket::Hold(*Body);
-        Strokes = NewObject<UStrokeComponent>(Body);
-        Strokes->RegisterComponent();
+        FString Path;
+        if (bFilm && FParse::Value(FCommandLine::Get(), TEXT("StudioPreview="), Path))
+        {
+            auto* Character = Cast<ACharacter>(Body);
+            auto* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+            if (!Character || !Clip || !Character->GetMesh())
+            {
+                UE_LOG(LogTemp, Error, TEXT("Rally: cannot preview %s on this character"), *Path);
+                ConsoleCommand(TEXT("quit"));
+                return;
+            }
+            auto* Mesh = Character->GetMesh();
+            Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+            Mesh->SetAnimation(Clip);
+            Preview = Mesh->GetSingleNodeInstance();
+            if (!Preview.IsValid())
+            {
+                ConsoleCommand(TEXT("quit"));
+                return;
+            }
+            Preview->SetPlaying(false);
+            Preview->SetRootMotionMode(ERootMotionMode::NoRootMotionExtraction);
+            UE_LOG(LogTemp, Display, TEXT("Rally: isolated %s"), *Clip->GetPathName());
+        }
+        else
+        {
+            Strokes = NewObject<UStrokeComponent>(Body);
+            Strokes->RegisterComponent();
+        }
     }
     const bool bRunning = Settle <= 0;
     if (bRunning && !Stick.IsEmpty()) Replay();
     Super::PlayerTick(DeltaTime);
+    if (Preview.IsValid()) Preview->SetPosition(Clock, false);
 
     if (WasInputKeyJustPressed(EKeys::V) || WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up))
         if (auto* Camera = Cast<ACourtCameraManager>(PlayerCameraManager)) Camera->bClose = !Camera->bClose;
