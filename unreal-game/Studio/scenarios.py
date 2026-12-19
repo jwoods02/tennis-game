@@ -4,10 +4,18 @@ from configparser import ConfigParser
 from pathlib import Path
 
 
-def game_strokes():
+def configured(section, names):
     config = ConfigParser(interpolation=None)
     config.read(Path(__file__).resolve().parents[1] / "Config/DefaultGame.ini")
-    return {side: config["Tennis.Strokes"][side] for side in ("Forehand", "Backhand")}
+    return {name: config[section][name] for name in names}
+
+
+def game_strokes():
+    return configured("Tennis.Strokes", ("Forehand", "Backhand"))
+
+
+def footwork_study():
+    return configured("Tennis.FootworkStudy", ("Ready", "Split", "Left", "Right"))
 
 
 DRILL = "/Game/Generated/StrokeStudio/Forehand/A_4F4_"
@@ -47,6 +55,8 @@ def play_flags(kind, camera, path=""):
         flags += ["-ForehandDrill", "-Forehand=" + path, "-Backhand=None"]
     elif kind == "movement":
         flags += ["-NoFeed"]
+    elif kind == "footwork":
+        flags += ["-Footwork"]
     return flags
 
 
@@ -55,6 +65,8 @@ def film_flags(kind, camera, path="", duration=None):
         return ["-StudioPreview=" + path, "-StudioAngle=" + camera, "-NoFeed", "-FilmSettle=12",
                 f"-Stick={duration}:0:0"]
     flags = play_flags(kind, camera, path)
+    if kind == "footwork":
+        kind = "swings"
     if kind == "swings":
         flags += ["-StrokeTrace"]
     if kind in ("centred", "input"):
@@ -68,6 +80,21 @@ def expected_frames(flags):
 
 
 def excerpts(kind, camera):
+    if kind == "footwork":
+        steps = footwork_study()
+
+        def move(action, title, start, end, poster, detail, wing=None):
+            return dict(id=steps[action], key=camera, scenario=title, camera=camera, start=start, end=end,
+                        poster=poster, detail=detail, wing=wing)
+
+        return [
+            move("Ready", "Ready between feeds", 0, 100, 35, "Watch the weight shift and two-handed racket carry."),
+            move("Split", "Split into the first step", 58, 119, 86, "Watch the hop as the machine feeds, then the push left."),
+            move("Left", "Step left to the backhand", 60, 300, 100,
+                 "Step left, hit a backhand and recover to the right.", "Backhand"),
+            move("Right", "Recover to the forehand", 217, 539, 277,
+                 "Recover across the baseline, settle and step into the forehand.", "Forehand"),
+        ]
     if kind == "movement":
         return [dict(id=key, key=camera, scenario=scenario, camera=camera, start=start, end=end,
                      poster=poster, markers=markers, title=title, detail=description)

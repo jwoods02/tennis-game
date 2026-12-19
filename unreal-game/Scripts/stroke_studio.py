@@ -87,15 +87,16 @@ def source(mesh, trial="4F4", folder=FOLDER):
     return clip
 
 
-def setup(mesh, clip, trial="4F4", folder=FOLDER):
-    count = round(clip.get_play_length() * RATE) + 1
+def setup(mesh, clip, trial="4F4", folder=FOLDER, *, pose_only=False):
+    count = 1 if pose_only else round(clip.get_play_length() * RATE) + 1
     sequence = create(f"LS_{trial}", unreal.LevelSequenceFactoryNew(), unreal.LevelSequence, folder)
     sequence.set_display_rate(unreal.FrameRate(RATE, 1))
     sequence.set_playback_start(0)
     sequence.set_playback_end(count)
     sequence.set_view_range(-.03, count / RATE + .03)
-    contact = unreal.FrameNumber(round(library.get_animation_sync_markers(clip)[0].get_editor_property("time") * RATE))
-    sequence.add_marked_frame_range_to_sequence(contact, contact, label="Contact")
+    if not pose_only:
+        contact = unreal.FrameNumber(round(library.get_animation_sync_markers(clip)[0].get_editor_property("time") * RATE))
+        sequence.add_marked_frame_range_to_sequence(contact, contact, label="Contact")
     editor.open_level_sequence(sequence)
     subsystem = unreal.get_editor_subsystem(unreal.LevelSequenceEditorSubsystem)
     binding = subsystem.add_spawnable_from_instance(sequence, mesh)
@@ -116,7 +117,7 @@ def setup(mesh, clip, trial="4F4", folder=FOLDER):
     section = track.get_sections()[0]
     zero = unreal.FrameNumber(0)
     if not rigs.load_anim_sequence_into_control_rig_section_with_range(
-            section, clip, component, zero, False, zero, zero, interpolation=unreal.MovieSceneKeyInterpolation.LINEAR):
+            section, clip, component, zero, pose_only, zero, zero, interpolation=unreal.MovieSceneKeyInterpolation.LINEAR):
         raise RuntimeError(f"The body rig could not solve {trial}")
     # The solve ends the section on the last key. Sequencer's end is exclusive.
     section.set_range(0, count)

@@ -212,6 +212,7 @@ function renderUsage() {
   if (clip.inGame && single && related.length > 1) note = `Only this ${clip.action.toLowerCase()} has a contact marker. The others can be previewed in isolation.`
   else if (clip.drillDefault) note = clip.inGame ? 'Play Forehands and regular play use this take.'
     : 'Play Forehands starts with this take. Regular play uses the game default.'
+  else if (clip.slots.some(s => s.kind === 'footwork')) note = 'Play Footwork uses all four study clips. Play keeps the original movement.'
   else if (!clip.inGame) note = scenarios(clip, true).size ? 'Choose this take for a drill. Regular play never selects it.'
     : 'This take is outside regular play and the drills.'
   $('usageNote').textContent = note
@@ -261,6 +262,7 @@ function renderDetails() {
   }
   if (!view) return
   field('Movement', view.movement)
+  field('Stroke', view.stroke, true)
   field('Recorded', view.recorded && shortDate(view.recorded))
   field('Film revision', view.revision, true)
   field('Base commit', view.commit, true)
@@ -355,6 +357,7 @@ function renderRecordings() {
   $('recordInfo').textContent = clip.asset?.changed || clip.slots.some(s => s.blocked) ? 'Saved assets changed. Sync Unreal first.'
     : !total ? 'This clip needs the game mannequin skeleton to record.'
     : clip.slots[0].kind === 'movement' ? 'Each camera records all six movements together.'
+    : clip.slots[0].kind === 'footwork' ? 'Each camera records the four footwork clips and both game strokes together.'
     : clip.slots[0].kind === 'swings' ? 'Each mixed-feed run films both game strokes. Drills use the selected clip.'
     : 'Each row runs Unreal once. Previous films stay in Footage.'
   const owner = clip.slots.find(s => s.path)
@@ -374,7 +377,8 @@ function renderRecordings() {
     const angle = view?.slot === playable.slot ? view.camera : playable.specs[0].camera
     $('native').disabled = playable.blocked || !!job.running
     const drill = playable.path
-    $('native').querySelector('span').textContent = drill ? 'Try in drill' : playable.kind === 'movement' ? 'Play without ball' : 'Play mixed feeds'
+    $('native').querySelector('span').textContent = drill ? 'Try in drill' : playable.kind === 'movement' ? 'Play without ball'
+      : playable.kind === 'footwork' ? 'Play footwork' : 'Play mixed feeds'
     $('native').title = drill ? 'Play this take on a repeated forehand feed for one session. You control the timing.'
       : 'Open the native game with this camera. You control the player.'
     $('native').onclick = () => run('play', playable.slot, angle)
@@ -461,7 +465,7 @@ function openClip(item, target, {note, page = tab, scenario = '', query} = {}) {
     $('camera').append(toggle)
   }
   const compatible = clips.filter(c => c !== clip && matchingView(view, c))
-    .sort((a, b) => Number(b.drillDefault) - Number(a.drillDefault))
+    .sort((a, b) => view.kind === 'footwork' ? Number(b.inGame) - Number(a.inGame) : Number(b.drillDefault) - Number(a.drillDefault))
   options($('other'), compatible.map(c => [c.id, `${c.title} · ${c.subtitle}`]))
   $('compare').hidden = !compatible.length
   const compareId = note ? note.other : sameItem && other?.id
@@ -502,7 +506,8 @@ function compare(enable) {
   if (markOut != null) markOut = clamp(markOut)
   renderTimeline()
   const against = clips.find(c => c.id === $('other').value)
-  const label = view.kind === 'swings' && against?.drillDefault ? 'Compare with drill' : 'Compare takes'
+  const label = view.kind === 'footwork' && against?.inGame ? 'Compare with game'
+    : view.kind === 'swings' && against?.drillDefault ? 'Compare with drill' : 'Compare takes'
   $('compare').querySelector('span').textContent = other ? 'Single view' : label
   $('compare').title = other ? 'Show only ' + clip.title : `Compare with ${against?.title}`
   $('comparison').hidden = !other
@@ -956,7 +961,8 @@ function renderJob() {
   bar.hidden = !job.running && !job.error
   if (job.running) {
     const progress = job.completed ? ` · ${Math.min(100, Math.round(job.completed * 100 / job.frames))}%` : ''
-    bar.textContent = job.action === 'sync' ? 'Reading saved animations in Unreal…'
+    bar.textContent = job.action === 'external' ? 'Unreal is busy outside Studio. Recording controls will return when it finishes.'
+      : job.action === 'sync' ? 'Reading saved animations in Unreal…'
       : job.action === 'play' ? 'Launching the native game…'
       : `Recording ${job.index} of ${job.total} in Unreal${job.label ? ' · ' + job.label : ''}${progress}…`
   } else if (job.error) {
@@ -985,6 +991,7 @@ async function monitor() {
     const state = await api('/job')
     if (before !== job || (job.running && !job.id)) return
     const completed = job.running && !state.running
+    const external = job.action === 'external'
     if (state.running || completed) {
       job = state
       renderJob()
@@ -995,7 +1002,7 @@ async function monitor() {
         generation = state.generation
         toast(state.action === 'sync' ? 'Unreal library updated' : 'Recordings updated')
       }
-    } else if (completed && !state.error && state.action !== 'play') {
+    } else if (completed && !external && !state.error && state.action !== 'play') {
       toast('Finished. Studio will refresh after playback or editing.')
     }
   } catch {

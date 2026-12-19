@@ -55,6 +55,24 @@ void UStrokeComponent::BeginPlay()
     if (!Ball) return;
     // Resolve against the same frame's socket after parallel pose evaluation.
     AddTickPrerequisiteComponent(Player->GetMesh());
+    if (FParse::Param(FCommandLine::Get(), TEXT("Footwork")))
+    {
+        const TCHAR* Names[] = {TEXT("Ready"), TEXT("Split"), TEXT("Left"), TEXT("Right")};
+        static_assert(UE_ARRAY_COUNT(Names) == StepCount);
+        for (const TCHAR* Name : Names)
+        {
+            FString Path;
+            GConfig->GetString(TEXT("Tennis.FootworkStudy"), Name, Path, GGameIni);
+            auto* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+            if (!Clip || Clip->HasRootMotion())
+            {
+                UE_LOG(LogTemp, Error, TEXT("Rally: expected in-place movement %s"), *Path);
+                Steps.Reset();
+                break;
+            }
+            Steps.Add(Clip);
+        }
+    }
     for (int32 Side = 0; Side < 2; ++Side)
     {
         // -Forehand= and -Backhand= try another clip without touching the project.
@@ -201,6 +219,42 @@ void UStrokeComponent::Resolve()
     Ball->Play(Tennis::Ball::Launch(Plan.Point, FVector(Depth, Aim * Width, 0), Pace, Topspin, Tennis::Conditions()));
 }
 
+void UStrokeComponent::MoveFeet(bool bRecovering)
+{
+    auto* Player = CastChecked<ACharacter>(GetOwner());
+    auto* Body = Player->GetMesh()->GetAnimInstance();
+    if (!Body) return;
+    if (Footwork && !Body->Montage_IsActive(Footwork)) Footwork = nullptr;
+
+    // On the first blend-out frame the velocity still comes from the stroke's root motion.
+    const FVector Velocity = bRecovering ? FVector::ZeroVector : Player->GetVelocity();
+    const double Speed = FMath::Abs(Velocity.Y);
+    if (FMath::Abs(Velocity.X) > 20 || Speed > 360 || Player->GetActorForwardVector().X < .96)
+    {
+        if (Footwork) Body->Montage_Stop(.15f, Footwork);
+        Footwork = nullptr;
+        return;
+    }
+
+    EStep Next = Ready;
+    if (Speed > 10) Next = Velocity.Y < 0 ? Left : Right;
+    else if (Footwork && Step == Split) return;
+    else if (Ball->FeedingSoon(.17)) Next = Split;
+
+    const bool bShuffle = Next == Left || Next == Right;
+    const float Rate = bShuffle ? FMath::Max(.1, Speed / 350.) : 1.;
+    if (Footwork && Step == Next)
+    {
+        if (bShuffle) Body->Montage_SetPlayRate(Footwork, Rate);
+        return;
+    }
+
+    Step = Next;
+    const float Blend = bRecovering ? BlendOut : Next == Split ? .08f : .14f;
+    Footwork = Body->PlaySlotAnimationAsDynamicMontage(Steps[Next], Slot, Blend, .12f, Rate, Next == Split ? 1 : 100);
+    if (Footwork) UE_LOG(LogTemp, Display, TEXT("Rally: footwork %s"), *Steps[Next]->GetPathName());
+}
+
 void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorComponentTickFunction* Function)
 {
     Super::TickComponent(DeltaTime, Type, Function);
@@ -208,6 +262,7 @@ void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorCom
     if (!Ball) return;
     static const bool bTracePose = FParse::Param(FCommandLine::Get(), TEXT("StrokeTrace"));
     if (bTracePose) TracePose(*CastChecked<ACharacter>(GetOwner()), Ball->Live().P, Clock);
+    const bool bWasSwinging = Playing != nullptr;
     if (Playing)
     {
         UAnimInstance* Body = CastChecked<ACharacter>(GetOwner())->GetMesh()->GetAnimInstance();
@@ -229,4 +284,5 @@ void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorCom
             Begin(DeltaTime);
         }
     }
+    if (!Playing && !Steps.IsEmpty()) MoveFeet(bWasSwinging);
 }

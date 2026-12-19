@@ -95,6 +95,18 @@ The used tennis motion capture dataset was obtained from https://tennisdb.cs.pol
 
 The original mixed feeds passed 22–25 cm above the strings. The first four feeds now come in flatter. The 60 fps mixed-feed recording steps left for the second ball and runs right for the third. In both cameras the backhand returned at F171 with the live ball 7.9 cm from the string centre, the forehand at F424 with a 4.1 cm gap. The right forefoot held from −22 to +8 frames on the backhand, the left from −7 to +8 on the forehand, to the precision of the horizontal pose trace. These are two scripted attempts. Try a later press, a reversal and a longer rally to judge the transition back to movement.
 
+## Footwork comparison
+
+James found the captured pair smooth and human in regular play. [Play.command](../unreal-game/Play.command) keeps that baseline. [Play Footwork.command](../unreal-game/Play%20Footwork.command) adds `-Footwork` for one session. Both run the same strokes, ball machine, controls and Character Movement settings.
+
+1. Wait for a feed without touching the stick. Watch the racket carry and the small hop at release.
+2. Move left for the second ball and release before hitting. Check the outside foot and how the player settles after the backhand.
+3. Push right to recover and hit the wide forehand. Try reversing early too. Compare with regular play from the same camera.
+
+The four clips in `[Tennis.FootworkStudy]` are authored in [Sequencer and Control Rig](../unreal-game/Scripts/ready_study.py) using the 3B5 grip. The split starts up to 0.17 s before the machine feeds a stationary player. Movement can interrupt it. Each shuffle covers a 0.40 s cycle at the sample's 3.5 m/s sideways pace. The montage rate follows lateral speed. A stroke takes over the same animation slot and blends out into the ready stance. Forward movement, retreats and turned runs still use Epic’s locomotion. This study has no dedicated crossover or running brake.
+
+**Drills → Footwork study** uses the mixed-feed stick routine and records both wings together. The two side-step views can play beside regular gameplay at the same hit decision. The ready and split views show the approach to the second feed. Shared films track the four movement packages and the two game strokes. Editing a study clip leaves the regular game films alone.
+
 ## Forehand playtest
 
 Open [Play Forehands.command](../unreal-game/Play%20Forehands.command) or run `./launch.command forehand` from `unreal-game`. The drill loads the highest numbered local `A_4F4_vNNN` at launch or the game forehand on a fresh machine. Run `./launch.command forehand v003_Drive` to select the game version explicitly. Relaunch to try an edit.
@@ -260,6 +272,7 @@ From `unreal-game`:
 | Command | What it does |
 | --- | --- |
 | `./launch.command` | Play the six mixed feeds. |
+| `./launch.command play -Footwork` | Play the same feeds with the [footwork comparison](#footwork-comparison). |
 | `./launch.command forehand [take]` | Play the latest numbered 4F4 bake or a specific version on a repeated feed. |
 | `./launch.command film 4F4 [take] [input]` | Film the [forehand playtest](#forehand-playtest) from both cameras, or the moving and late attempts close up. |
 | `./launch.command studio` | Open the Stroke Studio panel in Unreal. |

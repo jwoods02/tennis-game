@@ -125,17 +125,36 @@ test('hundreds of new tagged movement takes stay grouped without changing the ga
   assert.equal(items(browse(expanded, 'game')).length, 8)
 })
 
+test('footwork clips share a recording and compare against the corresponding game stroke', () => {
+  const copy = structuredClone(data)
+  const views = ['Left', 'Right'].map((name, i) => {
+    const path = `/Game/Tennis/Movement/A_${name}`
+    copy.assets.push({path, labels: {Title: name, Family: 'Movement', Direction: name}})
+    return {id: path, key: 'Close', camera: 'Close', scenario: name, wing: ['Backhand', 'Forehand'][i],
+      contact: i ? 424 : 171, start: i ? 217 : 60, end: i ? 539 : 300}
+  })
+  copy.previews.push({kind: 'footwork', slot: 'footwork:Close:', views, record: {film: 'Steps', views}})
+  const result = catalogue({...files, 'Steps.mp4': files['Swings.mp4']}, copy)
+  const drills = browse(result, 'drills').get('Footwork study').get('')
+  assert.equal(drills.length, 2)
+  for (const {item} of drills) {
+    assert.equal(item.inGame, false)
+    assert.equal(item.views.length, 1)
+    const [view] = item.views
+    assert.equal(matchingView(view, byId(view.wing)).kind, 'swings')
+    assert.equal(view.origin, 'Play Footwork.command · Mixed feeds')
+  }
+})
+
 test('a comparison prompt identifies both shots and maps frames around their own hit decisions', () => {
   const current = byId('Forehand')
   const close = current.views[0]
   const peer = matchingView(close, byId('v003'))
   const prompt = promptFor(current, close, {first: 475, last: 497, text: 'Compare the feet.'}, peer)
-  assert.match(prompt, /Tennis\/Strokes\/Forehand/)
-  assert.match(prompt, /F475 .*−7f before contact.*F497 .*\+15f after contact/)
-  assert.match(prompt, /LS_4F4_Take001.*F388 through F410/)
-  assert.match(prompt, /Right revision: abc/)
-  assert.match(prompt, /Right replay: -ForehandDrill/)
-  assert.match(prompt, /Compare the feet\./)
+  assert.equal(prompt.split('\n').length, 3)
+  assert.match(prompt, /^Compare the feet\.\nLeft: .*Swings\.mp4 · F475–F497 · decision F482/)
+  assert.match(prompt, /Right: A_4F4_v003 .*4F4-v003\.mp4 · F388–F410 · decision F395/)
+  assert.doesNotMatch(prompt, /-Stick|fingerprint|Replay:/)
   assert.equal(matchingView(current.views[1], byId('v003')).contact, 139)
   assert.ok(!matchingView(close, byId('Backhand')))
   assert.ok(!matchingView(byId('v003_Step').views[2], byId('v003')))
@@ -150,10 +169,18 @@ test('different length isolated animations share only frames around their marker
   assert.equal(overlap(left, null), left)
 })
 
+test('the identical stick routine includes the whole run back to the forehand in either pane', () => {
+  const game = {kind: 'swings', start: 310, end: 539, flags: ['-Stick=shared'], contact: 424, markers: []}
+  const study = {...game, kind: 'footwork', start: 217, flags: ['-Footwork', ...game.flags]}
+  assert.equal(overlap(study, game).start, 217)
+  assert.equal(overlap(game, study).start, 217)
+  assert.equal(overlap(study, {...game, flags: ['-Stick=other']}).start, 310)
+})
+
 test('reference frames use the original match clock', () => {
   const ref = byId('01-adjust')
   const prompt = promptFor(ref, ref.views[0], {first: 277, last: 277, text: ''})
-  assert.match(prompt, /F277 \(00:05.540 in film\)/)
+  assert.match(prompt, /Ref-01-adjust\.mp4 · F277/)
   assert.match(prompt, /High Level Play Example.mp4 at 06:02.040/)
   assert.doesNotMatch(prompt, /Hit decision/)
 })

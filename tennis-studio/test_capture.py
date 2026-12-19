@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +8,7 @@ from unittest.mock import patch
 
 import server
 import capture
-from scenarios import DRILL, INPUTS, film_flags, game_strokes, play_flags
+from scenarios import DRILL, INPUTS, film_flags, footwork_study, game_strokes, play_flags
 
 
 class RecordingTests(unittest.TestCase):
@@ -59,6 +60,25 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual(capture.playback()["drill"], self.path)
         capture.INDEX.write_text(json.dumps(dict(assets=[])))
         self.assertEqual(capture.playback()["drill"], game_strokes()["Forehand"])
+
+    def test_footwork_tests_the_same_feeds_and_tracks_the_study_clips_separately(self):
+        strokes, steps = game_strokes(), footwork_study()
+        rows = [dict(self.asset, path=path) for path in [*strokes.values(), *steps.values()]]
+        plans = capture.plans(rows)
+        study = plans["footwork:Close:"]
+        regular = plans["swings:Close:"]
+        self.assertEqual(play_flags("footwork", "Close"), ["-Close", "-Footwork"])
+        self.assertEqual([f for f in study["flags"] if f != "-Footwork"], regular["flags"])
+        self.assertEqual(set(study["assets"]) - set(regular["assets"]), set(steps.values()))
+        self.assertEqual([v["id"] for v in study["views"]], list(steps.values()))
+        rows[-1]["changed"] = True
+        plans = capture.plans(rows)
+        self.assertTrue(plans["footwork:Close:"]["blocked"])
+        self.assertFalse(plans["swings:Close:"]["blocked"])
+        log = capture.FILMS / "steps.log"
+        log.write_text("Rally: pawn SandboxCharacter_CMC_C\n")
+        with self.assertRaisesRegex(ValueError, "did not play"):
+            capture.inspect_log("steps", study, rows)
 
     def test_log_uses_actual_frames_per_attempt_and_accepts_a_miss(self):
         lines = [(0, "pawn SandboxCharacter_CMC_C"), (1, f"Forehand {self.path}, contact at 0.77 s of 1.34"),
@@ -163,6 +183,29 @@ class RecordingTests(unittest.TestCase):
             launch.assert_not_called()
         with capture.exclusive(), self.assertRaises(RuntimeError), capture.exclusive():
             self.fail("Two recorders acquired the same lock")
+
+    def test_studio_detects_the_launchers_film_lock_and_allows_retry_after_release(self):
+        lock = capture.FILMS / "film.lock"
+        lock.touch()
+        script = 'zmodload zsh/system\nzsystem flock -t 0 -f film_fd "$1" || exit 1\nprint held\nread reply'
+        with subprocess.Popen(["zsh", "-c", script, "test", lock], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as proc:
+            try:
+                self.assertEqual(proc.stdout.readline().strip(), "held")
+                self.assertEqual(server.status()["action"], "external")
+                self.assertIsNone(server.start(dict(action="missing", slot=self.plan["slot"])))
+                self.assertFalse((capture.STUDIO / "launch.log").exists())
+            finally:
+                proc.communicate("\n", timeout=5)
+        self.assertFalse(server.status()["running"])
+        with capture.exclusive():
+            self.assertEqual(server.status()["action"], "external")
+        self.assertFalse(server.status()["running"])
+
+    def test_losing_the_film_lock_after_start_reports_a_busy_recorder(self):
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 75)):
+            with self.assertRaisesRegex(RuntimeError, "Another film is recording"):
+                capture.launch("film", "other")
 
 
 if __name__ == "__main__":

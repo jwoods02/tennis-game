@@ -19,6 +19,7 @@ public:
 
     const Tennis::Ball& Live() const { return Flight; }
     bool InPlay() const { return bInPlay; }
+    bool FeedingSoon(double Seconds) const;
     int32 Bounces() const { return Flight.Bounces; }
     void Play(const Tennis::Ball& Shot);
 

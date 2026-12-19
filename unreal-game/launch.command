@@ -19,6 +19,14 @@ name=Footwork
 drill=0
 if [[ $mode == film && -n ${1:-} && ${1:-} != -* ]]; then name=$1; shift; fi
 
+if [[ $mode == film ]]; then
+  command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
+  mkdir -p Saved/Film
+  zmodload zsh/system
+  : >> Saved/Film/film.lock
+  zsystem flock -t 0 -f film_fd Saved/Film/film.lock || { print -u2 'Another film is recording.'; exit 75; }
+fi
+
 # Epic's content stays out of Git. Clone it from a Game Animation Sample project made in the Launcher,
 # or borrow the engine's template mannequin until one exists.
 sample="${GAME_ANIMATION_SAMPLE:-$HOME/Documents/Unreal Projects/GameAnimationSample}"
@@ -82,11 +90,6 @@ case $mode in
     open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 \
       -EnablePlugins=AnimGenOffline,Kimodo -nosound "$@" ;;
   film)
-    command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
-    mkdir -p Saved/Film
-    zmodload zsh/system
-    : >> Saved/Film/film.lock
-    zsystem flock -t 0 -f film_fd Saved/Film/film.lock || { print -u2 'Another film is recording.'; exit 1; }
     rm -rf Saved/Film/Frames
     # Tests and captures never play through the speakers.
     "$editor" $court -RenderOffscreen -windowed -ResX=1280 -ResY=720 -unattended -nosound -NoSaveConfig \

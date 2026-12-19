@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
-from scenarios import ANGLES, CAMERAS, DRILL, excerpts, expected_frames, film_flags, game_strokes
+from scenarios import ANGLES, CAMERAS, DRILL, excerpts, expected_frames, film_flags, footwork_study, game_strokes
 
 GAME = Path(__file__).resolve().parents[1]
 FILMS = GAME / "Saved/Film"
@@ -72,7 +72,11 @@ def plans(rows):
         slot = f"{kind}:{camera}:{path}"
         flags = film_flags(kind, camera, path, asset and asset["duration"])
         views = excerpts(kind, camera)
-        paths = [path] if path else list(strokes.values()) if kind == "swings" else []
+        paths = [path] if path else []
+        if kind in ("swings", "footwork"):
+            paths.extend(strokes.values())
+        if kind == "footwork":
+            paths.extend(v["id"] for v in views)
         relevant = [by_path[p] for p in paths if p in by_path]
         blocked = len(relevant) != len(paths) or any(row["changed"] for row in relevant)
         return slot, dict(slot=slot, kind=kind, camera=camera, path=path, flags=flags, views=views,
@@ -81,6 +85,8 @@ def plans(rows):
 
     by_path = {a["path"]: a for a in rows}
     result = dict(plan(kind, camera) for camera in CAMERAS for kind in ("swings", "movement"))
+    if any(path in by_path for path in footwork_study().values()):
+        result.update(plan("footwork", camera) for camera in CAMERAS)
     for asset in rows:
         if not asset["compatible"] or asset["duration"] <= 0:
             continue
@@ -101,15 +107,29 @@ def inspect_log(name, plan, rows):
     by_path = {a["path"]: a for a in rows}
     views = []
     strokes = game_strokes()
+    steps = {path: name for name, path in footwork_study().items()} if kind == "footwork" else {}
+    moves = [(frame, line.removeprefix("footwork ").partition(".")[0])
+             for frame, line in events if line.startswith("footwork ")]
     for spec in plan["views"]:
         view = dict(spec)
         views.append(view)
         if kind == "movement":
             continue
-        side = spec.get("id", "Forehand")
-        path = plan["path"] or strokes[side]
+        side = spec["wing"] if kind == "footwork" else spec.get("id", "Forehand")
+        path = spec["id"] if kind == "footwork" else plan["path"] or strokes[side]
         asset = by_path[path]
         view.update(animation=path, sequence=asset["sequence"], assetContact=asset["contact"])
+        if kind == "footwork":
+            view["markers"] = [[frame, steps[step]] for frame, step in moves
+                               if spec["start"] <= frame <= spec["end"] and step in steps]
+            start = spec["start"] or -settle
+            if not any(step == path and start <= frame <= spec["end"] for frame, step in moves):
+                raise ValueError(f"Unreal did not play {path} during {spec['scenario']}")
+            if not side:
+                view["markers"].extend([frame, "Feed"] for frame, line in events
+                                       if spec["start"] <= frame <= spec["end"] and line.startswith("feed "))
+                continue
+            path = view["stroke"] = strokes[side]
         if kind == "isolated":
             if f"Rally: isolated {path}." not in log:
                 raise ValueError("Unreal did not play the requested animation")
@@ -137,7 +157,7 @@ def inspect_log(name, plan, rows):
                 if not any(m[1] == "Swing" for m in markers):
                     raise ValueError(f"Missing {side.lower()} swing in {name} · {spec['scenario']}")
                 gap = re.search(r"live ball ([\d.]+) cm", line)
-                view.update(contact=frame, poster=frame - 16, outcome=line.split(",")[0],
+                view.update(contact=frame, poster=spec.get("poster", frame - 16), outcome=line.split(",")[0],
                             gap=float(gap[1]) if gap else None)
                 markers.append([frame, "Contact" if view["outcome"] == "hit" else "Miss"])
         if not any(m[1] == "Feed" for m in markers):
@@ -209,7 +229,7 @@ def playback():
     previews = []
     for slot, plan in plans(rows).items():
         record = saved.get(slot)
-        if record and plan["kind"] == "swings" and record.get("assets", {}).keys() != plan["assets"].keys():
+        if record and plan["kind"] in ("swings", "footwork") and record.get("assets", {}).keys() != plan["assets"].keys():
             record = None
         if not record:
             record = legacy(plan, rows, game)
@@ -229,6 +249,17 @@ def playback():
     return dict(assets=rows, updated=updated, drill=drill or strokes["Forehand"], game=strokes, previews=previews)
 
 
+def recorder_busy():
+    for path, lock in ((STUDIO / "capture.lock", fcntl.flock), (FILMS / "film.lock", fcntl.lockf)):
+        if path.exists():
+            with path.open("rb") as file:
+                try:
+                    lock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except (BlockingIOError, PermissionError):
+                    return True
+    return False
+
+
 @contextmanager
 def exclusive():
     STUDIO.mkdir(parents=True, exist_ok=True)
@@ -243,6 +274,8 @@ def exclusive():
 def launch(*args):
     with (STUDIO / "launch.log").open("w") as console:
         result = subprocess.run(["./launch.command", *args], cwd=GAME, stdout=console, stderr=subprocess.STDOUT)
+    if result.returncode == 75 and args[0] == "film":
+        raise RuntimeError("Another film is recording. Try again when it finishes.")
     if result.returncode:
         raise RuntimeError(f"Unreal {args[0]} failed. See Saved/TennisStudio/launch.log.")
 

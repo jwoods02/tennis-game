@@ -7,6 +7,7 @@ A singles tennis game. The active project is [unreal-game](unreal-game/), built 
 Install Xcode, Unreal Engine 5.9 and Epic's Game Animation Sample using the [setup notes](docs/rebuild.md#run-it).
 
 - [Play.command](unreal-game/Play.command) runs six mixed feeds with [Load & drive](http://127.0.0.1:8724/#animation=Forehand&view=Close) and the [two-handed backhand](http://127.0.0.1:8724/#animation=Backhand&view=Close). Move with WASD or the left stick. Press **Space** or **A** before the bounce. **V** changes cameras.
+- [Play Footwork.command](unreal-game/Play%20Footwork.command) tries a [ready stance, split step and lateral shuffles](docs/rebuild.md#footwork-comparison) on the same feeds. Use **Play.command** for the original movement.
 - [Play Forehands.command](unreal-game/Play%20Forehands.command) repeats one feed with the latest numbered local 4F4 bake, falling back to the game forehand. See the [forehand playtest](docs/rebuild.md#forehand-playtest).
 
 The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
@@ -18,11 +19,12 @@ Open [Tennis Studio.command](tennis-studio/Tennis%20Studio.command) to browse [T
 - [In game](http://127.0.0.1:8724/#tab=game) opens on the strokes **Play.command** can select. The six movement examples show Epic’s Motion Matching under stick input, from standing idle to a sprint reversal.
 - [Library](http://127.0.0.1:8724/#tab=library) groups saved Unreal animations by action and take. The game strokes appear once each, with their gameplay and isolated views together. Expand **Forehand → 4F4** for local alternatives such as **Step & recovery**. **Where it plays** links back to the game and drill defaults.
 - [Drills](http://127.0.0.1:8724/#tab=drills) starts with the test. Expand **Moving entry** to try the same approach with different takes. Camera angles sit inside each take. **Try in drill** uses that take for one session. **Play mixed feeds** uses the regular game strokes. **Play without ball** lets you move freely.
+- Under **Drills → Footwork study**, open [step left to the backhand](http://127.0.0.1:8724/#animation=%2FGame%2FTennis%2FMovement%2FA_Left&tab=drills&view=Close) or [recover to the forehand](http://127.0.0.1:8724/#animation=%2FGame%2FTennis%2FMovement%2FA_Right&tab=drills&view=Close). **Compare with game** aligns both versions at the hit decision.
 - [Footage](http://127.0.0.1:8724/#tab=footage) holds [real footwork examples](docs/footwork-reference.md), edited comparisons and earlier recordings.
 
 Click the animation title to jump between takes. In **Library**, filter by role and scenario, including clips without footage. Search by name, Unreal path, sequence or tennis labels. Expand **Animation & recording details** to see the saved animation, source and measurements.
 
-Open **Recordings** above the player. **Generate** films a missing view and **Regenerate** replaces a view with a fresh recording. Each row runs Unreal once, sometimes capturing two attempts together. **Generate missing** runs the missing rows for that clip in sequence. Click a film’s date or warning to see what changed. **Unverified recording** means Studio lacks enough information to check an older film. See [how Studio checks recordings](docs/rebuild.md#tennis-studio).
+Open **Recordings** above the player. **Generate** films a missing view and **Regenerate** replaces a view with a fresh recording. Each row runs Unreal once, sometimes capturing two attempts together. **Generate missing** runs the missing rows for that clip in sequence. Studio disables recording while another capture is using Unreal. Click a film’s date or warning to see what changed. **Unverified recording** means Studio lacks enough information to check an older film. See [how Studio checks recordings](docs/rebuild.md#tennis-studio).
 
 Press **Space** to play, **C** for contact, **← / →** to step, **I / O** to mark a range. Type a note and **Copy prompt** to paste the animation, scenario, camera and frames into chat. **Save note** keeps it on this Mac. No message is sent. Film frames start at zero; the player clock starts at the beginning of the selected action.
 

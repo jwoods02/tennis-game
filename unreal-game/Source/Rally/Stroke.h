@@ -38,6 +38,17 @@ private:
     UPROPERTY()
     TObjectPtr<ACourtBall> Ball;
 
+    enum EStep { Ready, Split, Left, Right, StepCount };
+
+    UPROPERTY()
+    TArray<TObjectPtr<UAnimSequence>> Steps;
+
+    UPROPERTY()
+    TObjectPtr<UAnimMontage> Footwork;
+
+    EStep Step = Ready;
+    void MoveFeet(bool bRecovering);
+
     // Seconds into each clip of its Contact sync marker.
     double Contact[2] = {};
     FPlan Plan;

@@ -78,6 +78,11 @@ void ACourtBall::Play(const Tennis::Ball& Shot)
     Sphere->SetVisibility(true);
 }
 
+bool ACourtBall::FeedingSoon(double Seconds) const
+{
+    return bFeeding && !bInPlay && Waiting + Seconds >= Pause;
+}
+
 void ACourtBall::Feed()
 {
     const Tennis::FeedShot& Shot = bForehandDrill ? ForehandFeed : Feeds[Next];

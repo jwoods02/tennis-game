@@ -28,7 +28,12 @@ export function matchingView(view, item) {
 export function overlap(view, peer) {
   if (!peer) return view
   const shift = (view.contact ?? 0) - (peer.contact ?? 0)
-  const start = Math.max(view.start, peer.start + shift)
+  // The game excerpt starts at the feed, but its full film also contains the recovery run.
+  const stick = view.flags?.find(flag => flag.startsWith('-Stick='))
+  const sharedRun = stick && peer.flags?.includes(stick)
+  const first = sharedRun && view.kind === 'swings' && peer.kind === 'footwork' ? 0 : view.start
+  const second = sharedRun && peer.kind === 'swings' && view.kind === 'footwork' ? 0 : peer.start
+  const start = Math.max(first, second + shift)
   const end = Math.min(view.end, peer.end + shift)
   return {...view, start, end, markers: view.markers.filter(([f]) => start <= f && f <= end)}
 }
@@ -37,10 +42,12 @@ function origin(kind, current) {
   if (kind === 'isolated') return 'Unreal · Isolated animation'
   if (kind === 'swings') return 'Play.command · Mixed feeds'
   if (kind === 'movement') return 'Play.command · Ball feed off'
+  if (kind === 'footwork') return 'Play Footwork.command · Mixed feeds'
   return current ? 'Forehand drill · Default take' : 'Forehand drill · Selected take'
 }
 
-const drillNames = {centred: 'Forehand drill', input: 'Forehand drill', swings: 'Mixed feeds', movement: 'Movement · No ball'}
+const drillNames = {centred: 'Forehand drill', input: 'Forehand drill', swings: 'Mixed feeds',
+  movement: 'Movement · No ball', footwork: 'Footwork study'}
 
 function describe(asset, slots, inGame, drillDefault) {
   if (!asset) return {role: 'In game', action: 'Movement', series: 'Motion Matching'}
@@ -171,7 +178,7 @@ export function catalogue(files, {assets = [], game = {}, drill, previews = []} 
       const {film, recorded, commit, build, scenarioRevision, flags, stale, changes, gameNote} = record
       for (const v of record.views.filter(matches)) {
         const isolated = kind === 'isolated'
-        const sync = v.contact == null && !isolated ? null : [asset?.labels.Wing || asset?.labels.Family,
+        const sync = v.contact == null && !isolated ? null : [v.wing || asset?.labels.Wing || asset?.labels.Family,
           isolated ? 'isolated' : kind === 'input' ? v.key : 'feed', v.camera, v.contact == null ? 'start' : 'contact'].join(':')
         variants.push({...v, kind, slot, film, recorded, commit, build, scenarioRevision, flags, stale, changes, gameNote, isolated,
           revision: record.assets?.[path], sync, origin: origin(kind, path === drill),
@@ -266,27 +273,17 @@ export function relative(frame, view) {
 export function promptFor(clip, view, selection, other) {
   const {first, last, text} = selection
   const frames = first === last ? [first] : [first, last]
-  const timing = f => `F${f} (${stamp(f / view.fps)} in film${view.start ? ', ' + stamp((f - view.start) / view.fps) + ' in view' : ''}${view.contact == null ? '' : ', ' + relative(f, view)})`
+  function describe(take) {
+    const offset = (take.contact ?? 0) - (view.contact ?? 0)
+    const range = frames.map(f => 'F' + (f + offset)).join('–')
+    const contact = take.contact == null ? '' : `${take.isolated ? 'marker' : 'decision'} F${take.contact}`
+    const name = take.animation?.split('/').pop() || take.label || clip.title
+    return [name, take.scenario, take.camera, take.file, range, contact, recordingStatus(take)].filter(Boolean).join(' · ')
+  }
   return [
-    `Baseline / Tennis Studio — ${clip.group} / ${clip.title}${clip.version && clip.version !== 'In game' ? ' · ' + clip.version : ''}`,
-    view.origin && `Source: ${view.origin}${view.commit ? ' · base commit ' + view.commit : ''}`,
-    view.movement && `Movement: ${view.movement}`,
-    view.animation && `Animation: ${view.animation}${view.revision ? ' · ' + view.revision : ''}`,
-    view.sequence && `Sequencer: ${view.sequence}`,
-    `Scenario: ${view.scenario} · ${view.camera} view. ${view.detail || clip.description}`,
-    view.build && `Game fingerprint: ${view.build} · scenario ${view.scenarioRevision} · ${view.recorded}`,
-    view.flags && `Replay: ${view.flags.join(' ')}`,
-    recordingStatus(view),
-    `Film: unreal-game/Saved/Film/${view.file} · ${view.fps} fps, zero-based source frames`,
-    `Focus: ${frames.map(timing).join(' through ')}`,
-    view.contact != null && `${view.isolated ? 'Contact marker' : 'Hit decision'}: F${view.contact} in film. Animation Contact marker: ${view.assetContact} s.`,
-    view.outcome && `Result: ${view.outcome}${view.gap != null ? ` · live ball ${view.gap} cm from string centre` : ''}.`,
-    view.source && `Original: ${view.source} at ${frames.map(f => stamp(view.offset + f / view.fps)).join(' through ')}. Visual reference only.`,
-    other && `Left: ${view.label}. Right: ${other.label} · ${other.origin} · ${other.scenario}, ${other.camera}.`,
-    other && `Right: ${other.animation}${other.sequence ? ' (' + other.sequence + ')' : ''}, ${other.file}, ${frames.map(f => 'F' + (f - (view.contact ?? 0) + (other.contact ?? 0))).join(' through ')}. Aligned at ${other.contact == null ? 'start' : other.isolated ? 'marker' : 'hit decision'} F${other.contact ?? 0}.`,
-    other?.revision && `Right revision: ${other.revision} · game ${other.build} · scenario ${other.scenarioRevision} · ${other.recorded}`,
-    recordingStatus(other) && `Right: ${recordingStatus(other)}`,
-    other?.flags && `Right replay: ${other.flags.join(' ')}`,
-    `\n${text.trim() || 'Please review this moment and describe what you see.'}`,
+    text.trim() || 'Please review this moment.',
+    (other ? 'Left: ' : '') + describe(view),
+    other && 'Right: ' + describe(other),
+    view.source && `Reference: ${view.source} at ${frames.map(f => stamp(view.offset + f / view.fps)).join('–')}`,
   ].filter(Boolean).join('\n')
 }

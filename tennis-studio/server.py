@@ -81,6 +81,8 @@ def generation():
 
 def status():
     with job_lock:
+        if not job["running"] and capture.recorder_busy():
+            return dict(running=True, action="external", generation=generation())
         state = dict(job, generation=generation())
     if state["running"] and state.get("frames"):
         state["completed"] = sum(1 for _ in (FILMS / "Frames").glob("Frame*.png"))
@@ -99,7 +101,7 @@ def run_job(action, selected, rows):
                 capture.launch("play", *play_flags(plan["kind"], plan["camera"], plan["path"]))
             else:
                 for i, plan in enumerate(selected, 1):
-                    names = dict(swings="Mixed feeds", movement="Movement", input="Moving entry & late press",
+                    names = dict(swings="Mixed feeds", movement="Movement", footwork="Footwork study", input="Moving entry & late press",
                                  centred="Centred feed · Match & Close", isolated="Isolated")
                     label = names[plan["kind"]]
                     if plan["kind"] != "centred":
@@ -136,13 +138,14 @@ def start(data):
                 raise ValueError("Choose an animation")
             saved = capture.playback()
             selected = [choices[p["slot"]] for p in saved["previews"] if not p["record"] and
-                        (p["path"] == plan["path"] or (p["kind"] == "swings" and plan["path"] in saved["game"].values()))]
+                        (p["path"] == plan["path"] or any(saved["game"].get(v.get("id"), v.get("id")) == plan["path"]
+                                                          for v in p["views"]))]
             if not selected:
                 raise ValueError("No missing recordings")
         for item in selected:
             capture.verify(item)
     with job_lock:
-        if job["running"]:
+        if job["running"] or capture.recorder_busy():
             return None
         job.clear()
         job.update(running=True, id=str(time.time_ns()), action=action, total=len(selected), index=1,
