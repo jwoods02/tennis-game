@@ -16,7 +16,7 @@ mode="${1:-rally}"
 if (( $# )); then shift; fi
 
 usage() {
-  print -u2 'Usage: launch.command [rally | recorded [film | check | drills [film]] | compare [bake | check] | match [bake | check] | movement [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
+  print -u2 'Usage: launch.command [athlete [bake | check | film] | rally | recorded [film | check | drills [film]] | compare [bake | check] | match [bake | check] | movement [bake | check] | capture [film [takes.opt]] | practicecheck [screens] | check [accept] | editor] [engine flags]'
   exit 1
 }
 
@@ -66,10 +66,60 @@ film_capture() {
   print "Films: $folder/Take*.mp4"
 }
 
-[[ $mode == (recorded|capture|compare|match|movement|rally|practicecheck|check|editor) ]] || usage
-"$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload
+[[ $mode == (athlete|recorded|capture|compare|match|movement|rally|practicecheck|check|editor) ]] || usage
+build=("$engine/Build/BatchFiles/Mac/Build.sh" BaselineEditor Mac Development "-Project=$project" -WaitMutex -NoHotReload)
+if [[ $mode == athlete ]]; then build+=(-MaxParallelActions=4); fi
+"${build[@]}"
 mkdir -p Saved
 case $mode in
+  athlete)
+    assets=Content/MovementStudy
+    rebuild=0
+    for asset in AthleteSkeleton AthletePlayer AthleteOpponent M_AthleteKit AthleteReady AthleteSteps \
+                 AthleteSchema AthleteReadyDB AthleteChaseDB AthleteRecoveryDB ChooseAthlete ABP_Athlete; do
+      [[ -s $assets/$asset.uasset ]] || rebuild=1
+    done
+    for input in Content/Player/{Athlete.opt,Athlete.skin,M_Player.uasset} \
+                 Source/Baseline/{BakeMovementCommandlet.cpp,BakeTennisGraph.cpp,BakeTennisGraph.h,AthletePose.cpp,AthleteBank.cpp,TennisAthlete.h,TennisAnimInstance.h,CourtRig.h,PlayerSkin.h,PlayerKinematics.h,Skin.cpp,Grasp.h,ContinuousCapture.cpp}; do
+      [[ $input -nt $assets/ABP_Athlete.uasset ]] && rebuild=1
+    done
+    if (( rebuild )) || [[ ${1:-} == bake ]]; then
+      mkdir -p "$assets"
+      "$editor" "$project" -run=BakeMovement -AthleteGraph -DisablePlugins=AndroidFileServer -NoSaveConfig \
+        -nullrhi -unattended -nop4 "-abslog=$PWD/Saved/athlete-bake.log"
+    fi
+    [[ ${1:-} != bake ]] || exit 0
+    court+=(-AthleteEngine -ModelContextProtocolPort=18769 -DisablePlugins=AndroidFileServer -NoSaveConfig -nop4)
+    mkdir -p Saved/Athlete
+    if [[ ${1:-} == (check|film) ]]; then
+      view=(-nullrhi -unattended '-ExecCmds=t.MaxFPS 0')
+      output=$1
+      if [[ $output == film ]]; then
+        command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
+        view=(${screen:#-Res*} -ResX=1280 -ResY=720 -unattended -Film)
+      else
+        "$editor" "$project" -run=BakeMovement -CheckAthletes -AthletePoints=100 -AthleteTrace \
+          -DisablePlugins=AndroidFileServer -NoSaveConfig -nullrhi -unattended -nop4 \
+          "-abslog=$PWD/Saved/Athlete/simulation.log" > Saved/Athlete/simulation-console.log 2>&1
+        grep 'Athlete simulation passed' Saved/Athlete/simulation.log
+        "$editor" $court $view -PracticeCheck -RallySeed=380119 "-abslog=$PWD/Saved/Athlete/inputs.log" \
+          > Saved/Athlete/inputs-console.log 2>&1
+        grep 'Practice playback: passed' Saved/Athlete/inputs.log
+      fi
+      shift
+      "$editor" $court $view -LabCheck -AthleteTrace -RallyCheck -Competitive -RallySeed=380119 -Continuous \
+        -ReviewSeconds=33.005 "-abslog=$PWD/Saved/Athlete/rally.log" "$@" > Saved/Athlete/rally-console.log 2>&1
+      python3 -B Scripts/check_athlete.py Saved/Athlete/rally.log
+      if [[ $output == film ]]; then
+        ffmpeg -v error -y -framerate 60 -start_number 1 -i Saved/Athlete/Frames/Frame%d.png \
+          -f s16le -ar 24000 -ac 2 -i Saved/Athlete/Frames/Court.pcm -shortest \
+          -frames:v 1980 -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -b:a 144k \
+          -movflags +faststart Saved/Athlete/Baseline-Rally.mp4
+        print "Film: $PWD/Saved/Athlete/Baseline-Rally.mp4"
+      fi
+    else
+      open -n "${editor%/Contents/*}" --args $court $screen "-abslog=$PWD/Saved/Athlete/play.log" "$@"
+    fi ;;
   compare|match|movement)
     assets=Content/MovementStudy
     rebuild=0

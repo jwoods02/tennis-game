@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ShotAssists.h"
+#include "TennisAthlete.h"
 
 namespace Tennis
 {
@@ -20,8 +21,8 @@ constexpr double Baseline = 1188.5;
 constexpr double Sideline = 411.5;
 constexpr double BallRadius = 3.35, BallMass=.0577, BallInertia=.63;
 
-enum class Phase { Free, Incoming, Outgoing, Result };
-enum class Event { None, Bounce, Net, Fence, Hit, Miss };
+enum class Phase { Free, Incoming, Outgoing, Result, Feeding };
+enum class Event { None, Bounce, Net, Fence, Hit, Miss, Feed };
 
 struct SwingIntent
 {
@@ -34,6 +35,7 @@ struct MatchSettings
 {
     ShotAssists Help;
     bool PlantTurns=false;
+    const AthleteBank* Athletes=nullptr;
     int Values[int(Setting::Count)]{};
     int Get(Setting Key) const { return Values[int(Key)]; }
     void Change(Setting Key, int Delta);
@@ -78,6 +80,7 @@ struct RacketImpact
     FVector Centre{}, Normal{}, Velocity{}, Axis{};
     double Offset=0, Residual=0, IncomingPace=0, IncomingSpin=0;
     Ball Intended;
+    static RacketImpact Solve(const Ball& Incoming,const Ball& Intended,int Side);
     bool Apply(Ball& Incoming) const;
 };
 
@@ -104,6 +107,7 @@ struct Practice
     TArray<FVector> Path;
     int Frame=0, HitFrame=0, FirstBounce=0, ApexFrame=0, Side=1, FeedNumber=0;
     LateralPlant TurnPlant;
+    TennisAthlete Motion;
     FVector Setup{}, LoadPosition{}, Approach{}, PreviousStick{};
     double Quality=0, Balance=1, SpeedAtHit=0, ContactHeight=0;
     double RunOut=0;
@@ -133,7 +137,8 @@ struct Practice
     double WindowScale() const;
     double GreenTime() const { return Green*WindowScale()*TimingScale(); }
     bool InGreen() const { return FMath::Abs(ReleaseMark())<GreenTime(); }
-    bool ShowMark() const { return Released && !Controlled && (State==Phase::Incoming || (State==Phase::Outgoing && Swing<.85)); }
+    bool ShowMark() const { return Released && (!Controlled || Settings.Athletes) &&
+        (State==Phase::Incoming || (State==Phase::Outgoing && Swing-Duration<.695)); }
     bool ShowBar() const { return ShowMark() || (State==Phase::Incoming && HitFrame && FirstBounce); }
     double BlockWeight() const;
     FVector Target() const;
@@ -161,8 +166,14 @@ struct Rally
     int Points[2]{}, Games[2]{}, Hits=0, Played=0, Longest=0;
     bool FarReceiving=false, Started=false;
     double Restart=0, ReleaseAt=0;
+    double WideDrives[2]{};
     FString Decision;
     void ChooseReturn(Practice& Receiver,const Practice& Sender);
+    void OpenRally(Practice& Near);
+    void SetFeed();
+    Event PlayFeed(Practice& Near,FVector Stick,bool Demo);
+    void PlayAthletes(Practice& Receiver,Practice& Sender,FVector& Stick,bool Demo,double Left);
+    void Tactics(Practice& Receiver,const Practice& Sender);
     FVector Placement{};
     FRandomStream Random{491};
     void VaryOpening(Practice& Near);
@@ -173,4 +184,5 @@ struct Rally
     FString Score() const;
 };
 bool CheckRally();
+bool CheckAthletes();
 }

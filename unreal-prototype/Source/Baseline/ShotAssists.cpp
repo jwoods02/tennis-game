@@ -78,6 +78,7 @@ FString Adjustment::Display() const
 
 static FString AssistFile(int Slot)
 {
+    if (Slot==AthleteDefaults) return FPaths::ProjectSavedDir()/TEXT("AthleteAssists.txt");
     return FPaths::ProjectSavedDir()/FString::Printf(TEXT("ShotAssists%d.txt"),Slot);
 }
 

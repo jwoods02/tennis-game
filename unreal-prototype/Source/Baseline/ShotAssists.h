@@ -6,7 +6,7 @@ namespace Tennis
 {
 enum class Stroke { Topspin, Flat, Slice, Lob };
 
-constexpr int AdjustmentLimit=125;
+constexpr int AdjustmentLimit=125, AthleteDefaults=-1;
 
 struct StrokeHelp
 {

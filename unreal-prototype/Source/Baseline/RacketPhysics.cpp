@@ -34,7 +34,9 @@ FVector Shaft(FVector Normal,int Side,double Height)
     return Along*FMath::Sqrt(1.-Tilt*Tilt)+(Normal^Along)*(Side*Tilt);
 }
 
-RacketImpact PrepareSwing(const Ball& Incoming,const Ball& Intended,int Side)
+}
+
+RacketImpact RacketImpact::Solve(const Ball& Incoming,const Ball& Intended,int Side)
 {
     RacketImpact R;
     R.Intended=Intended;
@@ -51,7 +53,6 @@ RacketImpact PrepareSwing(const Ball& Incoming,const Ball& Intended,int Side)
     const FVector Lever=Shaft(R.Normal,Side,Incoming.P.Z)*BalanceToStrings;
     R.Velocity=Surface+Along/NormalResponse(BalanceToStrings,0.)+TangentImpulse(Delta-Along,Lever,true);
     return R;
-}
 }
 
 bool RacketImpact::Apply(Ball& Incoming) const
@@ -85,6 +86,7 @@ double Practice::TimingResidual() const
 
 void Practice::PlanRacket()
 {
+    if (Settings.Athletes) return Motion.StrikePath(*this);
     const FVector Reach=B.P-Player;
     const bool Slice=Return==Stroke::Slice, Flat=Return==Stroke::Flat, Lob=Return==Stroke::Lob;
     const double Residual=TimingResidual();
@@ -133,7 +135,7 @@ void Practice::PlanRacket()
         Intent=Ball::Launch(B.P,To,Speed,Brush,B.Court,Cut);
     }
 
-    Racket=PrepareSwing(B,Intent,Side);
+    Racket=RacketImpact::Solve(B,Intent,Side);
     Racket.Residual=Residual;
     const double Risk=(.58+.65*Power)*(Flat ? 1.15 : Lob ? .78 : Slice ? .92 : .86);
     const double Pull=FMath::Sign(Timing)*Rush*(1.-.60*Block);
@@ -171,6 +173,7 @@ void Practice::PlanRacket()
 
 void Practice::ForecastRacket()
 {
+    if (Settings.Athletes) Motion.Forecast=true;
     if (!Path.IsValidIndex(HitFrame)) return;
     Practice Future=*this;
     while (Future.Frame<HitFrame)
@@ -182,6 +185,7 @@ void Practice::ForecastRacket()
     }
     if (Future.B.Bounces!=1 || OutsideStrikeZone(Future.B.P-Future.Player)) return;
     Future.PlanRacket();
+    if (Settings.Athletes) Motion.ContactRoot=Future.Player;
     Racket=Future.Racket;
     Delivery=Future.Delivery;
     Feedback=Future.Feedback;

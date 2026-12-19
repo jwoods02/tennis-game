@@ -4,6 +4,14 @@
 
 [CourtSteps.opt](../unreal-prototype/Content/Player/CourtSteps.opt) contains 728 derived single-foot swing intervals. We selected, filtered, mirrored, rescaled and resampled trajectories for the game. The source consists of reconstructed 3D joints from eight cameras at 200 Hz, with one serve, eight alternating groundstrokes and a sprint per drill. We used the first available full-resolution trial for each of 15 players (02 for P02 and 01 for the others) and extracted the rally portion between 5.5 and 23.7 seconds. These measurements can inform direction changes, stride timing and body carriage. There are no pressure sensors, measured ball contacts or racket tracks in this pack. Both feet can contribute an interval during one split. The [optical strokes](optical-capture.md) come from a separate dataset.
 
+## Athlete passages
+
+[Athlete.opt](../unreal-prototype/Content/Player/Athlete.opt) derives from the Emmerson et al. dataset credited above. [The converter](../unreal-prototype/Scripts/athlete_pack.py) scans all 93 full-resolution trials, rejects unusable sections and exports 1.44 seconds around each estimated strike, turn, split, recovery or running stride. We scaled, centred, smoothed and resampled to 100 Hz, mirrored left-handers for the drive and footwork sets, and inferred racket orientation from hand and arm movement. The four cut strokes were selected by hand trajectory. Spin, physical contact and shoe loading are estimates. Reproduce the pack with NumPy and `python3 -B Scripts/athlete_pack.py --check` from `unreal-prototype` with the source trials in `Saved/Locomotion`.
+
+The current pack has 361 forehand drives, 226 backhand drives, one forehand and three backhand cuts, 48 plants, 30 splits, 71 recoveries and 386 running passages. The [athlete graph](tennis-athlete.md#motion-coverage) also turns and scales selected passages for angled running and retreats. The used tennis motion capture dataset was obtained from https://tennisdb.cs.pollub.pl at the Lublin University of Technology.
+
+ATH1 contains a little-endian sample rate, window length and count followed by zlib-compressed passages. Each has kind, side, player and trial bytes, a 32-bit source sample index, then 16-bit first differences of 21 root-relative joint triples in millimetres, two racket unit vectors scaled by 30,000 and horizontal velocity in cm/s. The first sample is absolute. The runtime integrates velocity and sets the centre sample to the origin so the same track can be evaluated before and after contact.
+
 ## Continuous playback
 
 Run `./launch.command capture` in `unreal-prototype` or use [Watch Capture.command](../unreal-prototype/Watch%20Capture.command). This experiment uses the same California court, player skin and material as the rally. It bypasses the gameplay simulation, stance planning, step search, stroke blending, grip and contact solvers. The cameras stay fixed. The cut at the end of a loop is intentional.

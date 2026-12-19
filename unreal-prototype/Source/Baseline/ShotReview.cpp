@@ -2,14 +2,41 @@
 
 namespace Tennis
 {
-void ShotInput::Apply(Practice& Player) const
+FVector ShotInput::ReadStick(double Forward,double Right)
 {
-    if (Pressed>=0) Player.Press(Stroke(Pressed),Stick);
+    const FVector Raw(Forward,Right,0.);
+    const double Reach=Raw.Size2D();
+    constexpr double DeadZone=.14, Edge=.96;
+    if (Reach<=DeadZone) return {};
+    return Raw*(FMath::Min(1.,(Reach-DeadZone)/(Edge-DeadZone))/Reach);
+}
+
+bool ShotInput::Apply(Practice& Player) const
+{
+    const bool Accepted=Pressed>=0 && Player.Press(Stroke(Pressed),Stick);
     if (Player.Holding && !(Held & (1<<int(Player.Return))))
     {
         if (Player.Charge==0) Player.Aim=Stick;
         Player.Release();
     }
+    return Accepted;
+}
+
+void ShotBuffer::Advance(ShotInput& Input,Phase State)
+{
+    if (State==Phase::Outgoing || State==Phase::Feeding)
+    {
+        if (Input.Pressed>=0)
+        {
+            Button=Input.Pressed;
+            Left=.19;
+        }
+        Left-=Step;
+        if (Button>=0 && Left<=0. && !(Input.Held & (1<<Button))) Button=INDEX_NONE;
+        return;
+    }
+    if (State==Phase::Incoming && Input.Pressed<0 && Button>=0) Input.Pressed=Button;
+    *this=ShotBuffer{};
 }
 
 static Ball Follow(Ball Probe,TArray<FVector>& Points)

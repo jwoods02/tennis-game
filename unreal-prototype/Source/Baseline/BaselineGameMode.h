@@ -8,7 +8,15 @@
 #include "MovementLab.h"
 #include "RecordedRally.h"
 #include "ShotReview.h"
+#include "AthleteClock.h"
 #include "BaselineGameMode.generated.h"
+
+struct FFootstep
+{
+    bool Raised[2]{};
+    int LastPoint=INDEX_NONE;
+    double Until=0;
+};
 
 struct FPointSnapshot
 {
@@ -36,6 +44,7 @@ public:
     virtual void BeginPlay() override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void Tick(float DeltaSeconds) override;
+    Tennis::AthleteBank Athletes;
     Tennis::Practice Game;
     Tennis::Rally Match;
     TOptional<Tennis::ContinuousCapture> Capture;
@@ -48,7 +57,8 @@ public:
     double MarkUntil=-1;
     bool bCourt = false;
     bool bFrozen = false;
-    bool bGuides = false;
+    bool bGuides = false, bHideHUD=false;
+    bool Demonstration() const { return bDemo; }
     int Selection=0, Page=0, Slot=1;
     bool bTrial=false, bWatching=false, bReview=false, bSlow=false;
     FString MenuNotice;
@@ -58,6 +68,7 @@ public:
     Tennis::Stroke PageStroke() const;
     bool CanRetry() const { return LastTake.Available() || CurrentTake.Available(); }
     double Accumulator = 0;
+    TArray<FVector,TInlineAllocator<6>> BallTrail;
 private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BallMesh;
     FQuat BallTurn=FQuat::Identity;
@@ -67,6 +78,8 @@ private:
     FPointSnapshot Live;
     Tennis::ShotReview LiveResult;
     Tennis::ShotInput Input;
+    Tennis::ShotBuffer QueuedShot;
+    Tennis::AthleteClock Clock;
     TArray<Tennis::ShotInput> TrialInputs;
     int PlaybackIndex=0;
     void Snapshot(FPointSnapshot& State) const;
@@ -106,6 +119,13 @@ private:
     Tennis::Event PlayStep(FVector Stick);
     int Evaluations[2]{};
     UPROPERTY() TObjectPtr<class UAudioComponent> ImpactSound;
+    UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Shoes;
+    FFootstep Feet[2];
+    TArray<int16> Soundtrack;
+    void PlaySamples(UAudioComponent& Channel,const TArray<int16>& Samples);
+    void PlayTennisSound(Tennis::Event Event,double Power);
+    void Footstep(bool Far,double Elapsed);
+    void WriteCourtAudio();
     UPROPERTY() TObjectPtr<class ACameraActor> CourtCamera;
     double SoundUntil = 0;
     double CameraY = 0, CameraSpeed = 0;
@@ -127,7 +147,10 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawShadow(FVector Position);
+    void DrawTrail(const ABaselineGameMode& Mode,FVector Position,double Spin);
     void DrawSettings(const ABaselineGameMode& Mode);
+    void DrawAthlete(const ABaselineGameMode& Mode);
     void DrawReview(const ABaselineGameMode& Mode);
     UPROPERTY() TObjectPtr<class UTexture2D> BallShadow;
+    UPROPERTY() TObjectPtr<class UTexture2D> FeltGlow;
 };

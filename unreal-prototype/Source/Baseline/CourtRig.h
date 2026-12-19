@@ -18,6 +18,7 @@ struct Rig
 {
     TArray<Joint> Joints;
     int Map[BoneCount]{};
+    int Racket=INDEX_NONE;
 
     explicit Rig(bool WithRacket=false)
     {
@@ -60,7 +61,7 @@ struct Rig
                         if (J<2) Rest.Y+=Side*Length[D][J];
                     }
                 }
-                if (I) Joints.Add({TEXT("racket"),Palm,-1,V(0,85.815,48)});
+                if (I) Racket=Joints.Add({TEXT("racket"),Palm,-1,V(0,85.815,48)});
             }
             else
                 for (int J=Fingers;J<LimbCount;++J) Map[Base+J]=Palm;

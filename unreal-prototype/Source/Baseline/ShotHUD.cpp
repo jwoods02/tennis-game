@@ -158,7 +158,7 @@ void ABaselineHUD::DrawReview(const ABaselineGameMode& Mode)
     };
     Trace(Shot.Flight,Mint,1);
     Trace(Shot.Plan,Paper,2);
-    const float Top=Mode.bGuides ? 174 : 120;
+    const float Top=Mode.Game.Settings.Athletes ? (Mode.bGuides && !Mode.bReview ? 235 : 128) : Mode.bGuides ? 174 : 120;
     const Panel P{*Canvas,S,24*S,Top*S};
     const bool Compare=Mode.bTrial && !Mode.PriorResult.Outcome.IsEmpty();
     DrawRect(Ink,P.X,P.Y,344*S,(Shot.Hit ? Compare ? 260 : 227 : 118)*S);
@@ -172,7 +172,8 @@ void ABaselineHUD::DrawReview(const ABaselineGameMode& Mode)
     P.Text(Shot.Summary(),14,40,14,Mint);
     P.Text(FString::Printf(TEXT("Gap   %.0f cm        Off centre   %.1f cm"),Shot.Gap,Shot.Offset),14,73,13);
     P.Text(FString::Printf(TEXT("Prepared   %.0f%%      Balance   %.0f%%"),Shot.Charge*100,Shot.Balance*100),14,98,13);
-    P.Text(Mode.Game.Controlled ? FString(TEXT("Held through contact")) :
+    P.Text(Mode.Game.Controlled ? FString(Mode.Game.Settings.Athletes && Mode.Game.Motion.Held<.153 ?
+        TEXT("Tap for placement") : TEXT("Held through contact")) :
         FString::Printf(TEXT("Raw  %+.0f ms      Assisted  %+.0f ms"),Shot.Raw,Shot.Residual),14,123,13);
     P.Text(FString::Printf(TEXT("Net   %+.0f cm       Depth   %.2f m"),Shot.Net,Shot.Landing.X*.01),14,148,13);
     P.Text(TEXT("Intended  - - -"),14,187,13);

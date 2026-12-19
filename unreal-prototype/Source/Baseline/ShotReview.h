@@ -9,7 +9,15 @@ struct ShotInput
     FVector Stick{};
     int Pressed=-1;
     int Held=0;
-    void Apply(Practice& Player) const;
+    static FVector ReadStick(double Forward,double Right);
+    bool Apply(Practice& Player) const;
+};
+
+struct ShotBuffer
+{
+    int Button=INDEX_NONE;
+    double Left=0;
+    void Advance(ShotInput& Input,Phase State);
 };
 
 struct ShotReview

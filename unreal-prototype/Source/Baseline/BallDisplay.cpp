@@ -32,7 +32,12 @@ void BuildBall(UProceduralMeshComponent& Mesh)
     Felt.Apply(Mesh);
 }
 
-UTexture2D* MakeShadow()
+double AthleteBallScale(double Distance)
+{
+    return FMath::Clamp(.00059*Distance,1.13,2.18);
+}
+
+UTexture2D* MakeSpot(bool Light)
 {
     constexpr int Size=48;
     TArray64<uint8> Bytes;
@@ -41,7 +46,8 @@ UTexture2D* MakeShadow()
     {
         const float X=(Column+.5f)*2/Size-1, Y=(Row+.5f)*2/Size-1;
         const float Fade=1-FMath::SmoothStep(.12f,1.f,FMath::Sqrt(X*X+Y*Y));
-        Bytes.Append({16,7,1,uint8(255*Fade)});
+        if (Light) Bytes.Append({255,255,255,uint8(255*Fade)});
+        else Bytes.Append({16,7,1,uint8(255*Fade)});
     }
     auto* Texture=UTexture2D::CreateTransient(Size,Size,PF_B8G8R8A8,NAME_None,Bytes);
     Texture->Filter=TF_Bilinear;
@@ -55,15 +61,45 @@ void ABaselineGameMode::DisplayBall(FVector Position)
     if (!CourtCamera) return;
     if (!BallMesh->GetNumSections()) BuildBall(*BallMesh);
     const double Distance=FVector::Dist(Position,CourtCamera->GetActorLocation());
-    const double Scale=1.+.54*FMath::SmoothStep(1650.,3650.,Distance);
+    const double Scale=Game.Settings.Athletes ? AthleteBallScale(Distance) :
+        1.+.54*FMath::SmoothStep(1650.,3650.,Distance);
     Position.Z=FMath::Max(Position.Z,Tennis::BallRadius*Scale);
     BallMesh->SetWorldTransform(FTransform(BallTurn,Position,FVector(Scale)));
     BallMesh->SetVisibility(true);
 }
 
+void ABaselineHUD::DrawTrail(const ABaselineGameMode& Mode,FVector Position,double Spin)
+{
+    if (Mode.bHideHUD || Mode.BallTrail.Num()<2 || Mode.Game.B.V.Size2D()<630) return;
+    if (!FeltGlow) FeltGlow=MakeSpot(true);
+    FVector Eye;
+    FRotator View;
+    PlayerOwner->GetPlayerViewPoint(Eye,View);
+    const double Radius=Tennis::BallRadius*AthleteBallScale(FVector::Dist(Eye,Position));
+    const auto Right=FRotationMatrix(View).GetUnitAxis(EAxis::Y);
+    const FVector Centre=Project(Position);
+    const float Width=2.2*FVector::Dist2D(Centre,Project(Position+Right*Radius));
+    FLinearColor Tint=Spin< -65. ? FLinearColor(.55,.96,.87) : FLinearColor(.94,1.,.28);
+    FVector Head=Centre;
+    for (int I=1;I<Mode.BallTrail.Num();++I)
+    {
+        const FVector End=Project(Mode.BallTrail[I]);
+        const float Length=FVector::Dist2D(Head,End);
+        if (Length>.2)
+        {
+            const FVector Mid=(Head+End)*.5;
+            const float Span=Length+Width*.72f;
+            Tint.A=.42f*(1.f-I/6.f)*FMath::SmoothStep(0.f,Width*.45f,Length);
+            DrawTexture(FeltGlow,Mid.X-Span*.5,Mid.Y-Width*.5,Span,Width,0,0,1,1,Tint,
+                BLEND_Translucent,1,false,(End-Head).Rotation().Yaw,FVector2D(.5,.5));
+        }
+        Head=End;
+    }
+}
+
 void ABaselineHUD::DrawShadow(FVector Position)
 {
-    if (!BallShadow) BallShadow=MakeShadow();
+    if (!BallShadow) BallShadow=MakeSpot(false);
     FVector Eye;
     FRotator View;
     PlayerOwner->GetPlayerViewPoint(Eye,View);

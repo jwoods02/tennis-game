@@ -47,7 +47,7 @@ public:
             bool Sprint;
         };
         TArray<Candidate> Candidates;
-        bool NativeGraph=false;
+        bool NativeGraph=false, AthleteGraph=false;
         int SprintStart=0;
         TArray<int> Turns[2], Splits;
         bool LoadRuns();
@@ -66,7 +66,7 @@ public:
     struct TimedAction
     {
         float Time=0, Weight=0, Contact=0, Carry=0;
-        FVector Brace{};
+        FVector Brace{}, Origin{};
     };
     TimedAction GraphAction() const;
     int PointNumber() const { return Feed; }
@@ -84,6 +84,14 @@ private:
     Passage Prepare(const Practice& Game, double PhaseTime) const;
     FQuat Stance(const Passage& Clip, FVector* Out) const;
     void Sample(const Practice& Game);
+    void AdvanceAthlete(const Practice& Game,int32 Point);
+
+    TOptional<TimedAction> AthleteAction;
+    int Playing=INDEX_NONE;
+    double BlendAge=0, StartAlpha=0;
+    FQuat PreviousRacket=FQuat::Identity;
+    FVector FromJoints[Points]{};
+    double FromSupport=0;
 
     const Library* Clips;
     TArray<Passage> Active;
