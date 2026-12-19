@@ -18,16 +18,18 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 3. **Animation sets the movement envelope.** Speeds, acceleration and stopping distances come from the clips' root motion. Tune the capsule to the clips, never the reverse.
 4. **Gameplay decides the shot and physics decides the flight.** Launch comes from timing, position, aim and the incoming ball. The existing ball model still decides bounce, net and in or out. The mesh's strings decide nothing. Clip choice, play rate and root placement make contact look right.
 5. **James approves motion, checks measure plumbing.** He approves each clip once in a viewer. Automated checks cover what a number can judge: the contact frame against the ball's arrival, root error, and that the pose shown is the clip's pose.
-6. **Epic's content stays out of Git.** This repository is public. Their assets live in ignored folders under `unreal-game/Content`, cloned from a local copy of the sample. Their Blueprints stay as shipped. What we need on top goes in our code and config.
+6. **Use Epic's tools first.** The old build is context, not a model. Before writing anything, check what Unreal 5.9 already does, and build only what it lacks. From the old build, keep the ball flight and whatever else has earned it.
+7. **Epic's content stays out of Git.** This repository is public. Their assets live in ignored folders under `unreal-game/Content`, cloned from a local copy of the sample. Their Blueprints stay as shipped. What we need on top goes in our code and config.
 
 ## Gates
 
 James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
-2. **One forehand from a ball machine.** Real mocap on Epic's skeleton, every clip approved first. The player stands and hits.
-3. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
-4. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
+2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds.
+3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine.
+4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
+5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
 
 ## What carries over
 
@@ -76,20 +78,31 @@ The 142 groundstrokes that converter accepted are all drives. The strings rise t
 
 The same site has about 200 forehands and backhands swung without a ball and about 240 volleys. We have not downloaded them. Nothing we hold has a serve, overhead, slice, drop shot or lob as real mocap.
 
-Gate 2 can use 3DTennisDS. Gate 3 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
+Gate 3 can use 3DTennisDS. Gate 4 needs tennis movement with a racket in hand that none of these sources holds as finished animation: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
 
 ## Generating what is missing
 
-James's direction on 19 December: Unreal now gives us a body that moves like a person, so generate the motion we lack before paying for a capture. Build direct tools of our own in place of middleware. Every generated clip is an offline asset that James approves like any other. Nothing generates poses at runtime.
+James's direction on 19 December: Unreal now gives us a body that moves like a person, so generate the motion we lack before paying for a capture. Every generated clip is an offline asset that James approves like any other. Nothing generates poses at runtime.
 
-| Tool | What it does | Where it fits |
-| --- | --- | --- |
-| [Kimodo](https://research.nvidia.com/labs/sil/projects/kimodo/), NVIDIA, v1.2 from October 2026 | A diffusion model trained on 700 hours of optical mocap. It takes text plus full-body keyframes, hand and foot targets, root waypoints and paths. It returns joint rotations and foot contacts for up to 10 s at 30 fps, as BVH. The licence allows commercial use and claims no ownership of outputs. It needs an NVIDIA GPU. | Extend each real 3DTennisDS swing with a generated turn and steps before it and a recovery after. Turn the Emmerson joint positions into clean motion by using them as keyframes. Generate split steps, shuffles and crossovers in every direction from text and waypoints. |
-| [GEM-X](https://github.com/NVlabs/GEM-X), NVIDIA | Body motion and hand pose from ordinary video, on Kimodo's skeleton. | Shots nobody has captured, from video we film ourselves: serve, overhead, slice. |
-| A Vicon importer of our own | Reads the solved segments and racket markers straight from C3D and writes Unreal animation on Epic's skeleton. | Every 3DTennisDS stroke. Build this first. |
-| Meshy | Text or image to a rigged character, with text to motion. | Player models and kit. Its motion has no control over contact point or timing. |
+Unreal 5.9 already contains the tools. Two experimental engine plugins, AnimGenOffline and Kimodo, do the work inside the editor:
 
-None of this is tested on tennis yet. Kimodo's 30 fps is too coarse for a racket head at 20 m/s, so keep the measured 100 Hz data through contact. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
+- **[Kimodo](https://research.nvidia.com/labs/sil/projects/kimodo/)** is NVIDIA's motion model, trained on 700 hours of optical mocap. It produces up to 10 seconds of motion at 30 fps per prompt.
+- **AnimGenOffline** puts a character in a level sequence and generates its animation from a text prompt, full-body target poses at chosen frames, hand, foot and hip targets, and paths. It retargets the result onto the character's own skeleton and exports an ordinary animation asset.
+- **It is built for agents.** Every function is a tool on the editor's MCP server, and each plugin ships a guide under `Engine/Plugins/Experimental/Animation`. Read `AnimGenOfflinePythonGuide.md` and `KimodoPythonGuide.md` before using them.
+
+`./launch.command editor` switches both plugins on for that session. The first launch installs their Python packages into `Intermediate/PipInstall`. Kimodo's text encoder is built on Meta's Llama 3, which Hugging Face gates. Accept the licence for `meta-llama/Meta-Llama-3-8B-Instruct`, create a read token and enter it in Editor Preferences, Plugins, Kimodo. Scripts cannot set it. The first generation downloads about 18 GB. This Mac has no CUDA GPU, so Kimodo's model placement is set to `Cpu`.
+
+How each gap gets filled:
+
+| Gap | Route |
+| --- | --- |
+| A first swing for gate 2 | A text prompt on Epic's mannequin. |
+| Complete strokes | A prompt, with real 3DTennisDS poses as targets where the generated swing is wrong. Getting those poses onto a skeleton needs a small converter from Vicon's files, then Epic's IK Retargeter. Build it only if text alone falls short. |
+| Tennis footwork | Prompts with paths and strafes for split steps, shuffles and crossovers. The Emmerson capture gives real foot and hip positions to use as targets. |
+| Serve, overhead, slice | Prompts first. NVIDIA's [GEM-X](https://github.com/NVlabs/GEM-X) turns video we film ourselves into motion on Kimodo's skeleton if prompts fail. |
+| Racket and player models | A modelled asset from Fab or Meshy. The racket in the build is a placeholder. |
+
+None of this is proven on tennis yet. Kimodo's 30 fps is coarse for a racket head at 20 m/s. NVIDIA's own [tennis-from-broadcast project](https://github.com/nv-tlabs/vid2player3d/) could not release its trained models because of the footage rights, so do not build shipped motion from broadcast video.
 
 ## Run it
 

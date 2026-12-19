@@ -40,7 +40,8 @@ case $mode in
     open -n "${editor%/Contents/*}" --args $court -windowed -ResX=1920 -ResY=1080 \
       "-ExecCmds=t.MaxFPS 60,$sharp" "-abslog=$PWD/Saved/play.log" "$@" ;;
   editor)
-    open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 "$@" ;;
+    open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 \
+      -EnablePlugins=AnimGenOffline,Kimodo -nosound "$@" ;;
   film)
     name=Footwork
     if [[ -n ${1:-} && ${1:-} != -* ]]; then name=$1; shift; fi
