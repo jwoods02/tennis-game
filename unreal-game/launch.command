@@ -16,9 +16,13 @@ mode="${1:-play}"
 if (( $# )); then shift; fi
 
 [[ $mode == (play|forehand|film|editor|studio) ]] || {
-  print -u2 'Usage: launch.command [play | forehand [vNNN] | film [name] | editor | studio] [engine flags]'
+  print -u2 'Usage: launch.command [play | forehand [take] | film [name | 4F4 [take] [input]] | editor | studio] [engine flags]'
   exit 1
 }
+
+name=Footwork
+drill=0
+if [[ $mode == film && -n ${1:-} && ${1:-} != -* ]]; then name=$1; shift; fi
 
 # Epic's content stays out of Git. Clone it from a Game Animation Sample project made in the Launcher,
 # or borrow the engine's template mannequin until one exists.
@@ -33,7 +37,8 @@ if [[ ( $mode == studio || ! -e Content/Blueprints/SandboxCharacter_CMC.uasset )
   cp -R "$root/Templates/TemplateResources/High/Characters/Content/Mannequins" Content/Characters/
 fi
 
-if [[ $mode == forehand || ( $mode == film && ${1:-} == 4F4 ) ]]; then
+if [[ $mode == forehand || $name == 4F4 ]]; then
+  drill=1
   takes=(Content/Generated/StrokeStudio/Forehand/A_4F4_v<->.uasset(NnOn))
   [[ -f Content/Blueprints/SandboxCharacter_CMC.uasset ]] || {
     print -u2 'The forehand drill needs Epic’s Game Animation Sample. See docs/rebuild.md.'
@@ -44,16 +49,26 @@ if [[ $mode == forehand || ( $mode == film && ${1:-} == 4F4 ) ]]; then
     exit 1
   }
   clip=${takes[1]:r}
-  if [[ $mode == forehand && ${1:-} == v<-> ]]; then
+  if [[ ${1:-} == v* ]]; then
+    [[ $1 =~ '^v[0-9]+(_[A-Za-z]+)?$' ]] || { print -u2 "Invalid take: $1"; exit 1; }
     clip="${clip:h}/A_4F4_$1"
     [[ -f "$clip.uasset" ]] || { print -u2 "No local 4F4 bake named $1."; exit 1; }
+    name="4F4-$1"
     shift
   fi
   print "Forehand drill with ${clip:t}"
   court+=(-ForehandDrill "-Forehand=/Game/${clip#Content/}" -Backhand=None)
   if [[ $mode == film ]]; then
-    footwork='1.35:0:0,0.1:0:0:SpaceBar,2.45:0:0,0.1:0:0:V,1.45:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.45:0:0'
-    court+=(-FilmSettle=0)
+    court+=(-FilmSettle=0 -StrokeTrace)
+    if [[ ${1:-} == input ]]; then
+      shift
+      name+="-input"
+      court+=(-Close)
+      # Step right through the first press, push left after contact, then press late on the next bounce.
+      footwork='1.36:0:0,0.08:0:1,0.16:0:1:SpaceBar,1.06:0:0,0.65:0:-1,2.79:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,1.8:0:0'
+    else
+      footwork='1.35:0:0,0.1:0:0:SpaceBar,2.45:0:0,0.1:0:0:V,1.45:0:0,0.1:0:0:Gamepad_FaceButton_Bottom,2.45:0:0'
+    fi
   fi
 fi
 
@@ -68,8 +83,6 @@ case $mode in
     open -n "${editor%/Contents/*}" --args "$project" -ModelContextProtocolStartServer -ModelContextProtocolPort=18759 \
       -EnablePlugins=AnimGenOffline,Kimodo -nosound "$@" ;;
   film)
-    name=Footwork
-    if [[ -n ${1:-} && ${1:-} != -* ]]; then name=$1; shift; fi
     command -v ffmpeg >/dev/null || { print -u2 'Install ffmpeg to make films.'; exit 1; }
     rm -rf Saved/Film/Frames
     mkdir -p Saved/Film
@@ -81,7 +94,7 @@ case $mode in
       -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "Saved/Film/$name.mp4"
     rm -rf Saved/Film/Frames
     mv Saved/Film/trace.csv "Saved/Film/$name.csv"
-    if [[ $name == 4F4 ]]; then
+    if (( drill )); then
       grep 'Rally:' "Saved/Film/$name.log"
     else
       python3 -B Scripts/envelope.py "Saved/Film/$name.csv"

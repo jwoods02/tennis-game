@@ -179,6 +179,10 @@ def seek(index):
     params = unreal.MovieSceneSequencePlaybackParams()
     params.frame = unreal.FrameTime(unreal.FrameNumber(index), 0.)
     editor.set_local_position(params)
+    # A seek after export can leave the preview mesh on the old pose. Sampling the root evaluates the rig.
+    sequence = current()
+    rig = rigs.get_control_rigs(sequence)[0].control_rig
+    rigs.get_control_rig_world_transform(sequence, rig, "root_ctrl", unreal.FrameNumber(index))
 
 
 def marker(sequence):
@@ -240,9 +244,11 @@ def open_studio(latest=False):
     return show(setup(mesh, source(mesh)))
 
 
-def new_take(turn, width, finish):
+def new_take(turn, width, finish, *, step=False):
     if not (16 <= turn <= 30 and 48 <= width <= 72 and 12 <= finish <= 30):
         raise ValueError("Check turn, stance and finish settings.")
+    if step and (turn, finish) != (28, 30):
+        raise ValueError("The 4F4 step keys need a 28-frame turn and 30-frame finish.")
     original = FOLDER + "/" + ORIGINAL
     base = unreal.load_asset(original)
     if not base or base.get_playback_start() != 0 or base.get_playback_end() != COUNT:
@@ -288,8 +294,12 @@ def new_take(turn, width, finish):
         key(-turn, "neck_02", RZ=-5)
         key(-turn, "neck_01", RZ=-4)
 
-        key(end, "body", TZ=-14, RZ=-8)
-        key(end, "foot_l_ik", TX=14, TY=3, TZ=0, RX=0, RZ=4)
+        if step:
+            step_keys(channels, key)
+            assets.set_metadata_tag(sequence, "StrokeStudioFootContacts", "4F4_Step")
+        else:
+            key(end, "body", TZ=-14, RZ=-8)
+            key(end, "foot_l_ik", TX=14, TY=3, TZ=0, RX=0, RZ=4)
     editor.refresh_current_level_sequence()
     editor.force_update()
     if not assets.save_loaded_asset(sequence, False):
@@ -297,6 +307,62 @@ def new_take(turn, width, finish):
     show(sequence)
     seek(lift)
     return f"{name}   ·   Paused before the step. Play to review, then bake."
+
+
+def step_keys(channels, key):
+    # The first weight transfer happens during the montage's 0.20 s blend from locomotion.
+    key(-28, "foot_r_ik", TZ=7)
+    key(-21, "foot_r_ik", TZ=12)
+    key(-17, "foot_r_ik", TZ=5)
+    key(-14, "foot_r_ik", TZ=0, RX=0)
+    key(-8, "foot_l_ik", TZ=8)
+
+    for k in channels["foot_r_ik_ctrl.Location.Z"].get_keys():
+        frame = k.get_time().frame_number.value
+        if 66 <= frame < 81:
+            k.set_value(k.get_value() + min((frame - 65) * .42, (81 - frame) * .76))
+
+    # Lift the wrap clear of the mannequin's left shoulder, retaining the captured timing.
+    for control, axis, degrees in (("upperarm_r_fk", "X", -17), ("upperarm_r_fk", "Z", -8), ("hand_r_fk", "Y", 19)):
+        for k in channels[f"{control}_ctrl.Rotation.{axis}"].get_keys():
+            frame = k.get_time().frame_number.value
+            if 65 <= frame <= 84:
+                k.set_value(k.get_value() + degrees * min(1, (frame - 64) / 11))
+
+    key(89, "foot_l_ik", TX=12, TY=5, TZ=4, RX=8, RZ=-12)
+    key(94, "foot_l_ik", TX=14, TY=-2, TZ=0, RX=0, RZ=-6)
+    key(92, "foot_r_ik", TX=17, TY=15, TZ=0, RX=0, RZ=15)
+    key(96, "foot_r_ik", TX=16, TY=14, TZ=9, RX=14, RZ=14)
+    key(101, "foot_r_ik", TX=12, TY=5, TZ=16, RX=18, RZ=9)
+    key(107, "foot_r_ik", TX=8, TY=-9, TZ=9, RX=10, RZ=1)
+    key(114, "foot_r_ik", TX=6, TY=-16, TZ=0, RX=0, RZ=-6)
+    key(90, "body", TX=1, TY=0, TZ=-16, RZ=-13)
+    key(97, "body", TX=6, TY=-3, TZ=-17, RZ=-7)
+    key(106, "body", TX=8, TY=-6, TZ=-14, RZ=1)
+    key(114, "body", TX=5, TY=-7, TZ=-13, RZ=5)
+    key(114, "head", RX=-14, RZ=3)
+    key(114, "neck_01", RX=-7, RZ=1)
+    key(114, "neck_02", RX=-3, RZ=1)
+    key(114, "clavicle_l", RZ=-2)
+    key(114, "clavicle_r", RZ=-9)
+    key(114, "upperarm_l_fk", RX=-38, RY=-27, RZ=23)
+    key(114, "lowerarm_l_fk", RZ=90)
+    key(114, "hand_l_fk", RX=32, RY=28, RZ=20)
+    key(94, "upperarm_r_fk", RX=4, RY=-36, RZ=88)
+    key(114, "upperarm_r_fk", RX=-42, RY=-29, RZ=45)
+    key(114, "lowerarm_r_fk", RZ=80)
+    key(94, "hand_r_fk", RX=64, RY=40, RZ=44)
+    key(114, "hand_r_fk", RX=-25, RY=24, RZ=-39)
+
+
+def step_contacts(clip, start):
+    # Epic's Foot Placement reads 1 as planted. Frames here are on the original 100 Hz Studio timeline.
+    def curve(name, frames, values):
+        library.add_curve(clip, name)
+        library.add_float_curve_keys(clip, name, [(f - start) / RATE for f in frames], values)
+
+    curve("contact_r", [-17, -13, 32, 37, 75, 80, 92, 96, 108, 113], [0., 1., 1., 0., 0., 1., 1., 0., 0., 1.])
+    curve("contact_l", [-16, -12, 30, 35, 66, 71, 91, 95], [1., 0., 0., 1., 1., 0., 0., 1.])
 
 
 def match_foot_targets(clip):
@@ -311,20 +377,33 @@ def match_foot_targets(clip):
     modifier.on_apply(clip)
 
 
-def bake():
+def bake(*, study=None):
     sequence = current()
     editor.pause()
     index = marker(sequence) - sequence.get_playback_start()
     if not 0 < index < sequence.get_playback_end() - sequence.get_playback_start():
         raise ValueError("Move Contact inside the playback range before baking.")
-    number = latest_number("A_4F4_v") + 1
-    clip = animation(f"A_4F4_v{number:03}", unreal.load_asset(MESH))
+    step = assets.get_metadata_tag(sequence, "StrokeStudioFootContacts") == "4F4_Step"
+    if step and (sequence.get_playback_start() > -17 or sequence.get_playback_end() <= 113):
+        raise ValueError("Keep the 4F4 foot contact keys inside the playback range.")
+    number = latest_number("A_4F4_v")
+    if study is not None and (not number or not re.fullmatch("[A-Za-z]+", study)):
+        raise ValueError("A study needs a numbered baseline and a letters-only name.")
+    name = f"A_4F4_v{number:03}_{study}" if study else f"A_4F4_v{number + 1:03}"
+    if assets.does_asset_exist(f"{FOLDER}/{name}"):
+        raise ValueError(f"{name} already exists.")
+    clip = animation(name, unreal.load_asset(MESH))
     options = unreal.AnimSeqExportOption()
     options.record_in_world_space = False
     if not rigs.export_anim_sequence_from_sequencer(clip, options, binding_for(sequence), False):
         raise RuntimeError("Animation export failed")
     # The sample's Leg IK pins the visible feet to these targets after the montage plays.
     match_foot_targets(clip)
+    if step:
+        step_contacts(clip, sequence.get_playback_start())
+    original = assets.load_asset(FOLDER + "/A_4F4_Source")
+    if original:
+        assets.set_metadata_tag(clip, "Source", assets.get_metadata_tag(original, "Source"))
     assets.set_metadata_tag(clip, "StrokeStudioSequence", sequence.get_path_name())
     finish(clip, index)
     return f"Saved {clip.get_name()} in StrokeStudio/Forehand"

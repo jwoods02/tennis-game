@@ -27,7 +27,7 @@ James passes each one by playing it. Do not start the next until he has.
 
 1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
 2. **Racket, ball machine and a rough swing.** Epic's locomotion with a racket in the hand, a ball machine feeding, and a swing that sends the ball back. The swing can be poor. The question is whether running to a ball and hitting it feels like a person with weak animation, or feels buggy and unnatural like the old builds. **Passed on 19 December.** James: "It feels human, no buggy animations, just all the animations are trash, like it's not an athletic tennis player, it's a weird robot humanoid swinging a tennis racket wrong, but it's fully believable physics." Both swings are first Kimodo takes that he has not approved as motion.
-3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** James found the first [4F4 drill](#forehand-playtest) passable. He wanted a clearer side-on turn, tennis stance, coil and follow-through. Entering the swing from movement felt rushed. The [first Studio take](#editing-the-turn-and-finish) is a candidate for comparison.
+3. **One forehand James approves.** A complete stroke with its turn and recovery, hit from a ball machine. **Open.** James found the first [4F4 drill](#forehand-playtest) passable. He wanted a clearer side-on turn, tennis stance, coil and follow-through. Entering the swing from movement felt rushed. Compare the [first Studio take](#editing-the-turn-and-finish) with the [step and recovery study](forehand-study.md).
 4. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 5. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
 
@@ -66,7 +66,7 @@ Measured on 19 December from the files in `unreal-prototype/Saved`.
 
 | Source | What it holds | Limits |
 | --- | --- | --- |
-| Epic's Game Animation Sample | 500+ mocap clips on Epic's skeleton with the graph that plays them. | General movement. No racket, split step, shuffle, crossover or stroke. |
+| Epic's Game Animation Sample | 1,879 Animation Sequences under `UEFN_Mannequin` in the local 5.9 sample, including 14 named shuffles. | General movement, including side steps and foot crossings. We found no tennis split, loaded turn, racket carry or stroke in that set. |
 | [3DTennisDS](optical-capture.md), Vicon, 100 Hz | Professional players. We hold 202 groundstrokes hit with a ball. Every file carries Vicon's solved orientation for pelvis, thorax, head, clavicles, upper arms, forearms, hands, thighs, shins, feet and toes. 178 have all seven racket markers. | 160 seconds in total. A typical trial is 0.8 s, about half a second before contact and 0.4 s after. No unit turn, approach steps or recovery. No fingers. Attribution terms with no named licence, so ask before a commercial release. |
 | [Emmerson court capture](court-capture.md), eight cameras, 200 Hz, CC BY 4.0 | 15 players and 93 trials on a real court. Each has a serve, eight groundstrokes and a sprint, with the footwork between them. | Joint positions only, from markerless tracking. No rotations, racket or fingers. This is the data the old engine failed on. |
 | [Top Spin 4](topspin/FINDINGS.md) | 3,184 animation records with move sets, contact and exit events, root motion and transition rules. | 2K's property. Reference for the shot list and timings only. Never import it into the game. |
@@ -74,7 +74,7 @@ Measured on 19 December from the files in `unreal-prototype/Saved`.
 
 The old converter kept 25 points from each 3DTennisDS trial and threw the solved orientations away. Use the orientations for strokes.
 
-The 142 groundstrokes that converter accepted are all drives. The strings rise through contact at 12° to 63° on every one. Contact height runs from 26 to 147 cm and racket speed from 6 to 24 m/s. There are no slices. The 60 rejected trials are unexamined. The trials are labelled by wing only, so label height, pace, stance and movement from the measured racket and body, then let James confirm in the viewer.
+The 142 groundstrokes that converter accepted are all drives. The strings rise through contact at 12° to 63° on every one. Contact height runs from 26 to 147 cm and racket speed from 6 to 24 m/s. There are no slices in that set. The [scan](optical-capture.md#rebuild-and-verify) rejected 59 named trials and ignored one extra file. The trials are labelled by wing only, so label height, pace, stance and movement from the measured racket and body, then let James confirm in the viewer.
 
 The same site has about 200 forehands and backhands swung without a ball and about 240 volleys. We have not downloaded them. Nothing we hold has a serve, overhead, slice, drop shot or lob as real mocap.
 
@@ -95,6 +95,8 @@ Run `./launch.command film 4F4` for two scripted attempts, first with Space, the
 On 19 December, the corrected local bake `A_4F4_v002` returned both feeds at 60 fps. The strings were 1 cm and 5 cm from planned contact horizontally, level on the first shot and 4 cm low on the second. The player moved about 67 cm forward before the reset. These are measurements of two centred attempts. James still decides whether the motion works in play.
 
 To compare takes on this Mac, run `./launch.command forehand v002 -Close` for that baseline and `./launch.command forehand v003 -Close` for the first Studio edit. Numbers are local to each machine. Start with an early press on both. Then try pressing as the ball bounces. The runtime can speed a late swing up to 1.5× and skip the opening frames. Compare that separately from how the player steps into the ball from a run.
+
+The [4F4 study](forehand-study.md) adds a third playable comparison, the measured contact and footwork, and the proposed route to a ball two metres right. Named studies stay out of the numbered default. Specify the take when filming to keep the comparisons separate. Add `input` for a step into the swing, a held return and a late press. These films log the evaluated pose with `-StrokeTrace` and report both the error against the plan and the distance to the live ball.
 
 ## Stroke Studio
 
@@ -245,8 +247,8 @@ From `unreal-game`:
 | Command | What it does |
 | --- | --- |
 | `./launch.command` | Play the six mixed feeds. |
-| `./launch.command forehand [vNNN]` | Play the latest local 4F4 bake or a specific version on a repeated feed. |
-| `./launch.command film 4F4` | Record the [forehand playtest](#forehand-playtest) from both cameras. |
+| `./launch.command forehand [take]` | Play the latest numbered 4F4 bake or a specific version on a repeated feed. |
+| `./launch.command film 4F4 [take] [input]` | Film the [forehand playtest](#forehand-playtest) from both cameras, or the moving and late attempts close up. |
 | `./launch.command studio` | Open the Stroke Studio panel in Unreal. |
 | `./launch.command film [name]` | Film the stick routine to `Saved/Film/name.mp4` with no sound, and print the movement numbers. Add `-Close` for the close camera. |
 | `./launch.command editor` | Open the project with Unreal MCP on port 18759. |

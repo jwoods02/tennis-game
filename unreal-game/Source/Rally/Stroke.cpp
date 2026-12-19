@@ -23,6 +23,20 @@ constexpr double Fastest = 1.5, Slide = 60, Near = 40, Tall = 60;
 constexpr double Pace = 2300, Topspin = 45, Depth = Court::Baseline - 250, Width = Court::Sideline - 120;
 const FName Slot(TEXT("DefaultSlot")), Marker(TEXT("Contact"));
 const TCHAR* Sides[] = {TEXT("Forehand"), TEXT("Backhand")};
+
+void TracePose(const ACharacter& Player, const FVector& Ball, double Time)
+{
+    const auto* Mesh = Player.GetMesh();
+    const auto* Body = Mesh->GetAnimInstance();
+    const FVector Line = Mesh->GetBoneLocation(TEXT("upperarm_r")) - Mesh->GetBoneLocation(TEXT("upperarm_l"));
+    UE_LOG(LogTemp, Log, TEXT("StrokePose: %.4f,%.3f,%.2f,%s,%s,%s,%s,%s,%s,%s,%s,%s"), Time,
+        Body ? Body->GetSlotMontageLocalWeight(Slot) : 0., FMath::RadiansToDegrees(FMath::Atan2(-Line.X, Line.Y)),
+        *Mesh->GetBoneLocation(TEXT("root")).ToString(), *Mesh->GetBoneLocation(TEXT("pelvis")).ToString(),
+        *Mesh->GetBoneLocation(TEXT("foot_l")).ToString(), *Mesh->GetBoneLocation(TEXT("foot_r")).ToString(),
+        *Mesh->GetBoneLocation(TEXT("ball_l")).ToString(), *Mesh->GetBoneLocation(TEXT("ball_r")).ToString(),
+        *Mesh->GetBoneTransform(Racket::Bone).TransformPosition(Racket::Strings).ToString(),
+        *Ball.ToString(), *Player.GetActorLocation().ToString());
+}
 }
 
 UStrokeComponent::UStrokeComponent()
@@ -34,9 +48,10 @@ UStrokeComponent::UStrokeComponent()
 void UStrokeComponent::BeginPlay()
 {
     Super::BeginPlay();
-    if (const auto* Mode = GetWorld()->GetAuthGameMode<ACourtGameMode>()) Ball = Mode->Ball;
     auto* Player = Cast<ACharacter>(GetOwner());
-    if (!Ball || !Player) return;
+    if (!Player || !Player->GetMesh()) return;
+    if (const auto* Mode = GetWorld()->GetAuthGameMode<ACourtGameMode>()) Ball = Mode->Ball;
+    if (!Ball) return;
     // Resolve against the same frame's socket after parallel pose evaluation.
     AddTickPrerequisiteComponent(Player->GetMesh());
     for (int32 Side = 0; Side < 2; ++Side)
@@ -156,10 +171,14 @@ void UStrokeComponent::Begin()
 void UStrokeComponent::Resolve()
 {
     const auto* Player = CastChecked<ACharacter>(GetOwner());
-    const FVector Off = Plan.Point - Player->GetMesh()->GetBoneTransform(Racket::Bone).TransformPosition(Racket::Strings);
+    const FTransform Hand = Player->GetMesh()->GetBoneTransform(Racket::Bone);
+    const FVector Centre = Hand.TransformPosition(Racket::Strings);
+    const FVector Off = Plan.Point - Centre;
     const bool bHit = Ball->InPlay() && Off.Size2D() <= Near && FMath::Abs(Off.Z) <= Tall;
-    UE_LOG(LogTemp, Display, TEXT("Rally: %s, strings %.0f cm wide and %.0f cm high of the ball"), bHit ? TEXT("hit") : TEXT("miss"),
-        Off.Size2D(), -Off.Z);
+    const FVector Live = Ball->Live().P - Centre;
+    UE_LOG(LogTemp, Display, TEXT("Rally: %s, strings %.1f cm horizontally and %+.1f cm vertically from plan; ")
+        TEXT("live ball %.1f cm from centre, %+.1f cm off face"),
+        bHit ? TEXT("hit") : TEXT("miss"), Off.Size2D(), -Off.Z, Live.Size(), Live | Hand.GetUnitAxis(EAxis::Y));
     if (!bHit) return;
     const auto* Controller = Cast<APlayerController>(Player->GetController());
     const double Aim = Controller ? Court::Stick(*Controller).Y : 0.;
@@ -171,6 +190,8 @@ void UStrokeComponent::TickComponent(float DeltaTime, ELevelTick Type, FActorCom
     Super::TickComponent(DeltaTime, Type, Function);
     Clock += DeltaTime;
     if (!Ball) return;
+    static const bool bTracePose = FParse::Param(FCommandLine::Get(), TEXT("StrokeTrace"));
+    if (bTracePose) TracePose(*CastChecked<ACharacter>(GetOwner()), Ball->Live().P, Clock);
     if (Playing)
     {
         UAnimInstance* Body = CastChecked<ACharacter>(GetOwner())->GetMesh()->GetAnimInstance();
