@@ -24,7 +24,7 @@ Every Unreal version so far rebuilt a human from 21 tracked points on a home-mad
 
 James passes each one by playing it. Do not start the next until he has.
 
-1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references.
+1. **Movement only.** Epic's sample character on our court from the match camera, with no ball. Run wide, reverse, stop and make small adjustments. It should feel like a person under the stick. Record its [movement numbers](#movement-numbers) beside the references. **Passed on 19 December.** James: "very generic sample movement, not athletic tennis movement but it works! Actually feels human for the first time."
 2. **One forehand from a ball machine.** Real mocap on Epic's skeleton, every clip approved first. The player stands and hits.
 3. **Move, hit, recover on one wing.** This needs tennis footwork: split step, shuffle, crossover, plant and recovery steps.
 4. **Both wings and an opponent.** Bring across scoring, the CPU, assists and practice replay.
@@ -58,13 +58,25 @@ Epic's sample starts like a person. Its capsule still brakes at twice a professi
 
 The template mannequin is only a placeholder for a machine without the sample. Its stop is what a weightless character looks like in numbers.
 
-## Motion we still need
+## Motion sources
 
-Epic's sample covers general movement. It has no tennis footwork and no strokes. Decide the source at gates 2 and 3.
+Measured on 19 December from the files in `unreal-prototype/Saved`.
 
-- The [Vicon groundstrokes](optical-capture.md) have a full marker set and a measured racket. Solve them onto Epic's skeleton offline. Check the licence before shipping.
-- The tennis packs on Fab are small. Judge them in a viewer before buying more.
-- A capture day with a good player against a shot list gives full coverage.
+| Source | What it holds | Limits |
+| --- | --- | --- |
+| Epic's Game Animation Sample | 500+ mocap clips on Epic's skeleton with the graph that plays them. | General movement. No racket, split step, shuffle, crossover or stroke. |
+| [3DTennisDS](optical-capture.md), Vicon, 100 Hz | Professional players. We hold 202 groundstrokes hit with a ball. Every file carries Vicon's solved orientation for pelvis, thorax, head, clavicles, upper arms, forearms, hands, thighs, shins, feet and toes. 178 have all seven racket markers. | 160 seconds in total. A typical trial is 0.8 s, about half a second before contact and 0.4 s after. No unit turn, approach steps or recovery. No fingers. Attribution terms with no named licence, so ask before a commercial release. |
+| [Emmerson court capture](court-capture.md), eight cameras, 200 Hz, CC BY 4.0 | 15 players and 93 trials on a real court. Each has a serve, eight groundstrokes and a sprint, with the footwork between them. | Joint positions only, from markerless tracking. No rotations, racket or fingers. This is the data the old engine failed on. |
+| [Top Spin 4](topspin/FINDINGS.md) | 3,184 animation records with move sets, contact and exit events, root motion and transition rules. | 2K's property. Reference for the shot list and timings only. Never import it into the game. |
+| Match video | Real footwork at match pace, as in the [footwork reference](footwork-reference.md). | Reference only. Broadcast footage is someone else's copyright. |
+
+The old converter kept 25 points from each 3DTennisDS trial and threw the solved orientations away. Use the orientations for strokes.
+
+The 142 groundstrokes that converter accepted are all drives. The strings rise through contact at 12° to 63° on every one. Contact height runs from 26 to 147 cm and racket speed from 6 to 24 m/s. There are no slices. The 60 rejected trials are unexamined. The trials are labelled by wing only, so label height, pace, stance and movement from the measured racket and body, then let James confirm in the viewer.
+
+The same site has about 200 forehands and backhands swung without a ball and about 240 volleys. We have not downloaded them. Nothing we hold has a serve, overhead, slice, drop shot or lob as real mocap.
+
+Gate 2 can use 3DTennisDS. Gate 3 cannot be met from these sources. It needs a new capture of tennis movement with a racket in hand: ready stance, split step, first steps, shuffle, crossover, run, plant, recovery, and strokes that include the steps in and out.
 
 ## Run it
 
