@@ -4,6 +4,10 @@ A singles tennis game. The [native Unreal prototype](unreal-prototype/) has base
 
 The [Unreal playtest log](docs/playtesting.md#baseline-rally-v2) records the current baseline, the issues that shaped it and what to test next. Read [why the physics works this way](docs/physics.md#design-decisions) before tuning a shot.
 
+## Rebuild on Epic's character stack
+
+[unreal-game](unreal-game/) starts the Unreal game again on Epic's skeleton, motion data and animation nodes. Read [the rebuild plan](docs/rebuild.md) for the rules, the four gates and what carries over. Run `./unreal-game/launch.command` or open [Play.command](unreal-game/Play.command). It needs Unreal Engine 5.9 and Xcode. The versions below stay as a record of what we tried.
+
 ## Tennis Athlete Engine on Mac
 
 Open **[Tennis Athlete Engine.command](unreal-prototype/Tennis%20Athlete%20Engine.command)** or run `./unreal-prototype/launch.command athlete`. The first launch builds the players and animation databases locally. It needs Unreal Engine 5.9, Xcode and the Metal toolchain. Set `UE_ROOT` if Unreal lives outside `/Users/Shared/Epic Games/UE_5.9`.

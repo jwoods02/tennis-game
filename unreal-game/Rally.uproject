@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Modules": [
+    { "Name": "Rally", "Type": "Runtime", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "ControlRig", "Enabled": true },
+    { "Name": "FullBodyIK", "Enabled": true },
+    { "Name": "IKRig", "Enabled": true },
+    { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] }
+  ]
+}

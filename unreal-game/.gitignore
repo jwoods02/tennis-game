@@ -1,0 +1,8 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.xcworkspace/
+/Content/*
+!/Content/Academy/
+!/Content/Tennis/
